@@ -49,6 +49,9 @@ def create_app(config=None):
         opcoes["connect_args"] = {**opcoes.get("connect_args", {}), "prepare_threshold": None}
         app.config["SQLALCHEMY_ENGINE_OPTIONS"] = opcoes
     if app.config["PRODUCAO"]:
+        if str(app.config["SQLALCHEMY_DATABASE_URI"]).startswith("sqlite") and not app.config.get("PERMITIR_SQLITE"):
+            raise RuntimeError("Em produção, defina DATABASE_URL com o PostgreSQL (Neon). Sem ela os dados ficariam num "
+                               "arquivo temporário do servidor e seriam perdidos a cada reinício.")
         chave = app.config["SECRET_KEY"] or ""
         if chave == CHAVE_FRACA or len(chave) < 32:
             raise RuntimeError("Em produção, defina SECRET_KEY com pelo menos 32 caracteres aleatórios. Atenção: ela "

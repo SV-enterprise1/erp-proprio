@@ -19,13 +19,13 @@ class TestProducao(Base):
         with mock.patch.dict(os.environ, {"PRODUCAO": "1", "SECRET_KEY": ""}):
             with self.assertRaises(RuntimeError):
                 create_app({"SQLALCHEMY_DATABASE_URI": "sqlite://"})
-            app = create_app({"SQLALCHEMY_DATABASE_URI": "sqlite://", "SECRET_KEY": CHAVE})
+            app = create_app({"SQLALCHEMY_DATABASE_URI": "sqlite://", "SECRET_KEY": CHAVE, "PERMITIR_SQLITE": True})
         self.assertTrue(app.config["SESSION_COOKIE_SECURE"])
         self.assertFalse(app.config["CADASTRO_ABERTO"])
 
     def test_https_atras_do_render_e_hsts(self):
         with mock.patch.dict(os.environ, {"PRODUCAO": "1", "SECRET_KEY": CHAVE}):
-            app = create_app({"SQLALCHEMY_DATABASE_URI": "sqlite://"})
+            app = create_app({"SQLALCHEMY_DATABASE_URI": "sqlite://", "PERMITIR_SQLITE": True})
         with app.app_context():
             db.create_all()
             c = app.test_client()
