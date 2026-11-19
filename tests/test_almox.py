@@ -210,6 +210,7 @@ class TestNotaDeFornecedor(BaseAlmox):
             novas, repetidas, erros = entrada.importar_arquivo("nota.xml", xml.encode(), "Ana")
             self.assertEqual((novas, repetidas, erros), (1, 0, []))
             self.assertEqual(entrada.importar_arquivo("nota.xml", xml.encode())[:2], (0, 1))
+            db.session.commit()  # como a tela faz depois de importar
             nota = NotaEntrada.query.one()
             self.assertEqual((nota.fornecedor_id, nota.valor), (f.id, Decimal("690.50")))
             dados, linhas, avisos = entrada.conferencia(nota)
