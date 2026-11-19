@@ -3,7 +3,7 @@ Flask-SQLAlchemy>=3.1
 python-dotenv>=1.0
 openpyxl>=3.1
 gunicorn>=22
-psycopg2-binary>=2.9
+psycopg[binary]>=3.2
 # NF-e direto na SEFAZ (XML, assinatura e comunicação), DANFE em PDF e criptografia da senha do certificado
 pynfe>=0.6.5
 signxml>=4

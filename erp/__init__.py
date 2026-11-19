@@ -17,8 +17,10 @@ CHAVE_FRACA = "troque-esta-chave-em-producao"
 def create_app(config=None):
     app = Flask(__name__)
     url = os.getenv("DATABASE_URL") or "sqlite:///" + os.path.join(app.instance_path, "erp.db")
-    if url.startswith("postgres://"):
-        url = url.replace("postgres://", "postgresql://", 1)
+    # PostgreSQL sempre pelo driver psycopg 3 (o padrão do SQLAlchemy 2.1; o Neon e o Render dão "postgres(ql)://")
+    for prefixo in ("postgres://", "postgresql://"):
+        if url.startswith(prefixo):
+            url = "postgresql+psycopg://" + url[len(prefixo):]
     producao = os.getenv("PRODUCAO") == "1"  # publicado na internet (Render)
     app.config.update(
         PRODUCAO=producao,
