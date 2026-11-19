@@ -43,6 +43,11 @@ def create_app(config=None):
     )
     if config:
         app.config.update(config)
+    if str(app.config["SQLALCHEMY_DATABASE_URI"]).startswith("postgresql+psycopg"):
+        # sem "prepared statements" no servidor: funciona também pela conexão com pooling do Neon (PgBouncer)
+        opcoes = dict(app.config.get("SQLALCHEMY_ENGINE_OPTIONS") or {})
+        opcoes["connect_args"] = {**opcoes.get("connect_args", {}), "prepare_threshold": None}
+        app.config["SQLALCHEMY_ENGINE_OPTIONS"] = opcoes
     if app.config["PRODUCAO"]:
         chave = app.config["SECRET_KEY"] or ""
         if chave == CHAVE_FRACA or len(chave) < 32:
