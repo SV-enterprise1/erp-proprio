@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block titulo %}Cotação #{{ c.numero }}{% endblock %}
+{% block conteudo %}
+{% set aberta = c.status == 'aberta' %}
+<div class="barra-acoes mb">
+  <span class="tag {{ 'verde' if c.status == 'fechada' else ('verm' if c.status == 'cancelada' else 'amarela') }}">{{ nomes[c.status] }}</span>
+  <a href="{{ url_for('almox.ver', oid=c.os_id) }}"><b>OS {{ c.os.numero }}</b></a> {{ c.os.descricao }}
+  <span class="mute">· criada em {{ c.criada_em|dt }} por {{ c.autor }}</span>
+</div>
+
+{% if aberta %}
+<div class="grade g2">
+  <div class="card">
+    <h2>Incluir material</h2>
+    <form method="get" class="linha-form mb"><label class="cresce">Buscar <input name="q" value="{{ termo }}" placeholder="descrição técnica, nome ou código"></label><button class="btn sec">Buscar</button></form>
+    {% if achados %}
+    <form method="post" class="linha-form">{{ csrf() }}<input type="hidden" name="acao" value="incluir">
+      <label class="cresce">Material <select name="produto_id">{% for p in achados %}<option value="{{ p.id }}">{{ p.nome_tecnico }} ({{ p.unidade }})</option>{% endfor %}</select></label>
+      <label>Qtd. <input name="quantidade" value="1" size="6" inputmode="decimal"></label><button class="btn sec">Incluir</button></form>
+    {% elif termo %}<p class="mute">Nada encontrado.</p>{% endif %}
+    <details class="mt"><summary>Colar lista de orçamento</summary>
+      <form method="post" class="mt">{{ csrf() }}<input type="hidden" name="acao" value="colar">
+        <textarea name="lista" rows="4" placeholder="12 cantoneira 1 x 1/8 a36"></textarea><button class="btn sec mt">Incluir as linhas</button></form></details>
+  </div>
+  <div class="card">
+    <h2>Fornecedores</h2>
+    {% if fornecedores %}
+    <form method="post" class="linha-form">{{ csrf() }}<input type="hidden" name="acao" value="fornecedor">
+      <label class="cresce">Incluir fornecedor <select name="fornecedor_id">{% for f in fornecedores %}<option value="{{ f.id }}">{{ f.nome }}</option>{% endfor %}</select></label>
+      <button class="btn sec">Incluir</button></form>
+    {% else %}<p class="mute">Todos os fornecedores ativos já estão na cotação. <a href="{{ url_for('cad.fornecedor') }}">Cadastrar outro</a></p>{% endif %}
+    <p class="mute mt">Ao incluir, o último preço conhecido do fornecedor já aparece na matriz.</p>
+  </div>
+</div>
+{% endif %}
+
+<form method="post" class="card">{{ csrf() }}
+  <h2>Matriz de preços <small class="mute">(preço por unidade do estoque; em verde o menor total de cada item)</small></h2>
+  <div class="tabela"><table class="matriz">
+    <thead><tr><th>Material</th><th>Qtd.</th>
+      {% for f in m.fornecedores %}<th>{{ f.nome }}{% if aberta %} <button class="btn perigo peq" name="acao" value="tirar-forn-{{ f.id }}" formnovalidate title="Tirar da cotação">×</button>{% endif %}</th>{% endfor %}
+      <th class="num">Diferença</th>{% if aberta %}<th></th>{% endif %}</tr></thead>
+    {% for l in m.linhas %}{% set i = l.i %}
+    <tr><td>{{ i.produto.nome_tecnico }}</td>
+      <td>{% if aberta %}<input name="qtd_{{ i.id }}" value="{{ i.quantidade|campo }}" size="5">{% else %}{{ i.quantidade|qtd }}{% endif %} <small class="mute">{{ i.produto.unidade }}</small></td>
+      {% for f in m.fornecedores %}{% set pr = l.precos.get(f.id) %}
+      <td class="{{ 'melhor' if l.menor == f.id }}">
+        {% if aberta %}
+        <div class="linha-form"><input name="preco_{{ i.id }}_{{ f.id }}" value="{{ pr.preco|campo if pr else '' }}" size="7" placeholder="R$" inputmode="decimal" title="Preço por {{ i.produto.unidade }}">
+          <input name="ipi_{{ i.id }}_{{ f.id }}" value="{{ pr.ipi|campo if pr else '' }}" size="3" placeholder="IPI%" inputmode="decimal"></div>
+        {% if pr %}<label class="check"><input type="radio" name="escolha_{{ i.id }}" value="{{ f.id }}" {{ 'checked' if l.escolhido == f.id }}> {{ pr.total|brl }}</label>{% endif %}
+        {% elif pr %}{{ pr.preco|brl }}{% if pr.ipi %} + {{ pr.ipi|pct }}{% endif %}<br><b>{{ pr.total|brl }}</b>{% if l.escolhido == f.id %} <span class="tag verde">comprado</span>{% endif %}
+        {% else %}<span class="mute">—</span>{% endif %}
+      </td>{% endfor %}
+      <td class="num mute">{{ l.diferenca|brl if l.diferenca else '' }}</td>
+      {% if aberta %}<td><button class="btn perigo peq" name="acao" value="tirar-item-{{ i.id }}" formnovalidate>×</button></td>{% endif %}</tr>
+    {% else %}<tr><td colspan="{{ 4 + m.fornecedores|length }}" class="mute">Inclua os materiais da OS.</td></tr>{% endfor %}
+    {% if m.fornecedores %}
+    <tfoot>
+      <tr><td colspan="2">Frete (R$)</td>{% for x in c.fornecedores %}<td>{% if aberta %}<input name="frete_{{ x.fornecedor_id }}" value="{{ x.frete|campo }}" size="7">{% else %}{{ x.frete|brl }}{% endif %}</td>{% endfor %}<td colspan="2"></td></tr>
+      <tr><td colspan="2">Pagamento (dias)</td>{% for x in c.fornecedores %}<td>{% if aberta %}<input name="condicao_{{ x.fornecedor_id }}" value="{{ x.condicao }}" size="7" placeholder="28 ou 30/60">{% else %}{{ x.condicao or 'à vista' }}{% endif %}</td>{% endfor %}<td colspan="2"></td></tr>
+      <tr><td colspan="2">Entrega (dias)</td>{% for x in c.fornecedores %}<td>{% if aberta %}<input name="prazo_{{ x.fornecedor_id }}" value="{{ x.prazo_entrega if x.prazo_entrega is not none else '' }}" size="4">{% else %}{{ x.prazo_entrega if x.prazo_entrega is not none else '—' }}{% endif %}</td>{% endfor %}<td colspan="2"></td></tr>
+      <tr><td colspan="2">Total se comprar tudo nele</td>{% for f in m.fornecedores %}{% set t = m.totais[f.id] %}<td>{{ t.total|brl }}{% if not t.completo %}<br><small class="mute">cotou {{ t.cotados }} de {{ m.linhas|length }}</small>{% endif %}</td>{% endfor %}<td colspan="2"></td></tr>
+      {% if c.fornecedores|selectattr('compra_id')|list %}<tr><td colspan="2">Pedido gerado</td>{% for y in c.fornecedores %}<td>{% if y.compra %}<a href="{{ url_for('compras.ver', cid=y.compra_id) }}">#{{ y.compra.numero }}</a>{% endif %}</td>{% endfor %}<td colspan="2"></td></tr>{% endif %}
+    </tfoot>{% endif %}
+  </table></div>
+  {% if m.linhas and m.fornecedores %}
+  <p class="mt">Compra escolhida (itens + frete de quem vende): <b>{{ m.escolhido_total|brl }}</b>
+    {% if m.um_so %} · tudo em <b>{{ m.um_so.fornecedor.nome }}</b>: {{ m.totais[m.um_so.fornecedor_id].total|brl }}{% endif %}
+    {% if m.sem_preco %} · <span class="tag verm">{{ m.sem_preco|length }} item(ns) sem preço</span>{% endif %}</p>
+  {% endif %}
+  {% if aberta %}
+  <label class="largo mt">Observações <textarea name="observacoes">{{ c.observacoes }}</textarea></label>
+  <div class="barra-acoes mt">
+    <button class="btn sec" name="acao" value="salvar">Salvar preços</button>
+    {% if ia and m.fornecedores %}<button class="btn sec" name="acao" value="ia">Analisar com IA</button>{% endif %}
+    <span class="esp"></span>
+    <button class="btn perigo" name="acao" value="cancelar" formnovalidate data-confirma="Cancelar a cotação?">Cancelar</button>
+    <button class="btn ok" name="acao" value="gerar" data-confirma="Gerar um pedido de compra para cada fornecedor escolhido, na OS {{ c.os.numero }}?">Gerar pedidos de compra</button>
+  </div>
+  {% endif %}
+</form>
+
+{% if c.analise %}<div class="card"><h2>Análise da IA</h2><p class="pre">{{ c.analise }}</p><p class="mute mt">Sugestão automática: confira os números antes de decidir.</p></div>{% endif %}
+
+{% if aberta and textos %}
+<div class="card"><h2>Pedir preço aos fornecedores</h2>
+  <div class="grade g2">{% for x in c.fornecedores %}<div><b>{{ x.fornecedor.nome }}</b>{% if x.fornecedor.telefone %} <span class="mute">{{ x.fornecedor.telefone }}</span>{% endif %}
+    <textarea id="pedir-{{ x.fornecedor_id }}" rows="6" readonly>{{ textos[x.fornecedor_id] }}</textarea>
+    <button type="button" class="btn sec peq mt" data-copiar="pedir-{{ x.fornecedor_id }}">Copiar</button></div>{% endfor %}</div>
+</div>
+{% endif %}
+{% endblock %}

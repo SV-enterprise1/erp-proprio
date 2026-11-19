@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titulo %}Ajustar estoque{% endblock %}
+{% block conteudo %}
+<form method="post" class="card">{{ csrf() }}
+  <h2>{{ p.nome }}</h2>
+  <p class="mb">Saldo atual: <b>{{ p.estoque|qtd }} {{ p.unidade }}</b></p>
+  <div class="campos">
+    <label>Novo saldo <input name="novo" value="{{ p.estoque|campo }}" required autofocus inputmode="decimal"></label>
+    <label>Motivo <select name="motivo">{% for m in motivos %}<option>{{ m }}</option>{% endfor %}</select></label>
+    <label class="largo">Observação <input name="obs" maxlength="150"></label>
+  </div>
+  <button class="btn">Gravar ajuste</button> <a class="btn sec" href="{{ url_for('cad.produto', pid=p.id) }}">Voltar</a>
+</form>
+{% endblock %}

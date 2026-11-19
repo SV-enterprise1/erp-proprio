@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titulo %}{{ r.nome if r.id else "Nova regra fiscal" }}{% endblock %}
+{% block conteudo %}
+<form method="post" class="card">{{ csrf() }}
+  <div class="campos">
+    <label class="largo">Nome <input name="nome" value="{{ r.nome or '' }}" required placeholder="ex.: Revenda, Produtos com ST"></label>
+    <label>CFOP dentro do estado <input name="cfop_estadual" value="{{ r.cfop_estadual }}" maxlength="4"></label>
+    <label>CFOP para outro estado <input name="cfop_interestadual" value="{{ r.cfop_interestadual }}" maxlength="4"></label>
+    <label class="largo">ICMS (CSOSN no Simples, CST no regime normal) <select name="icms_situacao">
+      {% for k, n in svc.SITUACOES.items() %}<option value="{{ k }}" {{ 'selected' if r.icms_situacao == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Alíquota ICMS % <input name="icms_aliquota" value="{{ r.icms_aliquota if r.icms_aliquota is not none else '' }}" placeholder="vazio = a da empresa"></label>
+    <label>Crédito do Simples % (CSOSN 101) <input name="credito_sn" value="{{ r.credito_sn or '' }}"></label>
+    <label class="largo">IPI <select name="ipi_cst">{% for k, n in svc.IPI_CST.items() %}<option value="{{ k }}" {{ 'selected' if r.ipi_cst == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Alíquota IPI % <input name="ipi_aliquota" value="{{ r.ipi_aliquota or '' }}"></label>
+    <label>Enquadramento IPI <input name="ipi_enquadramento" value="{{ r.ipi_enquadramento or '999' }}" maxlength="3"></label>
+    <label class="largo">PIS <select name="pis_cst">{% for k, n in svc.PIS_CST.items() %}<option value="{{ k }}" {{ 'selected' if r.pis_cst == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Alíquota PIS % <input name="pis_aliquota" value="{{ r.pis_aliquota or '' }}"></label>
+    <label class="largo">COFINS <select name="cofins_cst">{% for k, n in svc.PIS_CST.items() %}<option value="{{ k }}" {{ 'selected' if r.cofins_cst == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Alíquota COFINS % <input name="cofins_aliquota" value="{{ r.cofins_aliquota or '' }}"></label>
+    <label class="largo">Texto na nota <input name="info_adicional" value="{{ r.info_adicional or '' }}" maxlength="500"></label>
+  </div>
+  <div class="barra-acoes"><label class="check"><input type="checkbox" name="padrao" value="1" {{ 'checked' if r.padrao }}> regra padrão</label>
+    <button class="btn">Salvar</button><span class="esp"></span>
+    {% if r.id and not r.padrao %}<button class="btn perigo" name="excluir" value="1" formnovalidate data-confirma="Excluir esta regra?">Excluir</button>{% endif %}</div>
+</form>
+{% endblock %}

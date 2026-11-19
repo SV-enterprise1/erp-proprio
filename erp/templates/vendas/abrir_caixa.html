@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}Abrir caixa{% endblock %}
+{% block conteudo %}
+<form method="post" action="{{ url_for('vendas.abrir_caixa') }}" class="card">{{ csrf() }}
+  <p class="mb">Para vender no PDV, abra o seu caixa informando o dinheiro de troco que está na gaveta.</p>
+  <div class="linha-form"><label>Troco inicial (R$) <input name="abertura" value="0,00" autofocus inputmode="decimal"></label>
+    <button class="btn grande">Abrir caixa</button></div>
+</form>
+{% endblock %}

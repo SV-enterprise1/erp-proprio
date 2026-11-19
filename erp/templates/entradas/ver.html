@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block titulo %}NF {{ n.numero }} · {{ n.emitente_nome }}{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb">
+  <span class="tag {{ 'verde' if n.status == 'lancada' else ('amarela' if n.status in ('pendente','resumo') else '') }}">{{ nomes[n.status] }}</span>
+  <span>Emissão {{ n.emissao|dt }} · <b>{{ n.valor|brl }}</b> · chave <small>{{ n.chave }}</small></span>
+  <span class="esp"></span>
+  {% if n.xml %}<a class="btn sec peq" href="{{ url_for('entrada.xml', nid=n.id) }}">Baixar XML</a>{% endif %}
+  {% if n.compra %}<a class="btn sec peq" href="{{ url_for('compras.ver', cid=n.compra_id) }}">Compra #{{ n.compra.numero }}</a>{% endif %}
+  <form method="post">{{ csrf() }}
+    {% if n.status in ('pendente', 'resumo') %}<button class="btn perigo peq" name="acao" value="ignorar" data-confirma="Ignorar esta nota (não dá entrada no estoque)?">Ignorar nota</button>{% endif %}
+    {% if n.status == 'ignorada' %}<button class="btn sec peq" name="acao" value="reabrir">Voltar para conferir</button>{% endif %}
+  </form>
+</div>
+
+{% if n.status == 'resumo' %}
+<form method="post" class="card">{{ csrf() }}
+  <p class="mb">A SEFAZ enviou só o resumo desta nota. Para baixar o XML completo, o sistema registra a <b>ciência da operação</b> (evento que não confirma nem recusa a compra).</p>
+  <button class="btn" name="acao" value="baixar">Registrar ciência e baixar o XML</button>
+</form>
+{% endif %}
+
+{% for a in avisos %}<div class="flash erro">{{ a }}</div>{% endfor %}
+
+{% if dados and n.status == 'pendente' %}
+<form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="lancar">
+  <div class="barra-acoes mb"><h2>Conferir os itens</h2><span class="esp"></span>
+    {% if ia and not usou_ia %}<a class="btn sec" href="?ia=1">Sugerir os itens em dúvida com IA</a>{% elif not ia %}<span class="mute">IA desligada (configure a chave da Anthropic para sugerir os itens em dúvida).</span>{% endif %}</div>
+  <p class="mute mb">O produto vem do código do fornecedor ou da descrição já ligada antes; em dúvida, escolha. O <b>fator</b> converte a unidade da nota para a do estoque (ex.: 1 BR = 6 M; 1 KG = 0,41 M de cantoneira com 2,42 kg/m).</p>
+  <div class="tabela"><table>
+    <thead><tr><th>#</th><th>Na nota do fornecedor</th><th class="num">Qtd. na nota</th><th class="num">Custo</th><th>Produto no estoque</th><th>1 un. da nota =</th></tr></thead>
+    {% for l in linhas %}{% set it = l.it %}
+    <tr><td>{{ it.n }}</td>
+      <td><b>{{ it.descricao }}</b><br><small class="mute">cód. {{ it.codigo }} · NCM {{ it.ncm }} · CFOP {{ it.cfop }}</small></td>
+      <td class="num">{{ it.quantidade|qtd }} {{ it.unidade }}</td>
+      <td class="num">{{ custo(it)|brl }}</td>
+      <td>
+        <select name="produto_{{ it.n }}">
+          <option value="">— escolha —</option>
+          {% for p, nota, motivo in l.candidatos %}<option value="{{ p.id }}" {{ 'selected' if l.produto and l.produto.id == p.id }}>{{ p.nome_tecnico }} ({{ p.unidade }}){% if nota %} · {{ (nota * 100)|round|int }}%{% endif %}{% if motivo == 'IA' %} · IA{% endif %}</option>{% endfor %}
+          <option value="novo">+ criar produto novo</option>
+          <optgroup label="Todos os produtos">{% for p in todos %}<option value="{{ p.id }}">{{ p.nome_tecnico }} ({{ p.unidade }})</option>{% endfor %}</optgroup>
+        </select>
+        {% if l.origem %}<br><small class="mute">{{ l.origem }}{% if l.ia %}: {{ l.ia.motivo }}{% endif %}</small>{% endif %}
+        <details><summary class="mute">dados do produto novo</summary>
+          <div class="linha-form mt"><input name="novo_nome_{{ it.n }}" placeholder="descrição técnica padrão" value="{{ it.descricao }}" maxlength="160">
+            <select name="novo_unidade_{{ it.n }}">{% for u in unidades %}<option {{ 'selected' if u == it.unidade }}>{{ u }}</option>{% endfor %}</select>
+            <select name="novo_tipo_{{ it.n }}">{% for k, v in tipos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div></details>
+      </td>
+      <td><input name="fator_{{ it.n }}" value="{{ l.fator|campo if l.fator else '' }}" size="7" inputmode="decimal" placeholder="{{ '1' if not l.produto else '' }}">
+        {% if l.produto %}<small class="mute"> {{ l.produto.unidade }}</small>{% endif %}
+        {% if l.fator_motivo %}<br><small class="mute">{{ l.fator_motivo }}</small>{% endif %}
+        {% if l.produto and l.fator %}<br><small>= {{ (it.quantidade * l.fator)|round(3)|qtd }} {{ l.produto.unidade }}</small>{% endif %}</td></tr>
+    {% endfor %}
+  </table></div>
+  <p class="mt">Produtos {{ dados.total.produtos|brl }} · desconto {{ dados.total.desconto|brl }} · frete+seguro+outros {{ (dados.total.frete + dados.total.seguro + dados.total.outros)|brl }} · IPI {{ dados.total.ipi|brl }} · ST {{ dados.total.st|brl }} · <b>Nota {{ dados.total.nota|brl }}</b></p>
+  <p class="mute">Pagamento: {% for d in dados.duplicatas %}{{ d.numero }} vence {{ d.vencimento|dt }} {{ d.valor|brl }}{{ '; ' if not loop.last }}{% else %}sem duplicatas (à vista na emissão){% endfor %}</p>
+  <div class="campos mt">
+    <label>OS (obrigatória) <select name="os_id"><option value="">— escolha (ou a do pedido) —</option>{% for o in abertas %}<option value="{{ o.id }}">OS {{ o.numero }} · {{ o.descricao[:40] }}</option>{% endfor %}</select></label>
+    <label>Pedido de compra deste fornecedor <select name="compra_id"><option value="">Nenhum (cria a compra pela nota)</option>{% for c in pedidos %}<option value="{{ c.id }}">#{{ c.numero }}{% if c.os %} · OS {{ c.os.numero }}{% endif %} · {{ c.criada_em|dt('%d/%m/%Y') }}</option>{% endfor %}</select></label>
+  </div>
+  <div class="barra-acoes">
+    <label class="check"><input type="checkbox" name="lembrar" value="1" checked> Lembrar estas correspondências para as próximas notas</label>
+    <span class="esp"></span>
+    <button class="btn ok" data-confirma="Dar entrada no estoque e lançar as contas a pagar desta nota?">Dar entrada</button>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

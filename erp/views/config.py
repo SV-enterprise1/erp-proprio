@@ -1,0 +1,153 @@
+"""Dados da empresa e usuários."""
+from decimal import Decimal
+
+from flask import Blueprint, flash, g, redirect, render_template, request, url_for
+
+from erp.models import ACESSOS, AREA_MODULO, AREAS, MODULOS, PAPEIS, Empresa, Usuario, db
+from erp.seguranca import login_obrigatorio
+from erp.util import CENTAVO, numero, so_digitos
+from erp.views import achar
+
+bp = Blueprint("cfg", __name__, url_prefix="/config")
+
+
+@bp.route("/", methods=["GET", "POST"])
+@login_obrigatorio("config")
+def empresa():
+    e = db.session.get(Empresa, g.usuario.empresa_id)
+    if request.method == "POST":
+        f = request.form
+        try:
+            markup = numero(f.get("markup_padrao"), CENTAVO, Decimal(60))
+            imposto = numero(f.get("imposto_venda"), CENTAVO, Decimal(0))
+        except ValueError:
+            flash("Confira markup e imposto (%).", "erro")
+            return redirect(request.url)
+        e.nome = (f.get("nome") or e.nome).strip()[:160]
+        e.documento = so_digitos(f.get("documento"))
+        e.uf = (f.get("uf") or "").upper()[:2]
+        e.telefone = (f.get("telefone") or "").strip()[:30]
+        e.endereco = (f.get("endereco") or "").strip()[:300]
+        e.markup_padrao, e.imposto_venda = markup, imposto
+        if f.get("modulos_no_form"):
+            for m in MODULOS:
+                e.ligar(m, bool(f.get(f"modulo_{m}")))
+        db.session.commit()
+        flash("Dados da empresa salvos.", "ok")
+        return redirect(request.url)
+    return render_template("cfg/empresa.html", e=e, modulos=MODULOS)
+
+
+@bp.route("/usuarios", methods=["GET", "POST"])
+@login_obrigatorio("config")
+def usuarios():
+    if request.method == "POST":
+        f = request.form
+        papel = f.get("papel") if f.get("papel") in PAPEIS else "vendedor"
+        if f.get("id"):
+            u = achar(Usuario, int(f["id"]))
+            if u.id == g.usuario.id and (papel != "dono" or not f.get("ativo")):
+                flash("Você não pode tirar o seu próprio acesso de dono.", "erro")
+                return redirect(request.url)
+            u.papel, u.ativo = papel, bool(f.get("ativo"))
+            if f.get("personalizar") and papel != "dono":
+                u.acessos = ",".join(a for a in AREAS if a in f.getlist("area"))
+                if not u.acessos:
+                    flash("Marque pelo menos uma permissão (ou desative o usuário).", "erro")
+                    db.session.rollback()
+                    return redirect(request.url)
+            elif "personalizar_no_form" in f:
+                u.acessos = ""
+            if f.get("senha"):
+                if len(f["senha"]) < 8:
+                    flash("A senha precisa de pelo menos 8 caracteres.", "erro")
+                    return redirect(request.url)
+                u.definir_senha(f["senha"])
+            db.session.commit()
+            flash("Usuário atualizado.", "ok")
+            return redirect(request.url)
+        email = (f.get("email") or "").strip().lower()
+        nome = (f.get("nome") or "").strip()[:120]
+        existe = db.session.execute(db.select(Usuario).filter_by(email=email),
+                                    execution_options={"todas_empresas": True}).first()
+        if not nome or "@" not in email:
+            flash("Informe nome e e-mail.", "erro")
+        elif existe:
+            flash("Esse e-mail já é usado.", "erro")
+        elif len(f.get("senha") or "") < 8:
+            flash("A senha precisa de pelo menos 8 caracteres.", "erro")
+        else:
+            u = Usuario(nome=nome, email=email, papel=papel)
+            u.definir_senha(f["senha"])
+            db.session.add(u)
+            db.session.commit()
+            flash(f"Usuário {nome} criado. Passe o e-mail e a senha para ele entrar.", "ok")
+        return redirect(request.url)
+    e = g.usuario.empresa
+    areas = {a: n for a, n in AREAS.items()
+             if not AREA_MODULO.get(a[:-4] if a.endswith("_ver") else a) or e.tem(AREA_MODULO[a.replace("_ver", "")])}
+    return render_template("cfg/usuarios.html", usuarios=Usuario.query.order_by(Usuario.nome).all(), papeis=PAPEIS,
+                           areas=areas, padroes={p: ACESSOS[p] for p in ACESSOS})
+
+
+@bp.route("/minha-senha", methods=["GET", "POST"])
+@login_obrigatorio()
+def minha_senha():
+    if request.method == "POST":
+        f = request.form
+        if not g.usuario.confere(f.get("atual") or ""):
+            flash("Senha atual incorreta.", "erro")
+        elif len(f.get("nova") or "") < 8:
+            flash("A nova senha precisa de pelo menos 8 caracteres.", "erro")
+        else:
+            g.usuario.definir_senha(f["nova"])
+            db.session.commit()
+            flash("Senha trocada.", "ok")
+            return redirect(url_for("painel.inicio"))
+    return render_template("cfg/senha.html")
+
+
+@bp.route("/agenda", methods=["GET", "POST"])
+@login_obrigatorio("config")
+def agenda():
+    from erp.services import agenda as svc
+    c = svc.config()
+    if request.method == "POST":
+        f = request.form
+        acao = f.get("acao")
+        try:
+            if acao == "credencial":
+                arq = request.files.get("arquivo")
+                if not arq or not arq.filename:
+                    raise svc.ErroAgenda("Escolha o arquivo JSON da conta de serviço.")
+                svc.salvar_credencial(c, arq.read())
+                flash(f"Chave salva. Agora compartilhe a agenda com {c.conta_servico}.", "ok")
+            elif acao == "salvar":
+                c.calendario_id = (f.get("calendario_id") or "").strip()[:200]
+                dias = f.get("dias_antes", type=int) or 3
+                c.dias_antes = max(1, min(dias, 28))
+                c.pagar, c.receber = bool(f.get("pagar")), bool(f.get("receber"))
+                if f.get("ligada"):
+                    svc.conectar(c).testar()
+                    c.ligada = True
+                    r = svc.sincronizar(c)
+                    flash(f"Agenda ligada: {r['criados']} evento(s) criado(s), {r['atualizados']} atualizado(s), "
+                          f"{r['apagados']} apagado(s).", "ok")
+                else:
+                    c.ligada = False
+                    flash("Configuração salva (agenda desligada).", "ok")
+            elif acao == "sincronizar":
+                r = svc.sincronizar(c)
+                flash(f"Sincronizado: {r['criados']} criado(s), {r['atualizados']} atualizado(s), "
+                      f"{r['apagados']} apagado(s).", "ok")
+            elif acao == "desligar":
+                n = svc.desligar(c)
+                flash(f"Agenda desligada e {n} evento(s) apagado(s) dela.", "ok")
+        except svc.ErroAgenda as e:
+            db.session.rollback()
+            flash(str(e), "erro")
+            return redirect(request.url)
+        db.session.commit()
+        return redirect(request.url)
+    proximos, total = svc.resumo_proximos(c)
+    return render_template("cfg/agenda.html", c=c, proximos=proximos, total=total, avisos=svc.avisos(c.dias_antes))

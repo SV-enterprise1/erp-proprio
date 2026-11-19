@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block titulo %}Nota fiscal · Configuração{% endblock %}
+{% block conteudo %}
+{% set v = f if f else None %}
+{% macro val(k) %}{{ (f.get(k) if f else (c[k] if c[k] is not none else '')) }}{% endmacro %}
+{% if falta %}<div class="flash erro">Para emitir NF-e, falta: {{ falta|join(', ') }}.</div>
+{% else %}<div class="flash ok">Pronto para emitir em {{ svc.AMBIENTES[c.ambiente] }}.</div>{% endif %}
+
+<form method="post" class="card">{{ csrf() }}
+  <h2>Dados da empresa (emitente)</h2>
+  <div class="campos">
+    <label class="largo">Razão social <input name="razao_social" value="{{ val('razao_social') }}" maxlength="60" required></label>
+    <label>Nome fantasia <input name="nome_fantasia" value="{{ val('nome_fantasia') }}" maxlength="60"></label>
+    <label>CNPJ <input name="cnpj" value="{{ val('cnpj') }}" required inputmode="numeric"></label>
+    <label>Inscrição estadual <input name="ie" value="{{ val('ie') }}" required placeholder="números ou ISENTO"></label>
+    <label>Regime tributário <select name="crt">{% for k, n in svc.CRT.items() %}<option value="{{ k }}" {{ 'selected' if val('crt') == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label>CEP <input name="cep" id="cep" value="{{ val('cep') }}" required inputmode="numeric" data-cep="{{ url_for('fiscal.cep', cep='00000000') }}"></label>
+    <label class="largo">Rua <input name="logradouro" id="logradouro" value="{{ val('logradouro') }}" required maxlength="60"></label>
+    <label>Número <input name="numero" value="{{ val('numero') }}" required></label>
+    <label>Complemento <input name="complemento" value="{{ val('complemento') }}"></label>
+    <label>Bairro <input name="bairro" id="bairro" value="{{ val('bairro') }}" required></label>
+    <label>Cidade <input name="municipio" id="municipio" value="{{ val('municipio') }}" required></label>
+    <label>Código IBGE <input name="cod_municipio" id="cod_municipio" value="{{ val('cod_municipio') }}" required placeholder="preenchido pelo CEP"></label>
+    <label>UF <input name="uf" id="uf" value="{{ val('uf') }}" required maxlength="2"></label>
+    <label>Telefone <input name="telefone" value="{{ val('telefone') }}"></label>
+  </div>
+  <h2>Emissão</h2>
+  <div class="campos">
+    <label>Ambiente <select name="ambiente">{% for k, n in svc.AMBIENTES.items() %}<option value="{{ k }}" {{ 'selected' if val('ambiente')|string == k|string }}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Série <input name="serie" value="{{ val('serie') }}" inputmode="numeric"></label>
+    <label>Próximo nº (produção) <input name="proximo_1" value="{{ val('proximo_1') }}" inputmode="numeric"></label>
+    <label>Próximo nº (homologação) <input name="proximo_2" value="{{ val('proximo_2') }}" inputmode="numeric"></label>
+    <label>Natureza da operação <input name="natureza" value="{{ val('natureza') }}"></label>
+    <label>ICMS interno % (regime normal) <input name="icms_interno" value="{{ val('icms_interno') }}" placeholder="ex.: 18"></label>
+    <label class="largo">Informações complementares (todas as notas) <textarea name="info">{{ val('info') }}</textarea></label>
+  </div>
+  <div {{ 'hidden' if not g.usuario.empresa.usa_pdv }}>
+  <h2>NFC-e (cupom fiscal do PDV)</h2>
+  {% if falta_nfce %}<p class="mute mb">Para emitir NFC-e, falta: {{ falta_nfce|join(', ') }}.</p>{% else %}<p class="mb"><span class="tag verde">pronta</span></p>{% endif %}
+  <div class="campos">
+    <label>Série da NFC-e <input name="nfce_serie" value="{{ val('nfce_serie') }}" inputmode="numeric"></label>
+    <label>Próximo nº NFC-e (produção) <input name="nfce_proximo_1" value="{{ val('nfce_proximo_1') }}" inputmode="numeric"></label>
+    <label>Próximo nº NFC-e (homologação) <input name="nfce_proximo_2" value="{{ val('nfce_proximo_2') }}" inputmode="numeric"></label>
+  </div>
+  <div class="campos">
+    <label>ID do CSC (homologação) <input name="csc_id_2" value="{{ val('csc_id_2') }}" placeholder="ex.: 000001"></label>
+    <label class="largo">CSC (homologação) <input name="csc_2" type="password" autocomplete="off" placeholder="{{ 'guardado — preencha só para trocar' if c.csc_2 else 'código de 16 a 36 caracteres' }}"></label>
+    <label>ID do CSC (produção) <input name="csc_id_1" value="{{ val('csc_id_1') }}" placeholder="ex.: 000001"></label>
+    <label class="largo">CSC (produção) <input name="csc_1" type="password" autocomplete="off" placeholder="{{ 'guardado — preencha só para trocar' if c.csc_1 else 'código de 16 a 36 caracteres' }}"></label>
+  </div>
+  <input type="hidden" name="contingencia_auto_no_form" value="1">
+  <label class="check mb"><input type="checkbox" name="nfce_contingencia_auto" value="1" {{ 'checked' if c.nfce_contingencia_auto }}>
+    Sem resposta da SEFAZ, emitir a NFC-e em contingência offline (e transmitir depois)</label>
+  <p class="mute mb">O CSC (Código de Segurança do Contribuinte) é gerado no site da SEFAZ do seu estado, um para homologação e outro para produção. Ele fica guardado cifrado.</p>
+  </div>
+  <h2>Responsável técnico <span class="mute">(exigido em alguns estados; vazio = a própria empresa)</span></h2>
+  <div class="campos">
+    <label>CNPJ <input name="rt_cnpj" value="{{ val('rt_cnpj') }}"></label><label>Contato <input name="rt_contato" value="{{ val('rt_contato') }}"></label>
+    <label>E-mail <input name="rt_email" value="{{ val('rt_email') }}"></label><label>Telefone <input name="rt_fone" value="{{ val('rt_fone') }}"></label>
+  </div>
+  <button class="btn">Salvar configuração</button>
+  <p class="mute mt">Comece em homologação: a nota vai para a SEFAZ de verdade, mas sem valor fiscal. Passe para produção depois de conferir as regras fiscais com o seu contador.</p>
+</form>
+
+<div class="grade g2">
+<form method="post" enctype="multipart/form-data" class="card">{{ csrf() }}<input type="hidden" name="acao" value="certificado">
+  <h2>Certificado digital A1</h2>
+  {% if c.certificado %}<p class="mb"><span class="tag verde">enviado</span> {{ c.certificado_titular }}<br>
+    Vence em <b>{{ c.certificado_validade|dt('%d/%m/%Y') }}</b></p>{% else %}<p class="mb mute">Nenhum certificado enviado.</p>{% endif %}
+  <div class="campos"><label class="largo">Arquivo .pfx <input type="file" name="arquivo" accept=".pfx,.p12" required></label>
+    <label>Senha do certificado <input type="password" name="senha" autocomplete="off" required></label></div>
+  <button class="btn sec">{{ 'Trocar certificado' if c.certificado else 'Enviar certificado' }}</button>
+  <p class="mute mt">O arquivo fica guardado no banco, só desta empresa; a senha é guardada cifrada.</p>
+</form>
+<form method="post" class="card" id="contingencia" {{ 'hidden' if not g.usuario.empresa.usa_pdv }}>{{ csrf() }}
+  <h2>Contingência da NFC-e</h2>
+  {% if c.nfce_offline %}
+    <p class="mb"><span class="tag verm">LIGADA</span> desde {{ c.nfce_offline_desde|dt }} · {{ c.nfce_offline_motivo }}</p>
+    <p class="mute mb">Todas as NFC-e saem offline. Ao desligar, as pendentes são transmitidas.</p>
+    <button class="btn" name="acao" value="contingencia_desligar">Desligar e transmitir</button>
+  {% else %}
+    <p class="mute mb">Ligue quando a SEFAZ ou a internet estiverem fora: o PDV não espera a resposta e o cupom sai na hora (transmita em até 24 horas).</p>
+    <div class="linha-form"><label>Motivo <input name="motivo" minlength="15" maxlength="256" size="34" placeholder="ex.: Internet da loja fora do ar"></label>
+      <button class="btn perigo" name="acao" value="contingencia_ligar">Ligar contingência</button></div>
+  {% endif %}
+</form>
+<form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="status">
+  <h2>Testar conexão</h2><p class="mb mute">Consulta se a SEFAZ do seu estado está no ar, usando o certificado.</p>
+  <button class="btn sec">Status NF-e</button>{% if g.usuario.empresa.usa_pdv %} <button class="btn sec" name="acao" value="status_nfce">Status NFC-e</button>{% endif %}
+  <p class="mt"><a href="{{ url_for('fiscal.regras') }}">Regras fiscais (CFOP e impostos) →</a></p>
+</form>
+</div>
+{% endblock %}

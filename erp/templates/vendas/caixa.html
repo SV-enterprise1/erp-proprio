@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titulo %}Caixa{% endblock %}
+{% block conteudo %}
+{% if c %}
+<div class="grade g4 mb">
+  <div class="kpi"><small>Aberto em</small><b>{{ c.aberto_em|dt('%d/%m %H:%M') }}</b></div>
+  <div class="kpi"><small>Vendas</small><b>{{ r.vendas }} · {{ r.total|brl }}</b></div>
+  <div class="kpi"><small>Troco inicial</small><b>{{ c.abertura|brl }}</b></div>
+  <div class="kpi"><small>Dinheiro esperado na gaveta</small><b>{{ r.esperado|brl }}</b></div>
+</div>
+<div class="grade g2">
+  <div class="card"><h2>Por forma de pagamento</h2>
+    <table>{% for k, v in r.por_forma.items() %}<tr><td>{{ formas.get(k, k) }}</td><td class="num">{{ v|brl }}</td></tr>{% else %}<tr><td class="mute">Sem vendas ainda.</td></tr>{% endfor %}
+      <tr><td>Sangrias</td><td class="num">-{{ r.sangria|brl }}</td></tr><tr><td>Suprimentos</td><td class="num">{{ r.suprimento|brl }}</td></tr></table>
+    <p class="mt"><a class="btn" href="{{ url_for('vendas.pdv') }}">Voltar ao PDV</a></p>
+  </div>
+  <div class="card">
+    <h2>Sangria / suprimento</h2>
+    <form method="post" class="linha-form mb">{{ csrf() }}
+      <label>Valor <input name="valor" size="8" required inputmode="decimal"></label><label>Motivo <input name="motivo"></label>
+      <button class="btn sec" name="acao" value="sangria">Sangria (retirar)</button><button class="btn sec" name="acao" value="suprimento">Suprimento (colocar)</button></form>
+    <h2>Fechar caixa</h2>
+    <form method="post" class="linha-form" data-confirma="Fechar o caixa?">{{ csrf() }}
+      <label>Dinheiro contado na gaveta <input name="valor" required inputmode="decimal"></label>
+      <button class="btn perigo" name="acao" value="fechar">Fechar caixa</button></form>
+  </div>
+</div>
+{% else %}
+<div class="card"><p>Você não tem caixa aberto. <a class="btn" href="{{ url_for('vendas.pdv') }}">Abrir caixa</a></p></div>
+{% endif %}
+<div class="card"><h2>Caixas fechados</h2>
+  <div class="tabela"><table><thead><tr><th>#</th><th>Operador</th><th>Aberto</th><th>Fechado</th><th class="num">Vendas</th><th class="num">Diferença</th></tr></thead>
+  {% for x in anteriores %}{% set rx = resumo(x) %}<tr><td><a href="{{ url_for('vendas.caixa_ver', cid=x.id) }}">{{ x.id }}</a></td><td>{{ x.usuario.nome }}</td>
+    <td>{{ x.aberto_em|dt }}</td><td>{{ x.fechado_em|dt }}</td><td class="num">{{ rx.total|brl }}</td>
+    <td class="num">{% if rx.diferenca %}<span class="tag {{ 'verm' if rx.diferenca < 0 else 'amarela' }}">{{ rx.diferenca|brl }}</span>{% else %}<span class="tag verde">ok</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="mute">Nenhum.</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

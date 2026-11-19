@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titulo %}Categorias{% endblock %}
+{% block conteudo %}
+<div class="card">
+  <p class="mute mb">O markup da categoria vale para os produtos com preço calculado que não têm markup próprio. Vazio = o padrão da empresa.</p>
+  <table>
+    <thead><tr><th>Nome</th><th>Markup %</th><th></th></tr></thead>
+    {% for c in categorias %}
+    <tr><td colspan="3"><form method="post" class="linha-form">{{ csrf() }}<input type="hidden" name="id" value="{{ c.id }}">
+      <input name="nome" value="{{ c.nome }}" required> <input name="markup" value="{{ c.markup if c.markup is not none else '' }}" size="6" placeholder="padrão">
+      <button class="btn sec peq">Salvar</button>
+      <button class="btn perigo peq" name="excluir" value="1" data-confirma="Excluir a categoria {{ c.nome }}?">Excluir</button></form></td></tr>
+    {% endfor %}
+  </table>
+  <form method="post" class="linha-form mt">{{ csrf() }}
+    <label>Nova categoria <input name="nome" required></label><label>Markup % <input name="markup" size="6"></label>
+    <button class="btn">Adicionar</button></form>
+</div>
+{% endblock %}

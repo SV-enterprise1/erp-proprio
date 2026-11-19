@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}Resultado do período (DRE){% endblock %}
+{% block conteudo %}
+<form class="card linha-form"><label>De <input type="date" name="de" value="{{ de }}"></label><label>Até <input type="date" name="ate" value="{{ ate }}"></label><button class="btn sec">Ver</button></form>
+<div class="grade g2">
+<div class="card"><table>
+  <tr><td>Receita de vendas ({{ r.vendas }} vendas · ticket médio {{ r.ticket|brl }})</td><td class="num">{{ r.receita|brl }}</td></tr>
+  <tr><td>(−) Impostos sobre vendas (estimado, % da empresa)</td><td class="num">-{{ r.impostos|brl }}</td></tr>
+  <tr><td>(−) Custo das mercadorias vendidas</td><td class="num">-{{ r.cmv|brl }}</td></tr>
+  <tr><td><b>Lucro bruto</b></td><td class="num"><b>{{ r.bruto|brl }}</b></td></tr>
+  {% for cat, v in r.despesas %}<tr><td class="mute">(−) {{ cat }}</td><td class="num">-{{ v|brl }}</td></tr>{% endfor %}
+  <tr><td><b>Resultado líquido</b></td><td class="num"><b class="{{ 'alerta' if r.liquido < 0 }}">{{ r.liquido|brl }}</b></td></tr>
+</table></div>
+<div class="card"><p class="mute">Receita e custo pelas vendas confirmadas no período. Despesas pelas contas a pagar com vencimento no período
+  (compras de mercadoria ficam de fora: elas entram como custo quando o produto é vendido).</p></div>
+</div>
+{% endblock %}

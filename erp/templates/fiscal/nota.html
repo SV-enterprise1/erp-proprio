@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titulo %}{{ n.nome }} {{ n.numero }}{% endblock %}
+{% block conteudo %}
+<div class="card">
+  <div class="barra-acoes mb">
+    <span class="tag {{ {'autorizada': 'verde', 'cancelada': 'verm', 'rejeitada': 'verm', 'denegada': 'verm'}.get(n.status, 'amarela') }}">{{ svc.STATUS[n.status] }}</span>
+    <span class="tag {{ 'amarela' if n.ambiente == 2 else 'verde' }}">{{ svc.AMBIENTES[n.ambiente] }}</span>
+    <span>Série {{ n.serie }} · {{ n.destinatario }} · <b>{{ n.valor|brl }}</b></span>
+    {% if n.venda %}<a href="{{ url_for('vendas.ver', vid=n.venda_id) }}">venda #{{ n.venda.numero }}</a>{% endif %}
+  </div>
+  <table>
+    <tr><td>Chave de acesso</td><td>{{ n.chave or '—' }}</td></tr>
+    <tr><td>Protocolo</td><td>{{ n.protocolo or '—' }}</td></tr>
+    <tr><td>Retorno da SEFAZ</td><td>{{ n.cstat }} {{ n.motivo }}</td></tr>
+    {% if n.contingencia %}<tr><td>Contingência offline</td><td>{{ n.justificativa }}</td></tr>{% endif %}
+    {% if n.substituta %}<tr><td>Substituída por</td><td><a href="{{ url_for('fiscal.nota', nid=n.substituta.id) }}">NFC-e {{ n.substituta.numero }}</a> (emitida em contingência)</td></tr>{% endif %}
+    <tr><td>Criada</td><td>{{ n.criado_em|dt }} por {{ n.autor }}</td></tr>
+    {% if n.autorizada_em %}<tr><td>Autorizada</td><td>{{ n.autorizada_em|dt }}</td></tr>{% endif %}
+    {% if n.cancelada_em %}<tr><td>Cancelada</td><td>{{ n.cancelada_em|dt }}</td></tr>{% endif %}
+  </table>
+  <div class="barra-acoes mt">
+    {% if n.status == 'contingencia' %}<form method="post" action="{{ url_for('fiscal.transmitir') }}">{{ csrf() }}<button class="btn ok">Transmitir agora</button></form>{% endif %}
+    {% if n.status in ('autorizada', 'cancelada', 'contingencia') %}<a class="btn" href="{{ url_for('fiscal.nota_danfe', nid=n.id) }}" target="_blank">{{ 'DANFCE (cupom)' if n.modelo == 65 else 'DANFE (PDF)' }}</a>{% endif %}
+    {% if n.xml %}<a class="btn sec" href="{{ url_for('fiscal.nota_xml', nid=n.id) }}">XML</a>{% endif %}
+    {% if n.chave %}<form method="post">{{ csrf() }}<button class="btn sec" name="acao" value="consultar">Consultar na SEFAZ</button></form>{% endif %}
+    {% if n.status in ('rejeitada', 'erro', 'processando') and n.venda and not n.substituida_por_id %}{% if n.modelo == 65 %}<form method="post" action="{{ url_for('fiscal.emitir_nfce', vid=n.venda_id) }}">{{ csrf() }}<button class="btn">Reenviar NFC-e</button></form>{% else %}<a class="btn" href="{{ url_for('fiscal.emitir', vid=n.venda_id) }}">Corrigir e reenviar</a>{% endif %}{% endif %}
+  </div>
+</div>
+{% if n.status == 'autorizada' %}
+<div class="grade g2">
+  {% if n.modelo == 55 %}<form method="post" class="card" data-confirma="Enviar a carta de correção para a SEFAZ?">{{ csrf() }}<h2>Carta de correção</h2>
+    <p class="mute mb">Não corrige valores, impostos, quantidades, CNPJ/CPF ou data.</p>
+    <label>Correção <textarea name="texto" minlength="15" maxlength="1000" required></textarea></label>
+    <button class="btn sec mt" name="acao" value="correcao">Enviar carta</button></form>{% endif %}
+  <form method="post" class="card" data-confirma="Cancelar esta nota na SEFAZ? Não dá para desfazer.">{{ csrf() }}<h2>Cancelar nota</h2>
+    <p class="mute mb">{{ 'NFC-e: só logo depois da emissão (o prazo varia por estado, em geral 30 minutos).' if n.modelo == 65 else 'Normalmente até 24 horas depois da autorização.' }}</p>
+    <label>Motivo (15 a 255 caracteres) <textarea name="texto" minlength="15" maxlength="255" required></textarea></label>
+    <button class="btn perigo mt" name="acao" value="cancelar">Cancelar {{ n.nome }}</button></form>
+</div>
+{% endif %}
+{% if n.eventos %}<div class="card"><h2>Eventos</h2><table>
+  {% for ev in n.eventos %}<tr><td>{{ ev.quando|dt }}</td><td>{{ ev.tipo }}{% if ev.tipo == 'correcao' %} {{ ev.sequencia }}{% endif %}</td><td>{{ ev.texto }}</td>
+    <td>{% if ev.ok %}<a href="{{ url_for('fiscal.evento_xml', eid=ev.id) }}">XML</a>{% else %}<span class="tag verm">{{ ev.cstat }} {{ ev.motivo }}</span>{% endif %}</td></tr>{% endfor %}
+</table></div>{% endif %}
+{% endblock %}

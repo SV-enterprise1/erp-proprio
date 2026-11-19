@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}Usuários e permissões{% endblock %}
+{% block conteudo %}
+<p class="mute mb">Cada pessoa entra com o próprio e-mail e só vê no menu o que pode usar. O papel traz um conjunto pronto
+  (ex.: almoxarife só mexe no almoxarifado e no estoque); em "Permissões" você marca exatamente o que cada um pode fazer.</p>
+{% for u in usuarios %}{% set fid = "u" ~ u.id %}
+<form method="post" class="card" id="{{ fid }}">{{ csrf() }}<input type="hidden" name="id" value="{{ u.id }}">
+  <div class="linha-form">
+    <div class="cresce"><b>{{ u.nome }}</b><br><small class="mute">{{ u.email }}</small></div>
+    <label>Papel <select name="papel">{% for k, n in papeis.items() %}<option value="{{ k }}" {{ 'selected' if u.papel == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label class="check"><input type="checkbox" name="ativo" value="1" {{ 'checked' if u.ativo }}> ativo</label>
+    <label>Nova senha <input type="password" name="senha" placeholder="manter" autocomplete="new-password" size="10"></label>
+    <button class="btn sec">Salvar</button>
+  </div>
+  {% if u.papel != 'dono' %}
+  {% set atuais = u.areas() %}
+  <details class="mt" {{ 'open' if u.acessos }}><summary>Permissões {% if u.acessos %}<span class="tag amarela">personalizadas</span>{% else %}<span class="mute">(padrão do papel)</span>{% endif %}</summary>
+    <input type="hidden" name="personalizar_no_form" value="1">
+    <label class="check mt"><input type="checkbox" name="personalizar" value="1" {{ 'checked' if u.acessos }}> Usar as permissões marcadas abaixo em vez do padrão do papel</label>
+    <div class="permissoes mt">{% for a, nome in areas.items() %}
+      <label class="check"><input type="checkbox" name="area" value="{{ a }}" {{ 'checked' if a in atuais }}> {{ nome }}</label>{% endfor %}</div>
+  </details>
+  {% else %}<p class="mute mt">Dono: acesso a tudo.</p>{% endif %}
+</form>
+{% endfor %}
+<form method="post" class="card">{{ csrf() }}
+  <h2>Novo usuário</h2>
+  <div class="campos">
+    <label>Nome <input name="nome" required></label><label>E-mail <input type="email" name="email" required></label>
+    <label>Senha inicial <input type="password" name="senha" minlength="8" required autocomplete="new-password"></label>
+    <label>Papel <select name="papel">{% for k, n in papeis.items() %}<option value="{{ k }}" {{ 'selected' if k == 'almoxarife' }}>{{ n }}</option>{% endfor %}</select></label>
+  </div>
+  <button class="btn">Criar usuário</button>
+  <p class="mute mt">Almoxarife: saída de material, estoque e produtos · Supervisor: OS, saídas e estoque · Compras: cotações, pedidos, notas de fornecedor e fornecedores · Financeiro: contas, banco, saneamento e alertas · Gerente: tudo menos configurações. Depois de criar, ajuste as permissões se precisar.</p>
+</form>
+{% endblock %}

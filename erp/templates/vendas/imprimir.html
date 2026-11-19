@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}{{ "Orçamento" if v.status == "orcamento" else "Venda" }} #{{ v.numero }}{% endblock %}
+{% block conteudo %}
+{% set e = g.usuario.empresa %}
+<p class="nao-imprime mb"><button class="btn" data-imprimir>Imprimir</button> <a class="btn sec" href="{{ url_for('vendas.ver', vid=v.id) }}">Voltar</a></p>
+<div class="cupom">
+  <b>{{ e.nome }}</b><br>{% if e.documento %}CNPJ/CPF {{ e.documento }}<br>{% endif %}{% if e.endereco %}{{ e.endereco }}<br>{% endif %}{% if e.telefone %}{{ e.telefone }}<br>{% endif %}
+  <hr><b>{{ "ORÇAMENTO" if v.status == "orcamento" else ("CANCELADA" if v.status == "cancelada" else "COMPROVANTE DE VENDA") }} #{{ v.numero }}</b><br>
+  {{ (v.confirmada_em or v.criada_em)|dt }}<br>Cliente: {{ v.cliente_nome or "Consumidor" }}
+  {% if v.cliente and v.cliente.documento %}<br>CPF/CNPJ: {{ v.cliente.documento }}{% endif %}
+  <hr>
+  <table>{% for i in v.itens %}<tr><td colspan="2">{{ i.produto.nome }}</td></tr>
+    <tr><td>{{ i.quantidade|qtd }} {{ i.produto.unidade }} x {{ i.preco|brl }}</td><td class="num">{{ (i.preco * i.quantidade)|brl }}</td></tr>{% endfor %}</table>
+  <hr>
+  <table>
+    <tr><td>Subtotal</td><td class="num">{{ v.subtotal|brl }}</td></tr>
+    {% if v.desconto %}<tr><td>Desconto</td><td class="num">-{{ v.desconto|brl }}</td></tr>{% endif %}
+    {% if v.acrescimo %}<tr><td>Frete/acréscimo</td><td class="num">{{ v.acrescimo|brl }}</td></tr>{% endif %}
+    <tr><td><b>TOTAL</b></td><td class="num"><b>{{ v.total|brl }}</b></td></tr>
+    {% if v.forma %}<tr><td>Pagamento</td><td class="num">{{ formas.get(v.forma, v.forma) }}{% if v.prazo %} {{ v.prazo }} dias{% endif %}</td></tr>{% endif %}
+    {% if v.recebido is not none %}<tr><td>Recebido</td><td class="num">{{ v.recebido|brl }}</td></tr><tr><td>Troco</td><td class="num">{{ (v.recebido - v.total)|brl }}</td></tr>{% endif %}
+  </table>
+  <hr><span class="mute">Documento sem valor fiscal.</span>
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titulo %}Produtos{% endblock %}
+{% block conteudo %}
+<div class="card">
+  <form class="linha-form mb" method="get">
+    <label>Buscar <input name="q" value="{{ termo }}" placeholder="nome, descrição técnica, código ou EAN"></label>
+    <label>Tipo <select name="tipo"><option value="">Todos</option>
+      {% for k, n in tipos.items() %}<option value="{{ k }}" {{ 'selected' if request.args.get('tipo') == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Categoria <select name="categoria"><option value="">Todas</option>
+      {% for c in categorias %}<option value="{{ c.id }}" {{ 'selected' if cat == c.id }}>{{ c.nome }}</option>{% endfor %}</select></label>
+    <label class="check"><input type="checkbox" name="inativos" value="1" {{ 'checked' if request.args.get('inativos') }}> inativos</label>
+    <button class="btn sec">Filtrar</button>
+    <span class="esp"></span>
+    {% if g.usuario.pode("produtos") %}<a class="btn" href="{{ url_for('cad.produto') }}">+ Novo produto</a>{% endif %}
+  </form>
+  <div class="tabela"><table>
+    <thead><tr><th>Código</th><th>Produto</th><th>Categoria</th><th class="num">Custo</th><th class="num">Preço</th><th class="num">Estoque</th></tr></thead>
+    <tbody>
+    {% for p in produtos %}
+      <tr><td class="mute">{{ p.codigo }}</td>
+        <td><a href="{{ url_for('cad.produto', pid=p.id) }}">{{ p.nome }}</a>{% if p.descricao_tecnica %}<br><small class="mute">{{ p.descricao_tecnica }}</small>{% endif %} {% if p.tipo == 'materia_prima' %}<span class="tag">MP</span>{% elif p.tipo == 'consumivel' %}<span class="tag amarela">consumível</span>{% endif %} {% if not p.ativo %}<span class="tag">inativo</span>{% endif %}</td>
+        <td class="mute">{{ p.categoria.nome if p.categoria }}</td>
+        <td class="num mute">{{ p.custo_medio|brl if p.custo_medio else '—' }}</td>
+        <td class="num">{{ p.preco|brl }}</td>
+        <td class="num">{% if p.estoque_minimo and p.estoque <= p.estoque_minimo %}<span class="tag verm">{{ p.estoque|qtd }}</span>{% else %}{{ p.estoque|qtd }}{% endif %} <span class="mute">{{ p.unidade }}</span></td></tr>
+    {% else %}<tr><td colspan="6" class="mute">Nenhum produto. {% if g.usuario.pode("produtos") %}<a href="{{ url_for('cad.produto') }}">Cadastre o primeiro.</a>{% endif %}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

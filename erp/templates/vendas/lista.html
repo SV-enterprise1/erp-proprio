@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titulo %}Vendas e orçamentos{% endblock %}
+{% block conteudo %}
+<div class="card">
+  <form method="get" class="linha-form mb">
+    <label>Buscar <input name="q" value="{{ termo }}" placeholder="nº ou cliente"></label>
+    <label>Situação <select name="status"><option value="">Todas</option>{% for k, n in nomes.items() %}<option value="{{ k }}" {{ 'selected' if status == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Origem <select name="origem"><option value="">Todas</option><option value="pdv" {{ 'selected' if origem == 'pdv' }}>PDV</option><option value="pedido" {{ 'selected' if origem == 'pedido' }}>Pedido</option></select></label>
+    <button class="btn sec">Filtrar</button><span class="esp"></span>
+    {% if g.usuario.pode("vendas") %}<button class="btn" form="nova-venda">+ Novo pedido / orçamento</button>{% endif %}
+  </form>
+  <form id="nova-venda" method="post" action="{{ url_for('vendas.nova') }}">{{ csrf() }}</form>
+  <div class="tabela"><table>
+    <thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Origem</th><th>Pagamento</th><th>Situação</th><th class="num">Total</th></tr></thead>
+    {% for v in vendas %}<tr><td><a href="{{ url_for('vendas.ver', vid=v.id) }}">#{{ v.numero }}</a></td><td>{{ v.criada_em|dt }}</td>
+      <td>{{ v.cliente_nome or 'Consumidor' }}</td><td>{{ 'PDV' if v.origem == 'pdv' else 'Pedido' }}</td><td>{{ formas.get(v.forma, '') }}</td>
+      <td><span class="tag {{ v.status }}">{{ nomes[v.status] }}</span></td><td class="num">{{ v.total|brl }}</td></tr>
+    {% else %}<tr><td colspan="7" class="mute">Nenhuma venda.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

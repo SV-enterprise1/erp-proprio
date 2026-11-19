@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Alertas do financeiro{% endblock %}
+{% block conteudo %}
+{% if a.negativo_em %}<div class="flash erro">Pelo previsto, o caixa fica negativo em <b>{{ a.negativo_em[0]|dt }}</b> ({{ a.negativo_em[1]|brl }}): saldo do banco + contas a receber − contas a pagar. <a href="{{ url_for('fin.fluxo') }}">Ver fluxo de caixa</a></div>
+{% elif a.saldo_banco is none %}<div class="flash ok">Importe o extrato OFX em <a href="{{ url_for('banco.inicio') }}">Conciliação bancária</a> para o sistema avisar quando o caixa previsto ficar negativo.</div>{% endif %}
+<div class="grade g4 mb">
+  <div class="kpi"><small>A receber vencido</small><b class="{{ 'alerta' if a.receber.vencidos }}">{{ a.receber.vencidos_total|brl }}</b><span class="mute">{{ a.receber.vencidos|length }} título(s)</span></div>
+  <div class="kpi"><small>A pagar vencido</small><b class="{{ 'alerta' if a.pagar.vencidos }}">{{ a.pagar.vencidos_total|brl }}</b><span class="mute">{{ a.pagar.vencidos|length }} título(s)</span></div>
+  <div class="kpi"><small>A pagar hoje</small><b>{{ a.pagar.hoje_total|brl }}</b></div>
+  <div class="kpi"><small>Saldo nos bancos</small><b>{{ a.saldo_banco|brl if a.saldo_banco is not none else '—' }}</b></div>
+</div>
+<div class="grade g2">
+  {% for t, nome in [("pagar", "A pagar"), ("receber", "A receber")] %}
+  <div class="card"><h2>{{ nome }}: vencidos, hoje e próximos 7 dias</h2>
+    <div class="tabela"><table>
+      <thead><tr><th>Vencimento</th><th>Descrição</th><th>Nota</th><th class="num">Valor</th></tr></thead>
+      {% for l in a[t].vencidos + a[t].hoje + a[t].semana %}<tr><td>{% if l.vencimento < hoje %}<span class="tag verm">{{ l.vencimento|dt }}</span>{% elif l.vencimento == hoje %}<span class="tag amarela">hoje</span>{% else %}{{ l.vencimento|dt }}{% endif %}</td>
+        <td>{{ l.descricao }}{% if l.parcela %} ({{ l.parcela }}){% endif %}</td>
+        <td><small class="mute">{{ l.documento }}{% if l.data_emissao %} · emitida {{ l.data_emissao|dt }}{% endif %}</small></td><td class="num">{{ l.valor|brl }}</td></tr>
+      {% else %}<tr><td colspan="4" class="mute">Nada.</td></tr>{% endfor %}
+    </table></div>
+    <p class="mt"><a href="{{ url_for('fin.inicio', tipo=t) }}">Abrir contas a {{ t }} →</a></p>
+  </div>{% endfor %}
+</div>
+<div class="card"><h2>Pendências</h2>
+  <ul class="alerta-lista">
+    <li>{% if a.notas_entrada %}<a href="{{ url_for('entrada.lista') }}"><b>{{ a.notas_entrada }}</b> nota(s) de fornecedor sem lançar</a> (o contas a pagar delas ainda não existe){% else %}Nenhuma nota de fornecedor esperando lançamento.{% endif %}</li>
+    <li>{% if a.extrato_pendente %}<a href="{{ url_for('banco.inicio') }}"><b>{{ a.extrato_pendente }}</b> movimento(s) do extrato sem conciliar</a>{% else %}Extrato conciliado.{% endif %}</li>
+  </ul>
+</div>
+{% endblock %}

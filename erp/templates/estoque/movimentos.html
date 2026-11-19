@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titulo %}Movimentações de estoque{% endblock %}
+{% block conteudo %}
+<div class="abas"><a href="?" class="{{ 'on' if not tipo }}">Todas</a>
+  {% for k, v in tipos.items() %}<a href="?tipo={{ k }}" class="{{ 'on' if tipo == k }}">{{ v }}</a>{% endfor %}</div>
+<div class="card"><div class="tabela"><table>
+  <thead><tr><th>Quando</th><th>Produto</th><th>Tipo</th><th class="num">Qtd.</th><th class="num">Saldo</th><th class="num">Custo</th><th>Por</th><th>Obs.</th></tr></thead>
+  {% for m in movimentos %}<tr><td>{{ m.quando|dt }}</td><td><a href="{{ url_for('cad.produto', pid=m.produto_id) }}">{{ m.produto.nome }}</a></td>
+    <td>{{ tipos.get(m.tipo, m.tipo) }}{% if m.venda_id %} <a href="{{ url_for('vendas.ver', vid=m.venda_id) }}">ver</a>{% endif %}{% if m.compra_id %} <a href="{{ url_for('compras.ver', cid=m.compra_id) }}">ver</a>{% endif %}</td>
+    <td class="num">{{ '+' if m.quantidade > 0 }}{{ m.quantidade|qtd }}</td><td class="num">{{ m.saldo|qtd }}</td>
+    <td class="num">{{ m.custo_unitario|brl if m.custo_unitario else '' }}</td><td>{{ m.autor }}</td><td class="mute">{{ m.observacao }}</td></tr>
+  {% else %}<tr><td colspan="8" class="mute">Sem movimentações.</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}

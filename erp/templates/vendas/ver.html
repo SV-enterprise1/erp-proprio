@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block titulo %}{{ "Orçamento" if v.status == "orcamento" else "Venda" }} #{{ v.numero }}{% endblock %}
+{% block conteudo %}
+{% set editavel = v.status == "orcamento" and g.usuario.pode("vendas") %}
+<div class="barra-acoes mb"><span class="tag {{ v.status }}">{{ nomes[v.status] }}</span>
+  <span class="mute">{{ 'PDV' if v.origem == 'pdv' else 'Pedido' }} · criada em {{ v.criada_em|dt }}{% if v.vendedor %} por {{ v.vendedor.nome }}{% endif %}</span>
+  <span class="esp"></span>
+  {% for n in v.notas if n.status in ('autorizada', 'cancelada') %}<a href="{{ url_for('fiscal.nota', nid=n.id) }}"><span class="tag {{ 'verde' if n.status == 'autorizada' else 'verm' }}">{{ n.nome }} {{ n.numero }}{{ ' (homolog.)' if n.ambiente == 2 }} {{ n.status }}</span></a>{% endfor %}
+  {% set tem_nota = v.notas|selectattr('status', 'equalto', 'autorizada')|list %}
+  {% if v.status == "confirmada" and not tem_nota and not v.notas|selectattr('status', 'equalto', 'contingencia')|list %}
+    {% if g.usuario.pode("pdv") %}<form method="post" action="{{ url_for('fiscal.emitir_nfce', vid=v.id) }}" class="linha-form" data-confirma="Emitir a NFC-e desta venda?">{{ csrf() }}
+      <input name="documento" placeholder="CPF/CNPJ (opcional)" size="16" value="{{ v.cliente.documento if v.cliente else '' }}"><button class="btn sec">Emitir NFC-e</button></form>{% endif %}
+    {% if g.usuario.pode("fiscal") %}<a class="btn" href="{{ url_for('fiscal.emitir', vid=v.id) }}">Emitir NF-e</a>{% endif %}
+  {% endif %}
+  {% set em_cont = v.notas|selectattr('status', 'equalto', 'contingencia')|list %}
+  {% if em_cont %}<span class="tag amarela">NFC-e {{ em_cont[0].numero }} em contingência</span>{% endif %}
+  {% if (tem_nota and tem_nota[0].modelo == 65) or em_cont %}<a class="btn sec" href="{{ url_for('fiscal.danfce_da_venda', vid=v.id) }}" target="_blank">Cupom fiscal</a>{% endif %}
+  <a class="btn sec" href="{{ url_for('vendas.imprimir', vid=v.id) }}">Imprimir</a></div>
+
+{% if editavel %}
+<form method="post" class="card linha-form">{{ csrf() }}<input type="hidden" name="acao" value="incluir">
+  <label>Incluir produto <input name="produto" placeholder="código, EAN ou nome" required autofocus></label>
+  <label>Quantidade <input name="quantidade" value="1" size="6"></label><button class="btn sec">Incluir</button></form>
+{% endif %}
+
+<form method="post" class="card" id="form-venda">{{ csrf() }}
+  <div class="tabela"><table>
+    <thead><tr><th>Produto</th><th>Qtd.</th><th>Preço</th><th class="num">Subtotal</th>{% if editavel %}<th></th>{% endif %}</tr></thead>
+    {% for i in v.itens %}<tr><td>{{ i.produto.nome }} <span class="mute">{{ i.produto.codigo }}</span></td>
+      {% if editavel %}<td><input name="qtd_{{ i.id }}" value="{{ i.quantidade|campo }}" size="6"></td><td><input name="preco_{{ i.id }}" value="{{ i.preco|campo }}" size="8"></td>
+      {% else %}<td>{{ i.quantidade|qtd }} {{ i.produto.unidade }}</td><td>{{ i.preco|brl }}</td>{% endif %}
+      <td class="num">{{ (i.preco * i.quantidade)|brl }}</td>
+      {% if editavel %}<td><button class="btn perigo peq" name="acao" value="remover-{{ i.id }}" formnovalidate>remover</button></td>{% endif %}</tr>
+    {% else %}<tr><td colspan="5" class="mute">Inclua os produtos acima.</td></tr>{% endfor %}
+    <tfoot><tr><td colspan="3">Subtotal</td><td class="num">{{ v.subtotal|brl }}</td>{% if editavel %}<td></td>{% endif %}</tr></tfoot>
+  </table></div>
+
+  <div class="campos mt">
+    <label>Cliente {% if editavel %}<select name="cliente_id"><option value="">Consumidor / não cadastrado</option>
+      {% for c in clientes %}<option value="{{ c.id }}" {{ 'selected' if v.cliente_id == c.id }}>{{ c.nome }}</option>{% endfor %}</select>
+      {% else %}<input value="{{ v.cliente_nome or 'Consumidor' }}" disabled>{% endif %}</label>
+    <label>Desconto (R$) <input name="desconto" value="{{ v.desconto|campo }}" {{ 'disabled' if not editavel }}></label>
+    <label>Frete / acréscimo (R$) <input name="acrescimo" value="{{ v.acrescimo|campo }}" {{ 'disabled' if not editavel }}></label>
+    <label>Pagamento <select name="forma" data-forma="campo-prazo" {{ 'disabled' if not editavel }}><option value="">—</option>
+      {% for k, n in formas.items() %}<option value="{{ k }}" {{ 'selected' if v.forma == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label id="campo-prazo">Prazos (dias) <input name="prazo" value="{{ v.prazo }}" placeholder="30/60/90" {{ 'disabled' if not editavel }}></label>
+    <label class="largo">Observações <textarea name="observacoes" {{ 'disabled' if not editavel }}>{{ v.observacoes }}</textarea></label>
+  </div>
+  <p class="pdv-total mb">{{ v.total|brl }}</p>
+  <div class="barra-acoes">
+    {% if editavel %}
+      <button class="btn sec" name="acao" value="salvar">Salvar orçamento</button>
+      <button class="btn ok grande" name="acao" value="confirmar" data-confirma="Confirmar a venda? O estoque será baixado.">Confirmar venda</button>
+    {% endif %}
+    <span class="esp"></span>
+    {% if v.status != "cancelada" and g.usuario.pode("vendas") %}
+      <input name="motivo" placeholder="motivo do cancelamento" size="22">
+      <button class="btn perigo" name="acao" value="cancelar" data-confirma="Cancelar esta venda? O estoque volta e as contas a receber são apagadas.">Cancelar</button>
+    {% endif %}
+  </div>
+</form>
+
+{% set falhas = v.notas|rejectattr('status', 'in', ['autorizada', 'cancelada', 'inutilizada', 'contingencia'])|rejectattr('substituida_por_id')|list %}
+{% if falhas %}<div class="flash erro">{% for n in falhas %}{{ n.nome }} {{ n.numero }} não autorizada: {{ n.cstat }} {{ n.motivo }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+{% if v.lancamentos %}
+<div class="card"><h2>Contas a receber</h2>
+  <table>{% for l in v.lancamentos %}<tr><td>{{ l.parcela or 'Única' }}</td><td>vence {{ l.vencimento|dt }}</td><td class="num">{{ l.valor|brl }}</td>
+    <td>{% if l.pago_em %}<span class="tag verde">recebida {{ l.pago_em|dt }}</span>{% else %}<span class="tag amarela">em aberto</span>{% endif %}</td></tr>{% endfor %}</table></div>
+{% endif %}
+{% endblock %}

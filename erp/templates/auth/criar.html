@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}Criar conta{% endblock %}
+{% block corpo %}
+<div class="tela-login"><div class="card">
+  <h1>Criar empresa</h1>
+  <p class="mute">Você será o dono e poderá cadastrar sua equipe depois.</p>
+  {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+  <form method="post">{{ csrf() }}
+    <label>Nome da empresa <input name="empresa" value="{{ f.get('empresa','') }}" required></label>
+    <label>Seu nome <input name="nome" value="{{ f.get('nome','') }}" required></label>
+    <label>E-mail <input type="email" name="email" value="{{ f.get('email','') }}" required autocomplete="username"></label>
+    <label>Senha (mín. 8) <input type="password" name="senha" minlength="8" required autocomplete="new-password"></label>
+    <button class="btn grande">Criar e entrar</button>
+  </form>
+  <p class="mute"><a href="{{ url_for('auth.entrar') }}">Já tenho conta</a></p>
+</div></div>
+{% endblock %}

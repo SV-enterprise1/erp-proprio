@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Regras fiscais{% endblock %}
+{% block conteudo %}
+<div class="card">
+  <div class="barra-acoes mb"><p class="mute">Cada produto usa a regra escolhida no cadastro dele (ou a padrão). Confira com o seu contador.</p>
+    <span class="esp"></span><a class="btn" href="{{ url_for('fiscal.regra') }}">+ Nova regra</a></div>
+  <div class="tabela"><table>
+    <thead><tr><th>Nome</th><th>CFOP</th><th>ICMS</th><th>IPI</th><th>PIS / COFINS</th><th></th></tr></thead>
+    {% for r in regras %}<tr><td><a href="{{ url_for('fiscal.regra', rid=r.id) }}">{{ r.nome }}</a> {% if r.padrao %}<span class="tag verde">padrão</span>{% endif %}</td>
+      <td>{{ r.cfop_estadual }} / {{ r.cfop_interestadual }}</td><td>{{ svc.SITUACOES.get(r.icms_situacao, r.icms_situacao) }}{% if r.icms_aliquota is not none %} · {{ r.icms_aliquota|pct }}{% endif %}</td>
+      <td>{{ r.ipi_cst or '—' }}</td><td>{{ r.pis_cst }} / {{ r.cofins_cst }}</td><td></td></tr>
+    {% else %}<tr><td colspan="6" class="mute">Nenhuma regra. Salve a <a href="{{ url_for('fiscal.config') }}">configuração</a> para criar a padrão.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Estoque{% endblock %}
+{% block conteudo %}
+<div class="abas">
+  <a href="?filtro=todos" class="{{ 'on' if filtro == 'todos' }}">Todos</a>
+  <a href="?filtro=minimo" class="{{ 'on' if filtro == 'minimo' }}">Abaixo do mínimo</a>
+  <a href="?filtro=zerado" class="{{ 'on' if filtro == 'zerado' }}">Zerados ou negativos</a>
+</div>
+<div class="card">
+  <p class="mb">Valor total em estoque (pelo custo): <b>{{ valor|brl }}</b></p>
+  <div class="tabela"><table>
+    <thead><tr><th>Produto</th><th class="num">Estoque</th><th class="num">Mínimo</th><th class="num">Custo</th><th class="num">Valor</th><th></th></tr></thead>
+    {% for p in produtos %}{% set c = custo(p) %}
+    <tr><td><a href="{{ url_for('cad.produto', pid=p.id) }}">{{ p.nome }}</a></td>
+      <td class="num">{% if p.estoque <= 0 or (p.estoque_minimo and p.estoque <= p.estoque_minimo) %}<span class="tag verm">{{ p.estoque|qtd }}</span>{% else %}{{ p.estoque|qtd }}{% endif %} {{ p.unidade }}</td>
+      <td class="num mute">{{ p.estoque_minimo|qtd }}</td><td class="num">{{ c|brl if c else '—' }}</td>
+      <td class="num">{{ (c * p.estoque)|brl if c and p.estoque > 0 else '—' }}</td>
+      <td><a class="btn sec peq" href="{{ url_for('estoque.ajuste', pid=p.id) }}">Ajustar</a></td></tr>
+    {% else %}<tr><td colspan="6" class="mute">Nada aqui.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

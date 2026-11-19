@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titulo %}Contas a {{ tipo }}{% endblock %}
+{% block conteudo %}
+{% set rs = resumo[tipo] %}
+<div class="grade g3 mb">
+  <div class="kpi"><small>Em aberto</small><b>{{ rs.aberto|brl }}</b></div>
+  <div class="kpi"><small>Vencido</small><b class="{{ 'alerta' if rs.vencido }}">{{ rs.vencido|brl }}</b></div>
+  <div class="kpi"><small>Vence em 7 dias</small><b>{{ rs.semana|brl }}</b></div>
+</div>
+<div class="card">
+  <div class="abas">
+    {% for k, n in [("abertas", "Em aberto"), ("vencidas", "Vencidas"), ("pagas", "Pagas" if tipo == "pagar" else "Recebidas")] %}
+    <a href="?tipo={{ tipo }}&situacao={{ k }}" class="{{ 'on' if situacao == k }}">{{ n }}</a>{% endfor %}
+  </div>
+  {% if situacao == "pagas" %}<form class="linha-form mb"><input type="hidden" name="tipo" value="{{ tipo }}"><input type="hidden" name="situacao" value="pagas">
+    <label>De <input type="date" name="de" value="{{ de }}"></label><label>Até <input type="date" name="ate" value="{{ ate }}"></label><button class="btn sec">Filtrar</button></form>{% endif %}
+  <div class="tabela"><table>
+    <thead><tr><th>Vencimento</th><th>Descrição</th><th>Categoria</th><th class="num">Valor</th><th>{{ 'Pago em' if situacao == 'pagas' else 'Baixa' }}</th><th></th></tr></thead>
+    {% for l in lista %}<tr>
+      <td>{% if not l.pago_em and l.vencimento < hoje %}<span class="tag verm">{{ l.vencimento|dt }}</span>{% else %}{{ l.vencimento|dt }}{% endif %}</td>
+      <td>{% if l.venda_id %}<a href="{{ url_for('vendas.ver', vid=l.venda_id) }}">{{ l.descricao }}</a>{% elif l.compra_id %}<a href="{{ url_for('compras.ver', cid=l.compra_id) }}">{{ l.descricao }}</a>{% else %}{{ l.descricao }}{% endif %}
+        {% if l.parcela %}<span class="mute">({{ l.parcela }})</span>{% endif %}{% if l.documento %} <small class="mute">doc. {{ l.documento }}</small>{% endif %}{% if l.data_emissao %} <small class="mute">emitida {{ l.data_emissao|dt }}</small>{% endif %}{% if l.observacao %}<br><small class="mute">{{ l.observacao }}</small>{% endif %}</td>
+      <td class="mute">{{ l.categoria }}</td><td class="num">{{ l.valor|brl }}</td>
+      <td>{% if l.pago_em %}{{ l.pago_em|dt }} · {{ l.valor_pago|brl }} <span class="mute">{{ formas.get(l.forma, '') }}</span>
+        {% else %}<form method="post" action="{{ url_for('fin.acao', lid=l.id) }}" class="linha-form">{{ csrf() }}
+          <input type="date" name="pago_em" value="{{ hoje }}"><input name="valor_pago" placeholder="{{ l.valor|campo }}" size="7">
+          <select name="forma">{% for k, n in formas.items() %}<option value="{{ k }}" {{ 'selected' if l.forma == k }}>{{ n }}</option>{% endfor %}</select>
+          <button class="btn ok peq" name="acao" value="baixar">{{ 'Pagar' if tipo == 'pagar' else 'Receber' }}</button></form>{% endif %}</td>
+      <td><form method="post" action="{{ url_for('fin.acao', lid=l.id) }}">{{ csrf() }}
+        {% if l.pago_em %}<button class="btn sec peq" name="acao" value="estornar" data-confirma="Desfazer a baixa?">Estornar</button>
+        {% elif not l.venda_id and not l.compra_id %}<button class="btn perigo peq" name="acao" value="excluir" data-confirma="Excluir esta conta?">Excluir</button>{% endif %}</form></td></tr>
+    {% else %}<tr><td colspan="6" class="mute">Nenhuma conta aqui.</td></tr>{% endfor %}
+  </table></div>
+</div>
+<form method="post" action="{{ url_for('fin.novo') }}" class="card">{{ csrf() }}<input type="hidden" name="tipo" value="{{ tipo }}">
+  <h2>Lançar conta a {{ tipo }}</h2>
+  <div class="campos">
+    <label class="largo">Descrição <input name="descricao" required placeholder="{{ 'Aluguel da loja' if tipo == 'pagar' else 'Serviço prestado' }}"></label>
+    <label>Valor (R$) <input name="valor" required inputmode="decimal"></label>
+    <label>Vencimento <input type="date" name="vencimento" value="{{ hoje }}" required></label>
+    <label>Categoria <select name="categoria">{% for c in categorias[tipo] %}<option>{{ c }}</option>{% endfor %}</select></label>
+    {% if tipo == "pagar" %}<label>Fornecedor <select name="fornecedor_id"><option value="">—</option>{% for f in fornecedores %}<option value="{{ f.id }}">{{ f.nome }}</option>{% endfor %}</select></label>
+    {% else %}<label>Cliente <select name="cliente_id"><option value="">—</option>{% for c in clientes %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}</select></label>{% endif %}
+    <label>Nº da nota / boleto <input name="documento" maxlength="60"></label>
+    <label>Emissão da nota <input type="date" name="data_emissao"></label>
+    <label>Repetir por (meses) <input type="number" name="repetir" value="1" min="1" max="60"></label>
+    <label class="largo">Observação <input name="observacao"></label>
+  </div>
+  <div class="barra-acoes"><label class="check"><input type="checkbox" name="pago" value="1"> já {{ 'paga' if tipo == 'pagar' else 'recebida' }}</label><button class="btn">Lançar</button></div>
+</form>
+{% endblock %}

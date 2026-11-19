@@ -1,0 +1,30 @@
+name: testes
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    services:
+      postgres:  # os testes rodam no mesmo banco da produção (PostgreSQL)
+        image: postgres:17
+        env:
+          POSTGRES_USER: erp
+          POSTGRES_PASSWORD: erp
+          POSTGRES_DB: erp_teste
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U erp" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Testes no PostgreSQL
+        env:
+          TEST_DATABASE_URL: postgresql://erp:erp@localhost:5432/erp_teste
+        run: python -m unittest discover -s . -p "test_*.py" -t .

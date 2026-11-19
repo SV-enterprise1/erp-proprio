@@ -1,0 +1,13 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+instance/
+*.db
+.env
+# arquivos gerados pelo demo e pelo gerador de exemplos (o gerador fica no repositório)
+exemplos/*.xml
+exemplos/*.ofx
+exemplos/ficticios/
+.claude/

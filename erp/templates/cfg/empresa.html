@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Dados da empresa{% endblock %}
+{% block conteudo %}
+<form method="post" class="card">{{ csrf() }}
+  <div class="campos">
+    <label class="largo">Nome <input name="nome" value="{{ e.nome }}" required></label>
+    <label>CNPJ/CPF <input name="documento" value="{{ e.documento }}"></label>
+    <label>UF <input name="uf" value="{{ e.uf }}" maxlength="2"></label>
+    <label>Telefone <input name="telefone" value="{{ e.telefone }}"></label>
+    <label class="largo">Endereço <input name="endereco" value="{{ e.endereco }}"></label>
+    <label>Markup padrão (% sobre o custo) <input name="markup_padrao" value="{{ e.markup_padrao|campo }}"></label>
+    <label>Impostos sobre a venda (% estimado) <input name="imposto_venda" value="{{ e.imposto_venda|campo }}"></label>
+  </div>
+  <p class="mute mb">O markup calcula o preço dos produtos marcados como "preço pelo custo". O % de impostos é usado no lucro e na DRE (ex.: alíquota do Simples Nacional).</p>
+  <h2 class="mt">Módulos</h2>
+  <p class="mute mb">Sempre ligados: ordens de serviço e almoxarifado, estoque, compras (cotação e notas de fornecedor) e financeiro (contas, conciliação, saneamento e alertas). Os módulos abaixo só aparecem se forem ligados; desligar não apaga nada.</p>
+  <input type="hidden" name="modulos_no_form" value="1">
+  <div class="permissoes mb">{% for k, n in modulos.items() %}
+    <label class="check"><input type="checkbox" name="modulo_{{ k }}" value="1" {{ 'checked' if e.tem(k) }}> {{ n }}</label>{% endfor %}</div>
+  <button class="btn">Salvar</button>
+</form>
+{% endblock %}

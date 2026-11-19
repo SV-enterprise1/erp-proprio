@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titulo %}Inventário{% endblock %}
+{% block conteudo %}
+<div class="card">
+  <form method="get" class="linha-form mb"><label>Categoria <select name="categoria"><option value="">Todas</option>
+    {% for c in categorias %}<option value="{{ c.id }}" {{ 'selected' if cat == c.id }}>{{ c.nome }}</option>{% endfor %}</select></label>
+    <button class="btn sec">Filtrar</button> <button class="btn sec" type="button" data-imprimir>Imprimir folha de contagem</button></form>
+  <p class="mute mb">Preencha só o que contou. Os campos vazios ficam como estão; as diferenças viram ajustes de inventário no histórico.</p>
+  <form method="post" data-confirma="Gravar a contagem e ajustar o estoque?">{{ csrf() }}<input type="hidden" name="categoria" value="{{ cat or '' }}">
+    <div class="tabela"><table>
+      <thead><tr><th>Código</th><th>Produto</th><th class="num">No sistema</th><th>Contado</th></tr></thead>
+      {% for p in produtos %}<tr><td class="mute">{{ p.codigo }}</td><td>{{ p.nome }}</td><td class="num">{{ p.estoque|qtd }} {{ p.unidade }}</td>
+        <td><input name="contado_{{ p.id }}" inputmode="decimal" size="8"></td></tr>{% endfor %}
+    </table></div>
+    <p class="mt nao-imprime"><button class="btn">Gravar inventário</button></p>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titulo %}Auditoria do estoque{% endblock %}
+{% block conteudo %}
+<div class="grade g4 mb">
+  <div class="kpi"><small>Valor total em estoque</small><b>{{ r.total|brl }}</b></div>
+  {% for k, v in r.por_tipo.items() %}<div class="kpi"><small>{{ tipos.get(k, k) }}</small><b>{{ v|brl }}</b></div>{% endfor %}
+</div>
+<p class="mute mb">Use esta tela para achar saldos fictícios: o valor em estoque é saldo × custo. Itens com saldo ou custo errado inflam o total. Corrija com <a href="{{ url_for('estoque.inventario') }}">inventário</a> (contagem física) ou ajuste com motivo.</p>
+
+<div class="card"><h2>Maiores valores em estoque <small class="mute">(confira primeiro estes)</small></h2>
+  <div class="tabela"><table>
+    <thead><tr><th>Material</th><th class="num">Saldo</th><th class="num">Custo</th><th class="num">Valor</th><th class="num">% do total</th><th></th></tr></thead>
+    {% for x in r.maiores %}<tr><td><a href="{{ url_for('cad.produto', pid=x.p.id) }}">{{ x.p.nome_tecnico }}</a></td><td class="num">{{ x.p.estoque|qtd }} {{ x.p.unidade }}</td>
+      <td class="num">{{ x.custo|brl }}</td><td class="num"><b>{{ x.valor|brl }}</b></td><td class="num">{{ (x.valor * 100 / r.total)|pct if r.total else '' }}</td>
+      <td>{% if g.usuario.pode("estoque") %}<a class="btn sec peq" href="{{ url_for('estoque.ajuste', pid=x.p.id) }}">ajustar</a>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6" class="mute">Estoque vazio.</td></tr>{% endfor %}
+  </table></div>
+</div>
+
+<div class="grade g2">
+  <div class="card"><h2>Saldo negativo ({{ r.negativos|length }})</h2>
+    <table>{% for p in r.negativos %}<tr><td><a href="{{ url_for('cad.produto', pid=p.id) }}">{{ p.nome_tecnico }}</a></td><td class="num"><span class="tag verm">{{ p.estoque|qtd }} {{ p.unidade }}</span></td></tr>
+    {% else %}<tr><td class="mute">Nenhum.</td></tr>{% endfor %}</table></div>
+
+  <div class="card"><h2>Saldo diferente do kardex ({{ r.divergentes|length }})</h2>
+    <p class="mute mb">O saldo gravado não bate com a soma das entradas e saídas registradas.</p>
+    <table>{% for x in r.divergentes %}<tr><td><a href="{{ url_for('cad.produto', pid=x.p.id) }}">{{ x.p.nome_tecnico }}</a></td>
+      <td class="num">saldo {{ x.saldo|qtd }} · kardex {{ x.kardex|qtd }}</td>
+      <td>{% if g.usuario.pode("estoque") %}<form method="post">{{ csrf() }}<button class="btn sec peq" name="produto" value="{{ x.p.id }}" data-confirma="Trocar o saldo pela soma do kardex?">usar o kardex</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td class="mute">Nenhum: todo saldo tem movimentação que explica.</td></tr>{% endfor %}</table></div>
+
+  <div class="card"><h2>Custo médio fora do normal ({{ r.custo_estranho|length }})</h2>
+    <p class="mute mb">Custo médio mais de 3× acima (ou abaixo de 1/3) do preço do fornecedor: costuma ser unidade errada na entrada (kg × metro).</p>
+    <table>{% for x in r.custo_estranho %}<tr><td><a href="{{ url_for('cad.produto', pid=x.p.id) }}">{{ x.p.nome_tecnico }}</a></td><td class="num">médio {{ x.medio|brl }} · fornecedor {{ x.fornecedor|brl }}</td></tr>
+    {% else %}<tr><td class="mute">Nenhum.</td></tr>{% endfor %}</table></div>
+
+  <div class="card"><h2>Parados há mais de 6 meses ({{ r.parados|length }})</h2>
+    <table>{% for x in r.parados[:30] %}<tr><td><a href="{{ url_for('cad.produto', pid=x.p.id) }}">{{ x.p.nome_tecnico }}</a></td><td class="num">{{ x.valor|brl }}</td><td class="mute">{{ x.ultimo|dt('%d/%m/%Y') if x.ultimo else 'sem movimento' }}</td></tr>
+    {% else %}<tr><td class="mute">Nenhum.</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock %}

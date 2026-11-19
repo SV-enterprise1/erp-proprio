@@ -1,0 +1,124 @@
+from datetime import timedelta
+
+from flask import Blueprint, flash, g, redirect, render_template, request, url_for
+
+from erp.models import Cliente, Fornecedor, Lancamento, db
+from erp.seguranca import login_obrigatorio
+from erp.services import financeiro as svc
+from erp.util import data, hoje
+from erp.views import achar
+
+bp = Blueprint("fin", __name__, url_prefix="/financeiro")
+
+
+def _periodo(padrao_dias=30, futuro=False):
+    try:
+        de = data(request.args.get("de"))
+        ate = data(request.args.get("ate"))
+    except ValueError:
+        de = ate = None
+    if futuro:
+        de = de or hoje()
+        ate = ate or hoje() + timedelta(days=padrao_dias)
+    else:
+        ate = ate or hoje()
+        de = de or ate.replace(day=1)
+    return de, ate
+
+
+@bp.get("/")
+@login_obrigatorio("financeiro")
+def inicio():
+    tipo = request.args.get("tipo", "receber")
+    tipo = tipo if tipo in svc.CATEGORIAS else "receber"
+    situacao = request.args.get("situacao", "abertas")
+    de, ate = (_periodo() if situacao == "pagas" else (None, None))
+    return render_template("fin/inicio.html", tipo=tipo, situacao=situacao, de=de, ate=ate,
+                           lista=svc.lista(tipo, situacao, de, ate), resumo=svc.resumo(), formas=svc.FORMAS,
+                           categorias=svc.CATEGORIAS, hoje=hoje(),
+                           clientes=Cliente.query.filter_by(ativo=True).order_by(Cliente.nome).all(),
+                           fornecedores=Fornecedor.query.filter_by(ativo=True).order_by(Fornecedor.nome).all())
+
+
+@bp.post("/novo")
+@login_obrigatorio("financeiro")
+def novo():
+    dados, repetir, erro = svc.ler_lancamento(request.form)
+    if not erro:
+        if dados.get("cliente_id"):
+            achar(Cliente, dados["cliente_id"])
+        if dados.get("fornecedor_id"):
+            achar(Fornecedor, dados["fornecedor_id"])
+    if erro:
+        flash(erro, "erro")
+    else:
+        svc.criar(dados, repetir, pago=bool(request.form.get("pago")))
+        db.session.commit()
+        flash("Conta lançada." if repetir == 1 else f"{repetir} contas lançadas (uma por mês).", "ok")
+    return redirect(url_for("fin.inicio", tipo=request.form.get("tipo")))
+
+
+@bp.post("/<int:lid>")
+@login_obrigatorio("financeiro")
+def acao(lid):
+    l = achar(Lancamento, lid)
+    a = request.form.get("acao")
+    if a == "baixar":
+        erro = svc.baixar(l, request.form)
+        flash(erro or "Baixa registrada.", "erro" if erro else "ok")
+    elif a == "estornar":
+        svc.estornar(l)
+        flash("Baixa desfeita.", "ok")
+    elif a == "excluir":
+        if l.venda_id or l.compra_id:
+            flash("Conta de venda/compra: cancele a venda ou a compra.", "erro")
+        else:
+            db.session.delete(l)
+            flash("Conta excluída.", "ok")
+    db.session.commit()
+    return redirect(request.referrer or url_for("fin.inicio", tipo=l.tipo))
+
+
+@bp.get("/fluxo")
+@login_obrigatorio("financeiro")
+def fluxo():
+    de, ate = _periodo(30, futuro=True)
+    linhas, totais = svc.fluxo(de, ate)
+    return render_template("fin/fluxo.html", linhas=linhas, totais=totais, de=de, ate=ate)
+
+
+@bp.route("/saneamento", methods=["GET", "POST"])
+@login_obrigatorio("financeiro")
+def saneamento():
+    from erp.services import saneamento as san
+    if request.method == "POST":
+        f = request.form
+        ids = [int(x) for x in f.getlist("ids") if x.isdigit()]
+        if not ids:
+            flash("Marque os títulos.", "erro")
+            return redirect(url_for("fin.saneamento"))
+        for lid in ids:
+            erro = san.sanear(achar(Lancamento, lid), f.get("acao"), f, g.usuario.nome)
+            if erro:
+                db.session.rollback()
+                flash(erro, "erro")
+                return redirect(url_for("fin.saneamento"))
+        db.session.commit()
+        flash(f"{len(ids)} título(s) corrigido(s). Ficou registrado no histórico abaixo.", "ok")
+        return redirect(url_for("fin.saneamento"))
+    return render_template("fin/saneamento.html", r=san.auditoria_receber(), nomes=san.NOMES_SUSPEITAS,
+                           historico=san.historico(), hoje=hoje())
+
+
+@bp.get("/alertas")
+@login_obrigatorio("financeiro")
+def alertas():
+    from erp.services import saneamento as san
+    return render_template("fin/alertas.html", a=san.alertas(), hoje=hoje())
+
+
+@bp.get("/dre")
+@login_obrigatorio("relatorios")
+def dre():
+    de, ate = _periodo()
+    return render_template("fin/dre.html", r=svc.dre(de, ate, g.usuario.empresa_id), de=de, ate=ate)

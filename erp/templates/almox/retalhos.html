@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}Retalhos{% endblock %}
+{% block conteudo %}
+<div class="card"><p class="mute mb">Sobras de barras e chapas que voltaram para a prateleira. Elas já estão no saldo do material; use-as primeiro na saída.</p>
+  <div class="tabela"><table>
+    <thead><tr><th>Material</th><th>Medida</th><th class="num">Quantidade</th><th>Onde</th><th>Desde</th><th></th></tr></thead>
+    {% for x in lista %}<tr><td>{{ x.produto.nome_tecnico }}</td><td>{{ x.medida }}</td><td class="num">{{ x.quantidade|qtd }} {{ x.produto.unidade }}</td>
+      <td>{{ x.localizacao }}</td><td>{{ x.criado_em|dt('%d/%m/%Y') }}</td>
+      <td>{% if g.usuario.pode("estoque") %}<form method="post" action="{{ url_for('almox.retalho_sucata', rid=x.id) }}">{{ csrf() }}<button class="btn perigo peq" data-confirma="Baixar este retalho como sucata (sai do estoque)?">sucata</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6" class="mute">Nenhum retalho disponível.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

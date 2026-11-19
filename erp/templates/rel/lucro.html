@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titulo %}Lucro e curva ABC{% endblock %}
+{% block conteudo %}
+<form class="card linha-form"><label>De <input type="date" name="de" value="{{ de }}"></label><label>Até <input type="date" name="ate" value="{{ ate }}"></label>
+  <input type="hidden" name="por" value="{{ grupo }}"><button class="btn sec">Ver</button>
+  <a class="btn sec" href="?de={{ de }}&ate={{ ate }}&planilha=1">Baixar planilha</a></form>
+{% set t = r.total %}
+<div class="grade g4 mb">
+  <div class="kpi"><small>Receita ({{ t.vendas }} vendas)</small><b>{{ t.receita|brl }}</b></div>
+  <div class="kpi"><small>Custo</small><b>{{ t.custo|brl }}</b></div>
+  <div class="kpi"><small>Lucro estimado</small><b class="{{ 'alerta' if t.lucro < 0 }}">{{ t.lucro|brl }}</b></div>
+  <div class="kpi"><small>Margem</small><b>{{ t.margem|pct }}</b></div>
+</div>
+{% if t.sem_custo %}<div class="flash erro">{{ t.sem_custo }} item(ns) vendido(s) sem custo: cadastre o preço de compra ou receba uma compra desses produtos.</div>{% endif %}
+<div class="card">
+  <div class="abas">{% for k, n in [("produto", "Produtos"), ("categoria", "Categorias"), ("cliente", "Clientes"), ("vendedor", "Vendedores")] %}
+    <a href="?de={{ de }}&ate={{ ate }}&por={{ k }}" class="{{ 'on' if grupo == k }}">{{ n }}</a>{% endfor %}</div>
+  <div class="tabela"><table>
+    <thead><tr>{% if grupo == "produto" %}<th>ABC</th>{% endif %}<th>{{ grupo|capitalize }}</th><th class="num">Qtd.</th><th class="num">Receita</th><th class="num">Custo</th><th class="num">Impostos</th><th class="num">Lucro</th><th class="num">Margem</th></tr></thead>
+    {% for l in r[grupo] %}<tr>{% if grupo == "produto" %}<td><span class="tag {{ {'A': 'verde', 'B': 'amarela', 'C': ''}[l.abc] }}">{{ l.abc }}</span></td>{% endif %}
+      <td>{{ l.rotulo }}</td><td class="num">{{ l.qtd|qtd }}</td><td class="num">{{ l.receita|brl }}</td><td class="num">{{ l.custo|brl }}</td>
+      <td class="num">{{ l.impostos|brl }}</td><td class="num">{{ l.lucro|brl }}</td><td class="num">{{ l.margem|pct }}</td></tr>
+    {% else %}<tr><td colspan="8" class="mute">Nenhuma venda no período.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

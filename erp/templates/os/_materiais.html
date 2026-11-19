@@ -1,0 +1,10 @@
+<div class="tabela"><table>
+  <thead><tr><th>Material</th><th class="num">Comprado p/ OS</th><th class="num">Retirado</th><th class="num">Devolvido</th><th class="num">Consumo</th><th class="num">Saldo final</th><th class="num">Custo do consumo</th></tr></thead>
+  {% for l in r.itens %}<tr><td>{{ l.p.nome_tecnico }}<br><small class="mute">{{ l.p.unidade }}</small></td>
+    <td class="num">{{ l.comprado|qtd }}</td><td class="num">{{ l.retirado|qtd }}</td><td class="num">{{ l.devolvido|qtd }}</td>
+    <td class="num"><b>{{ l.consumo|qtd }}</b></td>
+    <td class="num {{ 'mute' if not l.saldo }}" title="Comprado para a OS menos o consumo: positivo ficou no estoque; negativo saiu do estoque geral">{{ l.saldo|qtd }}</td>
+    <td class="num">{{ l.custo|brl }}</td></tr>
+  {% else %}<tr><td colspan="7" class="mute">Nenhum material lançado nesta OS.</td></tr>{% endfor %}
+  {% if r.itens %}<tfoot><tr><td colspan="6">Custo de material consumido</td><td class="num">{{ r.custo_consumo|brl }}</td></tr></tfoot>{% endif %}
+</table></div>

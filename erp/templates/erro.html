@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}Erro {{ erro.code }}{% endblock %}
+{% block corpo %}
+<div class="tela-login"><div class="card">
+  <h1>{{ {404: "Não encontrado", 403: "Sem acesso", 400: "Pedido inválido"}.get(erro.code, "Erro") }}</h1>
+  <p class="mute">{{ erro.description if erro.code == 400 else "A página não existe ou não pertence à sua empresa." }}</p>
+  <p><a class="btn" href="{{ url_for('painel.raiz') }}">Voltar ao início</a></p>
+</div></div>
+{% endblock %}

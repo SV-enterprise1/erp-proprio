@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Cotações de compra{% endblock %}
+{% block conteudo %}
+<form method="post" action="{{ url_for('cot.nova') }}" class="card">{{ csrf() }}
+  <h2>Nova cotação</h2>
+  <div class="campos">
+    <label>OS <select name="os_id" required><option value="">— escolha —</option>
+      {% for o in abertas %}<option value="{{ o.id }}" {{ 'selected' if o.id == oid }}>OS {{ o.numero }} · {{ o.descricao[:50] }}</option>{% endfor %}</select></label>
+    <label class="largo">Lista de orçamento (opcional: cole da planilha, uma linha por item)
+      <textarea name="lista" rows="5" placeholder="12 cantoneira 1 x 1/8 a36&#10;4 chapa 3/16 1200x3000&#10;disco de corte 7&quot; ; 20"></textarea></label>
+  </div>
+  <p class="mute mb">Cada linha é ligada ao produto pela descrição técnica. A quantidade vai na unidade do estoque (metros para aço longo, m² ou kg para chapa).</p>
+  <button class="btn">Criar cotação</button>
+</form>
+<div class="card">
+  <div class="tabela"><table>
+    <thead><tr><th>Nº</th><th>OS</th><th>Itens</th><th>Fornecedores</th><th>Criada</th><th>Situação</th></tr></thead>
+    {% for c in lista %}<tr><td><a href="{{ url_for('cot.ver', cid=c.id) }}"><b>#{{ c.numero }}</b></a></td>
+      <td><a href="{{ url_for('almox.ver', oid=c.os_id) }}">OS {{ c.os.numero }}</a> <small class="mute">{{ c.os.descricao[:40] }}</small></td>
+      <td>{{ c.itens|length }}</td><td>{{ c.fornecedores|map(attribute='fornecedor.nome')|join(', ') }}</td>
+      <td>{{ c.criada_em|dt('%d/%m/%Y') }}</td><td><span class="tag {{ 'verde' if c.status == 'fechada' else ('verm' if c.status == 'cancelada' else 'amarela') }}">{{ nomes[c.status] }}</span></td></tr>
+    {% else %}<tr><td colspan="6" class="mute">Nenhuma cotação.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

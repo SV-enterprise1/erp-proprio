@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titulo %}Fluxo de caixa{% endblock %}
+{% block conteudo %}
+<form class="card linha-form"><label>De <input type="date" name="de" value="{{ de }}"></label><label>Até <input type="date" name="ate" value="{{ ate }}"></label>
+  <button class="btn sec">Ver</button><span class="mute">Realizado pela data do pagamento; previsto pelo vencimento (vencidos aparecem em hoje).</span></form>
+<div class="grade g4 mb">
+  <div class="kpi"><small>Entrou</small><b>{{ totais.entrou|brl }}</b></div>
+  <div class="kpi"><small>Saiu</small><b>{{ totais.saiu|brl }}</b></div>
+  <div class="kpi"><small>A receber</small><b>{{ totais.a_receber|brl }}</b></div>
+  <div class="kpi"><small>A pagar</small><b>{{ totais.a_pagar|brl }}</b></div>
+</div>
+<div class="card"><div class="tabela"><table>
+  <thead><tr><th>Dia</th><th class="num">Entrou</th><th class="num">Saiu</th><th class="num">A receber</th><th class="num">A pagar</th><th class="num">Saldo do dia</th><th class="num">Acumulado</th></tr></thead>
+  {% for l in linhas %}<tr><td>{{ l.data|dt('%a %d/%m') }}</td><td class="num">{{ l.entrou|brl }}</td><td class="num">{{ l.saiu|brl }}</td>
+    <td class="num">{{ l.a_receber|brl }}</td><td class="num">{{ l.a_pagar|brl }}</td><td class="num">{{ l.saldo|brl }}</td>
+    <td class="num"><b class="{{ 'alerta' if l.acumulado < 0 }}">{{ l.acumulado|brl }}</b></td></tr>
+  {% else %}<tr><td colspan="7" class="mute">Sem movimento no período.</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}

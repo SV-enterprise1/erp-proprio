@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titulo %}Saída de material{% endblock %}
+{% block conteudo %}
+<p class="mute mb">Só almoxarife, supervisor, gerente e dono lançam saídas. Cada saída fica com a OS, quem retirou e quem lançou ({{ g.usuario.nome }}).</p>
+<form method="get" class="card linha-form">
+  {% if oid %}<input type="hidden" name="os" value="{{ oid }}">{% endif %}
+  <label class="cresce">Buscar material <input name="q" value="{{ termo }}" placeholder="nome, descrição técnica, código ou código de barras" autofocus></label>
+  <button class="btn sec">Buscar</button>
+</form>
+{% if achados %}
+<div class="card"><div class="tabela"><table>
+  <thead><tr><th>Material</th><th>Tipo</th><th class="num">Saldo</th><th></th></tr></thead>
+  {% for x in achados %}<tr><td>{{ x.nome_tecnico }}{% if x.descricao_tecnica %}<br><small class="mute">{{ x.nome }}</small>{% endif %}</td>
+    <td>{{ x.tipo|replace('_', '-') }}{% if x.exige_troca %} <span class="tag amarela">troca</span>{% endif %}</td>
+    <td class="num">{{ x.estoque|qtd }} {{ x.unidade }}</td><td><a class="btn sec peq" href="{{ url_for('almox.saida', produto=x.id, os=oid) }}">Escolher</a></td></tr>{% endfor %}
+</table></div></div>
+{% elif termo %}<div class="flash erro">Nenhum material encontrado com "{{ termo }}".</div>{% endif %}
+
+{% if p %}
+<form method="post" class="card">{{ csrf() }}<input type="hidden" name="produto" value="{{ p.id }}">
+  <h2>{{ p.nome_tecnico }}</h2>
+  <p class="mb">Saldo: <b>{{ p.estoque|qtd }} {{ p.unidade }}</b>
+    {% if frac %} · em retalhos: {{ frac.em_retalho|qtd }} {{ p.unidade }}{% if frac.pecas is not none %} · ≈ {{ frac.pecas|qtd }} {{ 'barra(s)' if p.formato == 'longo' else 'chapa(s)' }} inteira(s){% endif %}{% if frac.peso %} · ≈ {{ frac.peso|qtd }} kg{% endif %}{% endif %}</p>
+  {% if p.exige_troca %}<div class="flash erro">Item de troca: só entregue com a devolução do item gasto. Confira o gasto antes de entregar.</div>{% endif %}
+  <div class="campos">
+    <label>OS <select name="os" required><option value="">— escolha —</option>
+      {% for o in abertas %}<option value="{{ o.id }}" {{ 'selected' if o.id == oid }}>OS {{ o.numero }} · {{ o.descricao[:50] }}</option>{% endfor %}</select></label>
+    <label>Movimento <select name="tipo"><option value="retirada">Saída para a OS</option><option value="devolucao">Devolução (sobra voltou)</option></select></label>
+    <label>Quantidade ({{ p.unidade }}) <input name="quantidade" inputmode="decimal" placeholder="{{ 'em metros' if p.formato == 'longo' else '' }}"></label>
+    <label>Retirado / devolvido por <input name="quem" list="colaboradores" required maxlength="120" autocomplete="off"></label>
+    {% if p.exige_troca %}<label>Itens gastos devolvidos <input name="gasto_devolvido" inputmode="decimal" required></label>{% endif %}
+    <label class="largo">Observação <input name="obs" maxlength="200"></label>
+  </div>
+  <datalist id="colaboradores">{% for c in colaboradores %}<option value="{{ c.nome }}">{% endfor %}</datalist>
+  {% if p.formato in ('longo', 'plano') %}
+  <h2 class="mt">Retalho</h2>
+  {% if retalhos %}
+  <label>Cortar de um retalho (na saída) <select name="retalho_id"><option value="">Não: de barra/chapa inteira</option>
+    {% for x in retalhos %}<option value="{{ x.id }}">{{ x.medida }} ({{ x.quantidade|qtd }} {{ p.unidade }}){% if x.localizacao %} · {{ x.localizacao }}{% endif %}</option>{% endfor %}</select></label>
+  {% else %}<p class="mute">Nenhum retalho disponível deste material.</p>{% endif %}
+  <div class="campos mt">
+    <label>Sobrou retalho: comprimento (m) <input name="sobra_comprimento" inputmode="decimal" placeholder="ex.: 2,35"></label>
+    {% if p.formato == 'plano' %}<label>largura (m) <input name="sobra_largura" inputmode="decimal"></label>{% endif %}
+    <label>Onde guardou <input name="sobra_local" maxlength="60" placeholder="ex.: rack 2"></label>
+  </div>
+  <p class="mute mb">Na saída, informe o consumo; a sobra que volta à prateleira vira retalho (continua no saldo). Na devolução com medidas, a quantidade é calculada pelas medidas.</p>
+  {% endif %}
+  <button class="btn ok">Registrar</button>
+</form>
+{% endif %}
+{% endblock %}

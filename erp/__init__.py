@@ -1,0 +1,160 @@
+import os
+from datetime import timedelta
+
+import click
+from dotenv import load_dotenv
+from flask import Flask, render_template
+
+from erp.models import db
+from erp.util import brl, campo, qtd
+
+load_dotenv()
+
+
+CHAVE_FRACA = "troque-esta-chave-em-producao"
+
+
+def create_app(config=None):
+    app = Flask(__name__)
+    url = os.getenv("DATABASE_URL") or "sqlite:///" + os.path.join(app.instance_path, "erp.db")
+    if url.startswith("postgres://"):
+        url = url.replace("postgres://", "postgresql://", 1)
+    producao = os.getenv("PRODUCAO") == "1"  # publicado na internet (Render)
+    app.config.update(
+        PRODUCAO=producao,
+        SECRET_KEY=os.getenv("SECRET_KEY") or CHAVE_FRACA,
+        SQLALCHEMY_DATABASE_URI=url,
+        SQLALCHEMY_ENGINE_OPTIONS={"pool_pre_ping": True, "pool_recycle": 280},  # o Neon fecha conexões paradas
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=producao or bool(os.getenv("COOKIE_SEGURO")),
+        # quem pode criar empresa em /criar-conta (em produção, só o primeiro acesso, com o banco vazio)
+        CADASTRO_ABERTO=os.getenv("CADASTRO_ABERTO", "0" if producao else "1") == "1",
+        ROTINAS_TOKEN=os.getenv("ROTINAS_TOKEN", ""),  # senha do endereço que roda as rotinas de hora em hora
+        MAX_CONTENT_LENGTH=20 * 1024 * 1024,  # ZIP de XMLs e extratos
+        NFE_PROVEDOR=os.getenv("NFE_PROVEDOR", "sefaz"),  # sefaz (direto, com o certificado de cada empresa) | api
+        NFE_API_URL=os.getenv("NFE_API_URL", ""),
+        NFE_API_TOKEN=os.getenv("NFE_API_TOKEN", ""),
+        IA_MODELO=os.getenv("IA_MODELO", "claude-opus-5-5"),  # IA: correspondência de nomes e análise de cotações
+        IA_LIGADA=bool(os.getenv("ANTHROPIC_API_KEY")) and os.getenv("IA_LIGADA", "1") == "1",
+    )
+    if config:
+        app.config.update(config)
+    if app.config["PRODUCAO"]:
+        chave = app.config["SECRET_KEY"] or ""
+        if chave == CHAVE_FRACA or len(chave) < 32:
+            raise RuntimeError("Em produção, defina SECRET_KEY com pelo menos 32 caracteres aleatórios. Atenção: ela "
+                               "também cifra o certificado e as chaves guardadas; se mudar, eles precisam ser "
+                               "enviados de novo.")
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)  # https e IP real atrás do Render
+    os.makedirs(app.instance_path, exist_ok=True)
+    db.init_app(app)
+
+    import erp.tenant  # noqa: F401  (liga o filtro por empresa)
+    from erp import seguranca
+    seguranca.ligar(app)
+
+    from erp.views import (almox, auth, banco, cadastros, compras, config as cfg, cotacoes, entradas, estoque,
+                           financeiro, fiscal, painel, relatorios, vendas)
+    for bp in (auth.bp, painel.bp, cadastros.bp, estoque.bp, compras.bp, vendas.bp, financeiro.bp, relatorios.bp,
+               cfg.bp, fiscal.bp, almox.bp, cotacoes.bp, entradas.bp, banco.bp):
+        app.register_blueprint(bp)
+    from erp import rotinas
+    app.register_blueprint(rotinas.bp)
+
+    app.jinja_env.globals["cadastro_liberado"] = auth.cadastro_liberado
+
+    @app.get("/saude")
+    def saude():
+        """Para o Render saber que o sistema está no ar (e que o banco responde)."""
+        db.session.execute(db.text("SELECT 1"))
+        return {"ok": True}
+
+    app.add_template_filter(brl, "brl")
+    app.add_template_filter(qtd, "qtd")
+    app.add_template_filter(campo, "campo")
+
+    @app.template_filter("pct")
+    def pct(v):
+        return f"{float(v or 0):.1f}%".replace(".", ",")
+
+    @app.template_filter("dt")
+    def dt(v, formato="%d/%m/%Y"):
+        if v is None:
+            return ""
+        if hasattr(v, "hour"):
+            v = v - timedelta(hours=3)
+            formato = formato if formato != "%d/%m/%Y" else "%d/%m/%Y %H:%M"
+        return v.strftime(formato)
+
+    @app.errorhandler(400)
+    @app.errorhandler(403)
+    @app.errorhandler(404)
+    def _erro(e):
+        return render_template("erro.html", erro=e), e.code
+
+    @app.cli.command("init-db")
+    def init_db():
+        """Cria as tabelas e acrescenta as colunas novas de uma atualização (roda a cada publicação; não apaga nada)."""
+        from erp.migracao import atualizar_colunas
+        db.create_all()
+        novas = atualizar_colunas()
+        click.echo("Tabelas prontas." + (f" Colunas acrescentadas: {', '.join(novas)}." if novas else ""))
+
+    @app.cli.command("criar-empresa")
+    @click.option("--nome", prompt="Nome da empresa")
+    @click.option("--email", prompt="E-mail do dono")
+    @click.password_option(prompt="Senha do dono")
+    def criar_empresa(nome, email, password):
+        """Cria uma empresa e o usuário dono."""
+        from erp.views.auth import nova_empresa
+        db.create_all()
+        _, erro = nova_empresa(nome, "Dono", email, password)
+        click.echo(erro or f"Empresa criada. Entre com {email}.")
+
+    @app.cli.command("transmitir-nfce")
+    def transmitir_nfce():
+        """Transmite as NFC-e em contingência de todas as empresas (agende a cada 15 minutos)."""
+        from erp.models import Empresa, NotaFiscal
+        from erp.services import fiscal
+        from erp.tenant import usar_empresa
+        ids = [eid for (eid,) in db.session.execute(
+            db.select(NotaFiscal.empresa_id).where(db.or_(NotaFiscal.status == "contingencia",
+                                                          NotaFiscal.substituida_por_id.isnot(None))).distinct(),
+            execution_options={"todas_empresas": True})]
+        for eid in ids:
+            with usar_empresa(eid):
+                emp = db.session.get(Empresa, eid)
+                _, msg = fiscal.transmitir_pendentes()
+                click.echo(f"{emp.nome}: {msg}")
+        if not ids:
+            click.echo("Nenhuma NFC-e pendente.")
+
+    @app.cli.command("agenda")
+    def agenda_cmd():
+        """Sincroniza as contas a pagar/receber com a Agenda do Google (agende a cada hora)."""
+        from erp import rotinas
+        click.echo("\n".join(rotinas.agenda()))
+
+    @app.cli.command("banco")
+    def banco_cmd():
+        """Busca o extrato das contas conectadas pela Pluggy e concilia (agende a cada hora)."""
+        from erp import rotinas
+        click.echo("\n".join(rotinas.banco()))
+
+    @app.cli.command("rotinas")
+    def rotinas_cmd():
+        """Extrato dos bancos conectados e depois a Agenda do Google (uma tarefa agendada só, a cada hora)."""
+        from erp import rotinas
+        click.echo("\n".join(rotinas.banco() + rotinas.agenda()))
+
+    @app.cli.command("demo")
+    def demo():
+        """Cria a empresa de demonstração (demo@erp.local / demo12345) com produtos, compras e vendas."""
+        from erp.demo import carregar
+        db.create_all()
+        click.echo(carregar())
+
+    return app

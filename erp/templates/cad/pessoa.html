@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block titulo %}{{ obj.nome if obj.id else ("Novo cliente" if tipo == "cliente" else "Novo fornecedor") }}{% endblock %}
+{% block conteudo %}
+<form method="post" class="card">{{ csrf() }}
+  <div class="campos">
+    <label class="largo">Nome / razão social <input name="nome" value="{{ obj.nome or '' }}" required></label>
+    <label>CPF/CNPJ <input name="documento" value="{{ obj.documento or '' }}" inputmode="numeric"></label>
+    {% if tipo == "fornecedor" %}<label>Contato <input name="contato" value="{{ obj.contato or '' }}"></label>{% endif %}
+    <label>Telefone <input name="telefone" value="{{ obj.telefone or '' }}"></label>
+    <label>E-mail <input type="email" name="email" value="{{ obj.email or '' }}"></label>
+    {% if tipo == "cliente" %}
+    <label>Inscrição estadual <input name="ie" value="{{ obj.ie or '' }}" placeholder="vazio = não contribuinte"></label>
+    <label>CEP <input name="cep" id="cep" value="{{ obj.cep or '' }}" inputmode="numeric" data-cep="{{ url_for('fiscal.cep', cep='00000000') }}"></label>
+    <label class="largo">Rua <input name="endereco" id="logradouro" value="{{ obj.endereco or '' }}"></label>
+    <label>Número <input name="numero" value="{{ obj.numero or '' }}"></label>
+    <label>Complemento <input name="complemento" value="{{ obj.complemento or '' }}"></label>
+    <label>Bairro <input name="bairro" id="bairro" value="{{ obj.bairro or '' }}"></label>
+    <label>Cidade <input name="municipio" id="municipio" value="{{ obj.municipio or '' }}"></label>
+    <label>Código IBGE <input name="cod_municipio" id="cod_municipio" value="{{ obj.cod_municipio or '' }}" placeholder="pelo CEP"></label>
+    {% endif %}
+    <label>UF <input name="uf" id="uf" value="{{ obj.uf or '' }}" maxlength="2"></label>
+    {% if tipo == "cliente" %}<label>Limite de crédito (R$) <input name="limite_credito" value="{{ obj.limite_credito if obj.limite_credito is not none else '' }}" placeholder="sem limite"></label>
+    {% else %}<label>Frete médio (% da compra) <input name="frete_pct" value="{{ obj.frete_pct or 0 }}"></label>{% endif %}
+    <label class="largo">Observações <textarea name="observacoes">{{ obj.observacoes or '' }}</textarea></label>
+  </div>
+  <div class="barra-acoes">{% if obj.id %}<label class="check"><input type="checkbox" name="ativo" value="1" {{ 'checked' if obj.ativo }}> Ativo</label>{% endif %}
+    <span class="esp"></span><button class="btn">Salvar</button></div>
+</form>
+{% if obj.id %}
+<div class="grade g2">
+  <div class="card"><h2>Contas em aberto</h2>
+    <table>{% for l in abertos %}<tr><td>{{ l.descricao }} {{ l.parcela }}</td><td>{{ l.vencimento|dt }}</td><td class="num">{{ l.valor|brl }}</td></tr>
+    {% else %}<tr><td class="mute">Nenhuma.</td></tr>{% endfor %}</table></div>
+  {% if tipo == "cliente" %}
+  <div class="card"><h2>Últimas vendas</h2>
+    <table>{% for v in vendas %}<tr><td><a href="{{ url_for('vendas.ver', vid=v.id) }}">#{{ v.numero }}</a></td><td>{{ v.criada_em|dt }}</td>
+      <td><span class="tag {{ v.status }}">{{ v.status }}</span></td><td class="num">{{ v.total|brl }}</td></tr>
+    {% else %}<tr><td class="mute">Nenhuma.</td></tr>{% endfor %}</table></div>
+  {% else %}
+  <div class="card"><h2>Produtos deste fornecedor</h2>
+    <table>{% for x in produtos %}<tr><td><a href="{{ url_for('cad.produto', pid=x.produto_id) }}">{{ x.produto.nome }}</a></td><td class="num">{{ x.preco_compra|brl }}</td></tr>
+    {% else %}<tr><td class="mute">Nenhum. Ligue pelo cadastro do produto.</td></tr>{% endfor %}</table></div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titulo %}PDV{% endblock %}
+{% block h1 %}PDV · caixa #{{ caixa.id }}{% endblock %}
+{% block conteudo %}
+{% if cfg.nfce_offline %}<div class="flash erro">Contingência da NFC-e LIGADA: os cupons saem offline. <a href="{{ url_for('fiscal.config') }}#contingencia">Desligar</a></div>{% endif %}
+{% if pendentes %}<div class="flash {{ 'erro' if atrasadas else 'ok' }} barra-acoes"><span>{{ pendentes }} NFC-e em contingência para transmitir{% if atrasadas %} ({{ atrasadas }} perto do prazo de 24 h){% endif %}.</span><span class="esp"></span>
+  <form method="post" action="{{ url_for('fiscal.transmitir') }}">{{ csrf() }}<button class="btn sec peq">Transmitir agora</button></form></div>{% endif %}
+<div class="pdv" id="pdv" data-token="{{ token_csrf() }}" data-buscar="{{ url_for('vendas.pdv_produtos') }}"
+     data-clientes="{{ url_for('vendas.pdv_clientes') }}" data-finalizar="{{ url_for('vendas.pdv_finalizar') }}">
+  <div>
+    <div class="card">
+      <div class="pdv-busca">
+        <input id="busca" placeholder="Código, código de barras ou nome do produto  (ex.: 3*7891234 para 3 unidades)" autocomplete="off" autofocus>
+        <div class="resultados" id="resultados" hidden></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="tabela"><table>
+        <thead><tr><th>Produto</th><th>Qtd.</th><th class="num">Preço</th><th class="num">Subtotal</th><th></th></tr></thead>
+        <tbody id="itens"><tr><td colspan="5" class="mute">Nenhum item. Leia o código de barras ou busque pelo nome.</td></tr></tbody>
+      </table></div>
+    </div>
+    <p class="atalhos"><kbd>F2</kbd> buscar produto · <kbd>F4</kbd> cliente · <kbd>F9</kbd> finalizar · <kbd>Esc</kbd> limpar a busca ·
+      <a href="{{ url_for('vendas.caixa') }}">sangria, suprimento e fechamento</a></p>
+  </div>
+  <div class="pdv-lado card">
+    <div class="pdv-busca">
+      <label>Cliente (opcional) <input id="cliente" placeholder="nome ou CPF/CNPJ" autocomplete="off"></label>
+      <div class="resultados" id="res-clientes" hidden></div>
+    </div>
+    <div id="cliente-sel" class="mute">Consumidor</div>
+    <label>Desconto (R$) <input id="desconto" value="0" inputmode="decimal"></label>
+    <div class="pdv-total" id="total">R$ 0,00</div>
+    <div class="pdv-formas" id="formas">
+      {% for k, n in formas.items() %}<button type="button" data-forma="{{ k }}" class="{{ 'on' if loop.first }}">{{ n }}</button>{% endfor %}
+    </div>
+    <label id="campo-recebido">Valor recebido (dinheiro) <input id="recebido" inputmode="decimal"></label>
+    <div id="troco" class="mute"></div>
+    <label id="campo-prazo-pdv" hidden>Prazos (dias) <input id="prazo" placeholder="30 ou 30/60/90" value="30"></label>
+    <div class="nfce-box">
+      <label class="check"><input type="checkbox" id="nfce" {{ 'checked' if not nfce_falta }}> Emitir NFC-e (cupom fiscal)</label>
+      {% if nfce_falta %}<small class="mute">Para emitir, falta configurar: {{ nfce_falta|join(', ') }}.</small>{% endif %}
+      <label>CPF/CNPJ na nota (opcional) <input id="cpf" inputmode="numeric" placeholder="só números" autocomplete="off"></label>
+    </div>
+    <button class="btn ok grande" id="finalizar" type="button">Finalizar venda (F9)</button>
+    <div class="pdv-msg" id="msg"></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='pdv.js') }}"></script>{% endblock %}

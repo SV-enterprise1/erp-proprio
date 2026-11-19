@@ -1,0 +1,26 @@
+# Publicação no Render (Blueprint): Render > New > Blueprint > escolha este repositório.
+# O banco fica no Neon (PostgreSQL): cole a "connection string" dele em DATABASE_URL quando o Render pedir.
+services:
+  - type: web
+    name: erp
+    runtime: python
+    plan: starter            # o gratuito "dorme" sem uso e demora para abrir
+    region: ohio             # perto do Neon us-east-2 (Ohio)
+    buildCommand: pip install -r requirements.txt
+    preDeployCommand: flask --app wsgi init-db   # cria tabelas e acrescenta colunas novas a cada publicação
+    startCommand: gunicorn wsgi:app --workers 2 --threads 4 --timeout 120
+    healthCheckPath: /saude
+    autoDeploy: true
+    envVars:
+      - key: PRODUCAO
+        value: "1"
+      - key: SECRET_KEY        # gerada pelo Render; NÃO troque depois: ela cifra o certificado e as chaves guardadas
+        generateValue: true
+      - key: ROTINAS_TOKEN     # copie para o GitHub (secret ROTINAS_TOKEN) para as rotinas de hora em hora
+        generateValue: true
+      - key: DATABASE_URL      # do Neon: postgresql://usuario:senha@ep-....neon.tech/neondb?sslmode=require
+        sync: false
+      - key: NFE_PROVEDOR
+        value: sefaz
+      - key: ANTHROPIC_API_KEY # opcional (IA nas notas e cotações)
+        sync: false

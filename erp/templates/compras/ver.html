@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block titulo %}Compra #{{ c.numero }}{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb"><span class="tag {{ c.status }}">{{ nomes[c.status] }}</span>
+  <span>Fornecedor: <a href="{{ url_for('cad.fornecedor', id_=c.fornecedor_id) }}"><b>{{ c.fornecedor.nome }}</b></a></span>
+  <span class="mute">criada em {{ c.criada_em|dt }} por {{ c.autor }}</span>
+  {% if c.recebida_em %}<span class="mute">· recebida em {{ c.recebida_em|dt }}</span>{% endif %}
+  {% if c.os %}<span>· <a href="{{ url_for('almox.ver', oid=c.os_id) }}"><b>OS {{ c.os.numero }}</b></a> {{ c.os.descricao }}</span>{% endif %}</div>
+{% if not c.os and aberta %}
+<form method="post" class="card linha-form">{{ csrf() }}<input type="hidden" name="acao" value="os">
+  <span class="tag verm">sem OS</span>
+  <label>Ligar à OS <select name="os_id" required><option value="">— escolha —</option>{% for o in abertas %}<option value="{{ o.id }}">OS {{ o.numero }} · {{ o.descricao[:40] }}</option>{% endfor %}</select></label>
+  <button class="btn sec">Ligar</button></form>
+{% endif %}
+
+{% if aberta %}
+<form method="post" class="card linha-form">{{ csrf() }}<input type="hidden" name="acao" value="incluir">
+  <label>Incluir produto <input name="produto" placeholder="código, EAN ou nome" required></label>
+  <label>Quantidade <input name="quantidade" value="1" size="6"></label><button class="btn sec">Incluir</button></form>
+{% endif %}
+
+<form method="post" class="card">{{ csrf() }}
+  <div class="tabela"><table>
+    <thead><tr><th>Produto</th><th>Qtd.</th><th>Preço un.</th><th>IPI %</th><th>ST %</th>{% if aberta %}<th>Recebido</th>{% elif c.status == 'recebida' %}<th class="num">Recebido</th>{% endif %}<th class="num">Subtotal</th></tr></thead>
+    {% for i in c.itens %}<tr><td>{{ i.produto.nome_tecnico }} <small class="mute">{{ i.produto.unidade }}</small></td>
+      {% if aberta %}
+      <td><input name="qtd_{{ i.id }}" value="{{ i.quantidade|campo }}" size="6"></td><td><input name="preco_{{ i.id }}" value="{{ i.preco|campo }}" size="8"></td>
+      <td><input name="ipi_{{ i.id }}" value="{{ i.ipi_pct|campo }}" size="4"></td><td><input name="st_{{ i.id }}" value="{{ i.st_pct|campo }}" size="4"></td>
+      <td><input name="recebido_{{ i.id }}" value="{{ i.quantidade|campo }}" size="6" title="Só usado ao receber"></td>
+      {% else %}
+      <td>{{ i.quantidade|qtd }}</td><td>{{ i.preco|brl }}</td><td>{{ i.ipi_pct|pct }}</td><td>{{ i.st_pct|pct }}</td>
+      {% if c.status == 'recebida' %}<td class="num">{{ (i.recebido or 0)|qtd }}</td>{% endif %}
+      {% endif %}
+      <td class="num">{{ (i.preco * i.quantidade)|brl }}</td></tr>
+    {% else %}<tr><td colspan="7" class="mute">Sem itens.</td></tr>{% endfor %}
+  </table></div>
+  <div class="campos mt">
+    <label>Frete (R$) <input name="frete" value="{{ c.frete|campo }}" {{ 'disabled' if not aberta }}></label>
+    <label>Pagamento (dias) <input name="condicao" value="{{ c.condicao }}" placeholder="à vista, 28 ou 30/60/90" {{ 'disabled' if not aberta }}></label>
+    <label>Previsão de entrega <input type="date" name="previsao" value="{{ c.previsao or '' }}" {{ 'disabled' if not aberta }}></label>
+    <label>Nº da nota fiscal <input name="nota" value="{{ c.nota }}" {{ 'disabled' if not aberta }}></label>
+    <label class="largo">Observações <textarea name="observacoes" {{ 'disabled' if not aberta }}>{{ c.observacoes }}</textarea></label>
+  </div>
+  <p class="mb">Produtos {{ t.produtos|brl }} · impostos {{ t.impostos|brl }} · frete {{ t.frete|brl }} · <b>Total {{ t.total|brl }}</b>
+    {% if tr %}<br>Recebido: <b>{{ tr.total|brl }}</b>{% endif %}</p>
+  {% if aberta %}
+  <div class="barra-acoes">
+    <button class="btn sec" name="acao" value="salvar">Salvar</button>
+    {% if c.status == 'rascunho' %}<button class="btn sec" name="acao" value="enviar">Marcar como enviada</button>{% endif %}
+    <label class="check"><input type="checkbox" name="atualizar_precos" value="1" checked> atualizar preço do fornecedor</label>
+    <button class="btn ok" name="acao" value="receber" data-confirma="Dar entrada no estoque e lançar as contas a pagar?">Receber mercadoria</button>
+    <span class="esp"></span>
+    <button class="btn perigo" name="acao" value="cancelar" data-confirma="Cancelar esta compra?">Cancelar compra</button>
+  </div>
+  {% endif %}
+</form>
+
+{% if c.itens %}
+<div class="card nao-imprime"><h2>Texto para o fornecedor</h2>
+  <textarea id="texto-fornecedor" readonly rows="8">{{ texto }}</textarea>
+  <p class="mt"><button type="button" class="btn sec" data-copiar="texto-fornecedor">Copiar</button> <button type="button" class="btn sec" data-imprimir>Imprimir</button></p></div>
+{% endif %}
+{% endblock %}

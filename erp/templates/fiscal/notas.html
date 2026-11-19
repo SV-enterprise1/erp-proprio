@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block titulo %}Notas fiscais{% endblock %}
+{% block conteudo %}
+{% if falta %}<div class="flash erro">Falta configurar: {{ falta|join(', ') }}. <a href="{{ url_for('fiscal.config') }}">Configurar</a></div>{% endif %}
+{% set em_cont, substituidas = pendentes %}
+{% if em_cont or substituidas %}<div class="flash {{ 'erro' if atrasadas else 'ok' }} barra-acoes">
+  <span>{{ em_cont|length }} NFC-e em contingência para transmitir{% if substituidas %} · {{ substituidas|length }} nota(s) substituída(s) para cancelar ou inutilizar{% endif %}.
+  {% if atrasadas %}<b>{{ atrasadas|length }} passando de 20 horas: o prazo é de 24 horas.</b>{% endif %}</span><span class="esp"></span>
+  <form method="post" action="{{ url_for('fiscal.transmitir') }}">{{ csrf() }}<button class="btn">Transmitir agora</button></form></div>{% endif %}
+{% if c.nfce_offline %}<div class="flash erro">Contingência da NFC-e LIGADA desde {{ c.nfce_offline_desde|dt }}. <a href="{{ url_for('fiscal.config') }}#contingencia">Desligar</a></div>{% endif %}
+<div class="card">
+  <div class="barra-acoes mb"><span class="tag {{ 'amarela' if c.ambiente == 2 else 'verde' }}">{{ svc.AMBIENTES[c.ambiente] }}</span>
+    <span class="mute">NF-e série {{ c.serie }}, próximo nº {{ c.proximo_1 if c.ambiente == 1 else c.proximo_2 }} ·
+      NFC-e série {{ c.nfce_serie }}, próximo nº {{ c.nfce_proximo_1 if c.ambiente == 1 else c.nfce_proximo_2 }}</span><span class="esp"></span>
+    <span class="mute">NF-e: na venda confirmada, “Emitir NF-e”. NFC-e: no PDV.</span></div>
+  <div class="abas"><a href="?status={{ status }}" class="{{ 'on' if not modelo }}">NF-e e NFC-e</a>
+    <a href="?modelo=55&status={{ status }}" class="{{ 'on' if modelo == 55 }}">Só NF-e</a>
+    <a href="?modelo=65&status={{ status }}" class="{{ 'on' if modelo == 65 }}">Só NFC-e</a></div>
+  <div class="abas"><a href="?modelo={{ modelo or '' }}" class="{{ 'on' if not status }}">Todas</a>
+    {% for k, n in svc.STATUS.items() %}<a href="?status={{ k }}&modelo={{ modelo or '' }}" class="{{ 'on' if status == k }}">{{ n }}</a>{% endfor %}</div>
+  <div class="tabela"><table>
+    <thead><tr><th>Nº</th><th>Modelo</th><th>Série</th><th>Emissão</th><th>Destinatário</th><th>Venda</th><th>Situação</th><th class="num">Valor</th></tr></thead>
+    {% for n in notas %}<tr><td><a href="{{ url_for('fiscal.nota', nid=n.id) }}">{{ n.numero }}</a>{% if n.ambiente == 2 %} <span class="tag">homolog.</span>{% endif %}</td>
+      <td>{{ n.nome }}</td><td>{{ n.serie }}</td><td>{{ n.criado_em|dt }}</td><td>{{ n.destinatario }}</td>
+      <td>{% if n.venda %}<a href="{{ url_for('vendas.ver', vid=n.venda_id) }}">#{{ n.venda.numero }}</a>{% endif %}</td>
+      <td><span class="tag {{ {'autorizada': 'verde', 'cancelada': 'verm', 'rejeitada': 'verm', 'denegada': 'verm'}.get(n.status, 'amarela') }}">{{ svc.STATUS[n.status] }}</span>{% if n.contingencia %} <span class="tag">offline</span>{% endif %}{% if n.substituida_por_id %} <span class="tag">substituída</span>{% endif %}</td>
+      <td class="num">{{ n.valor|brl }}</td></tr>
+    {% else %}<tr><td colspan="8" class="mute">Nenhuma nota.</td></tr>{% endfor %}
+  </table></div>
+</div>
+<div class="grade g2">
+  <form class="card" method="get" action="{{ url_for('fiscal.xmls') }}"><h2>XMLs para o contador</h2>
+    <p class="mute mb">ZIP com as NF-e e NFC-e de produção autorizadas e canceladas, cartas de correção e inutilizações.</p>
+    <div class="linha-form"><label>De <input type="date" name="de" value="{{ hoje.replace(day=1) }}"></label>
+      <label>Até <input type="date" name="ate" value="{{ hoje }}"></label><button class="btn sec">Baixar ZIP</button></div></form>
+  <form class="card" method="post" action="{{ url_for('fiscal.inutilizar') }}" data-confirma="Inutilizar esta faixa de números na SEFAZ?">{{ csrf() }}
+    <h2>Inutilizar números</h2><p class="mute mb">Para números pulados que nunca viraram nota (série e ambiente atuais).</p>
+    <div class="linha-form"><label>Modelo <select name="modelo"><option value="55">NF-e (série {{ c.serie }})</option><option value="65">NFC-e (série {{ c.nfce_serie }})</option></select></label><label>De <input name="inicio" size="6" required></label><label>Até <input name="fim" size="6" required></label>
+      <label>Motivo <input name="justificativa" minlength="15" required size="24"></label><button class="btn perigo">Inutilizar</button></div>
+    {% if inutilizacoes %}<table class="mt">{% for ev in inutilizacoes %}<tr><td>{{ ev.quando|dt }}</td><td>{{ ev.texto }}</td>
+      <td>{% if ev.ok %}<a href="{{ url_for('fiscal.evento_xml', eid=ev.id) }}">XML</a>{% else %}<span class="tag verm">{{ ev.cstat }} {{ ev.motivo }}</span>{% endif %}</td></tr>{% endfor %}</table>{% endif %}
+  </form>
+</div>
+{% endblock %}

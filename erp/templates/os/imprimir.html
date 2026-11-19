@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titulo %}Resumo da OS {{ o.numero }}{% endblock %}
+{% block conteudo %}
+<p class="nao-imprime mb"><button class="btn" data-imprimir>Imprimir</button> <a class="btn sec" href="{{ url_for('almox.ver', oid=o.id) }}">Voltar</a></p>
+<div class="card">
+  <h2>{{ g.usuario.empresa.nome }} · OS {{ o.numero }} ({{ nomes[o.status] }})</h2>
+  <p>{{ o.descricao }}{% if o.cliente %} · Cliente: {{ o.cliente.nome }}{% endif %}{% if o.responsavel %} · Responsável: {{ o.responsavel }}{% endif %}<br>
+  Aberta em {{ o.aberta_em|dt }}{% if o.encerrada_em %} · encerrada em {{ o.encerrada_em|dt }}{% endif %}</p>
+  <h2 class="mt">Saldo final de materiais</h2>
+  {% include "os/_materiais.html" %}
+  {% if r.retalhos %}<h2 class="mt">Retalhos que voltaram ao estoque</h2>
+  <ul>{% for x in r.retalhos %}<li>{{ x.produto.nome_tecnico }}: {{ x.medida }} ({{ x.quantidade|qtd }} {{ x.produto.unidade }}){% if x.localizacao %} · {{ x.localizacao }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+  <h2 class="mt">Diário de bordo</h2>
+  <table>{% for e in diario|reverse %}<tr><td>{{ e.quando|dt }}</td><td>{{ e.texto }}</td><td>{{ e.autor }}</td></tr>{% endfor %}</table>
+</div>
+{% endblock %}

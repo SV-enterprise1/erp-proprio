@@ -1,0 +1,185 @@
+"""Ordens de serviço, saída/devolução de material no almoxarifado, retalhos e auditoria do estoque."""
+from decimal import Decimal
+
+from flask import Blueprint, flash, g, redirect, render_template, request, url_for
+
+from erp.models import Cliente, Colaborador, OrdemServico, Produto, Retalho, db
+from erp.seguranca import login_obrigatorio
+from erp.services import almox
+from erp.util import MILESIMO, data, numero
+from erp.views import achar, autor
+
+bp = Blueprint("almox", __name__)
+
+
+def buscar_produtos(termo, limite=30):
+    termo = (termo or "").strip()
+    if not termo:
+        return []
+    q = Produto.query.filter(Produto.ativo.is_(True))
+    for parte in termo.split()[:5]:
+        q = q.filter(db.or_(Produto.nome.ilike(f"%{parte}%"), Produto.descricao_tecnica.ilike(f"%{parte}%"),
+                            Produto.codigo == parte, Produto.ean == parte))
+    return q.order_by(Produto.nome).limit(limite).all()
+
+
+# ---------- OS ----------
+@bp.get("/os")
+@login_obrigatorio("os_ver")
+def lista():
+    status = request.args.get("status", "aberta")
+    q = OrdemServico.query
+    if status in almox.STATUS_OS:
+        q = q.filter_by(status=status)
+    return render_template("os/lista.html", lista=q.order_by(OrdemServico.numero.desc()).limit(300).all(),
+                           status=status, nomes=almox.STATUS_OS,
+                           clientes=Cliente.query.filter_by(ativo=True).order_by(Cliente.nome).all())
+
+
+@bp.post("/os/nova")
+@login_obrigatorio("os")
+def nova():
+    f = request.form
+    cliente_id = f.get("cliente_id", type=int)
+    if cliente_id:
+        achar(Cliente, cliente_id)
+    try:
+        o = almox.nova_os(f.get("descricao"), autor(), cliente_id, f.get("responsavel"), bool(f.get("interna")),
+                          data(f.get("previsao")), f.get("observacoes"))
+    except (almox.ErroAlmox, ValueError) as e:
+        flash(str(e) if isinstance(e, almox.ErroAlmox) else "Data de previsão inválida.", "erro")
+        return redirect(url_for("almox.lista"))
+    db.session.commit()
+    flash(f"OS {o.numero} aberta.", "ok")
+    return redirect(url_for("almox.ver", oid=o.id))
+
+
+@bp.route("/os/<int:oid>", methods=["GET", "POST"])
+@login_obrigatorio("os_ver")
+def ver(oid):
+    o = achar(OrdemServico, oid)
+    if request.method == "POST":
+        acao = request.form.get("acao")
+        if acao == "anotar":
+            texto = " ".join((request.form.get("texto") or "").split())
+            if texto:
+                almox.registrar(o, "anotacao", texto, autor())
+                db.session.commit()
+            return redirect(url_for("almox.ver", oid=o.id) + "#diario")
+        if not g.usuario.pode("os"):
+            flash("Só o supervisor ou o gerente encerram e reabrem a OS.", "erro")
+        elif acao == "encerrar":
+            try:
+                almox.encerrar(o, autor())
+                db.session.commit()
+                flash(f"OS {o.numero} encerrada. O resumo de materiais está abaixo e pode ser impresso.", "ok")
+            except almox.ErroAlmox as e:
+                flash(str(e), "erro")
+        elif acao == "reabrir":
+            almox.reabrir(o, autor())
+            db.session.commit()
+            flash("OS reaberta.", "ok")
+        elif acao == "cancelar" and o.status == "aberta":
+            if almox.resumo_os(o)["itens"]:
+                flash("A OS já tem material lançado: encerre em vez de cancelar.", "erro")
+            else:
+                o.status = "cancelada"
+                almox.registrar(o, "cancelamento", "OS cancelada", autor())
+                db.session.commit()
+        return redirect(url_for("almox.ver", oid=o.id))
+    return render_template("os/ver.html", o=o, r=almox.resumo_os(o), diario=almox.diario(o), nomes=almox.STATUS_OS)
+
+
+@bp.get("/os/<int:oid>/imprimir")
+@login_obrigatorio("os_ver")
+def imprimir(oid):
+    o = achar(OrdemServico, oid)
+    return render_template("os/imprimir.html", o=o, r=almox.resumo_os(o), diario=almox.diario(o),
+                           nomes=almox.STATUS_OS)
+
+
+# ---------- saída e devolução ----------
+@bp.route("/almoxarifado/saida", methods=["GET", "POST"])
+@login_obrigatorio("almoxarifado")
+def saida():
+    pid = request.values.get("produto", type=int)
+    oid = request.values.get("os", type=int)
+    p = achar(Produto, pid) if pid else None
+    if request.method == "POST" and p:
+        f = request.form
+        o = OrdemServico.query.filter_by(id=f.get("os", type=int) or 0).first()
+        tipo = f.get("tipo", "retirada")
+        try:
+            sobra = None
+            if (f.get("sobra_comprimento") or "").strip():
+                sobra = {"comprimento": numero(f.get("sobra_comprimento"), MILESIMO),
+                         "largura": numero(f.get("sobra_largura"), MILESIMO, Decimal(0)) or None,
+                         "localizacao": (f.get("sobra_local") or "").strip()}
+            qtd = numero(f.get("quantidade"), MILESIMO, Decimal(0))
+            gasto = numero(f.get("gasto_devolvido"), MILESIMO, Decimal(0))
+        except ValueError:
+            flash("Confira os números (quantidade e medidas em metros, como 2,5).", "erro")
+            return redirect(url_for("almox.saida", produto=p.id, os=oid))
+        try:
+            almox.exigir_aberta(o)
+            if tipo == "devolucao":
+                almox.devolver(o, p, qtd, f.get("quem"), autor(), sobra, f.get("obs"))
+                msg = f"Devolução de {p.nome} registrada na OS {o.numero}."
+            else:
+                ret = None
+                if f.get("retalho_id", type=int):
+                    ret = achar(Retalho, f.get("retalho_id", type=int))
+                almox.retirar(o, p, qtd, f.get("quem"), autor(), gasto, ret, sobra, f.get("obs"))
+                msg = f"Saída de {p.nome} registrada na OS {o.numero}. Saldo agora: {p.estoque.normalize():f} {p.unidade}."
+        except almox.ErroAlmox as e:
+            db.session.rollback()
+            flash(str(e), "erro")
+            return redirect(url_for("almox.saida", produto=p.id, os=o.id if o else None))
+        db.session.commit()
+        flash(msg, "ok")
+        return redirect(url_for("almox.saida", os=o.id))
+    termo = request.args.get("q", "")
+    return render_template("almox/saida.html", p=p, oid=oid, termo=termo, achados=buscar_produtos(termo),
+                           abertas=almox.abertas(), retalhos=almox.retalhos(p) if p else [],
+                           frac=almox.situacao_fracionada(p) if p else None,
+                           colaboradores=Colaborador.query.filter_by(ativo=True).order_by(Colaborador.nome).all())
+
+
+@bp.get("/almoxarifado/retalhos")
+@login_obrigatorio("estoque_ver")
+def retalhos():
+    lista = (Retalho.query.filter_by(status="disponivel").join(Produto, Produto.id == Retalho.produto_id)
+             .order_by(Produto.nome, Retalho.comprimento.desc()).all())
+    return render_template("almox/retalhos.html", lista=lista)
+
+
+@bp.post("/almoxarifado/retalhos/<int:rid>")
+@login_obrigatorio("estoque")
+def retalho_sucata(rid):
+    """Retalho que virou sucata (sai do estoque com ajuste)."""
+    from erp.services import estoque
+    r = achar(Retalho, rid)
+    if r.status == "disponivel":
+        p = r.produto
+        estoque.movimentar(p, -Decimal(r.quantidade), "ajuste", autor(), f"Retalho {r.medida} descartado (sucata)",
+                           custo=estoque.custo_atual(p))
+        r.status = "usado"
+        db.session.commit()
+        flash("Retalho baixado como sucata.", "ok")
+    return redirect(url_for("almox.retalhos"))
+
+
+# ---------- auditoria ----------
+@bp.route("/estoque/auditoria", methods=["GET", "POST"])
+@login_obrigatorio("estoque_ver")
+def auditoria():
+    if request.method == "POST":
+        if not g.usuario.pode("estoque"):
+            flash("Seu usuário só consulta o estoque.", "erro")
+        else:
+            p = achar(Produto, request.form.get("produto", type=int) or 0)
+            antes, depois = almox.acertar_pelo_kardex(p, autor())
+            db.session.commit()
+            flash(f"{p.nome}: saldo acertado pelo kardex ({antes.normalize():f} → {depois.normalize():f}).", "ok")
+        return redirect(url_for("almox.auditoria"))
+    return render_template("estoque/auditoria.html", r=almox.auditoria(), tipos=almox.TIPOS_PRODUTO)

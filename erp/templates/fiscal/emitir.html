@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titulo %}NF-e da venda #{{ v.numero }}{% endblock %}
+{% block conteudo %}
+{% if falta %}<div class="flash erro">Falta configurar: {{ falta|join(', ') }}. <a href="{{ url_for('fiscal.config') }}">Configurar</a></div>{% endif %}
+{% if v.notas %}<div class="card"><h2>Notas desta venda</h2><table>
+  {% for n in v.notas %}<tr><td><a href="{{ url_for('fiscal.nota', nid=n.id) }}">{{ n.nome }} {{ n.numero }}</a>{% if n.ambiente == 2 %} <span class="tag">homolog.</span>{% endif %}</td>
+    <td>{{ svc.STATUS[n.status] }}</td><td class="mute">{{ n.cstat }} {{ n.motivo }}</td></tr>{% endfor %}</table></div>{% endif %}
+<form method="post" class="card">{{ csrf() }}
+  <p class="mb"><span class="tag {{ 'amarela' if c.ambiente == 2 else 'verde' }}">{{ svc.AMBIENTES[c.ambiente] }}</span>
+    Venda #{{ v.numero }} · {{ v.itens|length }} item(ns) · <b>{{ v.total|brl }}</b> · {{ svc.FORMAS.get(v.forma, v.forma) }}</p>
+  <h2>Destinatário</h2>
+  <div class="campos">
+    <label class="largo">Nome / razão social <input name="nome" value="{{ f.get('nome','') }}" required maxlength="60"></label>
+    <label>CPF/CNPJ <input name="documento" value="{{ f.get('documento','') }}" required inputmode="numeric"></label>
+    <label>Indicador IE <select name="indicador_ie">{% for k, n in svc.INDICADOR_IE.items() %}<option value="{{ k }}" {{ 'selected' if f.get('indicador_ie') == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Inscrição estadual <input name="ie" value="{{ f.get('ie','') }}"></label>
+    <label>E-mail <input name="email" value="{{ f.get('email','') }}"></label>
+    <label>CEP <input name="cep" id="cep" value="{{ f.get('cep','') }}" required data-cep="{{ url_for('fiscal.cep', cep='00000000') }}"></label>
+    <label class="largo">Rua <input name="logradouro" id="logradouro" value="{{ f.get('logradouro','') }}" required maxlength="60"></label>
+    <label>Número <input name="numero" value="{{ f.get('numero','') }}" required></label>
+    <label>Complemento <input name="complemento" value="{{ f.get('complemento','') }}"></label>
+    <label>Bairro <input name="bairro" id="bairro" value="{{ f.get('bairro','') }}" required></label>
+    <label>Cidade <input name="municipio" id="municipio" value="{{ f.get('municipio','') }}" required></label>
+    <label>Código IBGE <input name="cod_municipio" id="cod_municipio" value="{{ f.get('cod_municipio','') }}" required></label>
+    <label>UF <input name="uf" id="uf" value="{{ f.get('uf','') }}" required maxlength="2"></label>
+    <label>Telefone <input name="telefone" value="{{ f.get('telefone','') }}"></label>
+  </div>
+  <h2>Transporte e observações</h2>
+  <div class="campos">
+    <label>Frete <select name="mod_frete">{% for k, n in svc.MOD_FRETE.items() %}<option value="{{ k }}" {{ 'selected' if f.get('mod_frete') == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Volumes <input name="volumes" value="{{ f.get('volumes','1') }}" inputmode="numeric"></label>
+    <label class="largo">Informações complementares desta nota <input name="info" value="{{ f.get('info','') }}"></label>
+  </div>
+  <div class="barra-acoes">
+    <label class="check"><input type="checkbox" name="consumidor_final" value="on" {{ 'checked' if f.get('consumidor_final') }}> consumidor final</label>
+    {% if v.cliente %}<label class="check"><input type="checkbox" name="salvar_cliente" value="1" checked> atualizar o cadastro do cliente</label>{% endif %}
+    <span class="esp"></span><a class="btn sec" href="{{ url_for('vendas.ver', vid=v.id) }}">Voltar</a>
+    <button class="btn ok grande" data-confirma="Enviar a NF-e para a SEFAZ?">Emitir NF-e</button>
+  </div>
+</form>
+{% endblock %}

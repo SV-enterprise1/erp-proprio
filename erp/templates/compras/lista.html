@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Pedidos de compra{% endblock %}
+{% block conteudo %}
+<div class="card">
+  {% if fornecedores and g.usuario.pode("compras") %}
+  <form method="post" action="{{ url_for('compras.nova') }}" class="linha-form mb">{{ csrf() }}
+    <label>Novo pedido para <select name="fornecedor_id">{% for f in fornecedores %}<option value="{{ f.id }}">{{ f.nome }}</option>{% endfor %}</select></label>
+    <label>OS <select name="os_id" required><option value="">— escolha —</option>{% for o in abertas %}<option value="{{ o.id }}">OS {{ o.numero }} · {{ o.descricao[:40] }}</option>{% endfor %}</select></label>
+    <button class="btn">+ Criar pedido</button>
+    <a class="btn sec" href="{{ url_for('compras.sugestao') }}">Sugestão de reposição</a>
+  </form>
+  {% elif not fornecedores %}<p class="mb"><a href="{{ url_for('cad.fornecedor') }}">Cadastre um fornecedor</a> para fazer pedidos de compra.</p>{% endif %}
+  <div class="abas">
+    {% for k, v in [("abertas", "Em aberto"), ("recebida", "Recebidas"), ("cancelada", "Canceladas"), ("todas", "Todas")] %}
+    <a href="?status={{ k }}" class="{{ 'on' if status == k }}">{{ v }}</a>{% endfor %}
+  </div>
+  <div class="tabela"><table>
+    <thead><tr><th>Nº</th><th>OS</th><th>Fornecedor</th><th>Criada</th><th>Previsão</th><th>Situação</th><th class="num">Total</th></tr></thead>
+    {% for c in compras %}<tr><td><a href="{{ url_for('compras.ver', cid=c.id) }}">#{{ c.numero }}</a></td><td>{% if c.os %}<a href="{{ url_for('almox.ver', oid=c.os_id) }}">{{ c.os.numero }}</a>{% else %}<span class="tag verm">sem OS</span>{% endif %}</td><td>{{ c.fornecedor.nome }}</td>
+      <td>{{ c.criada_em|dt }}</td><td>{{ c.previsao|dt }}</td><td><span class="tag {{ c.status }}">{{ nomes[c.status] }}</span></td>
+      <td class="num">{{ totais(c, c.status == 'recebida').total|brl }}</td></tr>
+    {% else %}<tr><td colspan="7" class="mute">Nenhuma compra.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

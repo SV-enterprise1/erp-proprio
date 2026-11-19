@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Notas de fornecedores{% endblock %}
+{% block conteudo %}
+<div class="grade g2">
+  <form method="post" action="{{ url_for('entrada.importar') }}" enctype="multipart/form-data" class="card">{{ csrf() }}
+    <h2>Importar XML</h2>
+    <p class="mute mb">Um ou vários arquivos .xml da NF-e, ou um .zip. O fornecedor é cadastrado pelo CNPJ, se ainda não existir.</p>
+    <div class="linha-form"><input type="file" name="arquivos" accept=".xml,.zip" multiple required><button class="btn">Importar</button></div>
+  </form>
+  <form method="post" action="{{ url_for('entrada.sefaz') }}" class="card">{{ csrf() }}
+    <h2>Buscar na SEFAZ</h2>
+    <p class="mute mb">Baixa as notas emitidas contra o CNPJ da empresa, com o certificado A1 (distribuição DF-e).
+      {% if cfg.dfe_consulta_em %}Última consulta: {{ cfg.dfe_consulta_em|dt }}.{% endif %}
+      {% if cfg.dfe_espera_ate %}Próxima liberada: {{ cfg.dfe_espera_ate|dt }}.{% endif %}</p>
+    <button class="btn sec" {{ 'disabled' if not cfg.certificado }}>Buscar notas novas</button>
+    {% if not cfg.certificado %}<p class="mute mt">Envie o certificado em <a href="{{ url_for('fiscal.config') }}">Configuração fiscal</a>.</p>{% endif %}
+  </form>
+</div>
+<div class="card">
+  <div class="abas">
+    {% for k, v in [("abertas", "A lançar"), ("lancada", "Lançadas"), ("ignorada", "Ignoradas"), ("cancelada", "Canceladas"), ("todas", "Todas")] %}
+    <a href="?status={{ k }}" class="{{ 'on' if status == k }}">{{ v }}</a>{% endfor %}
+  </div>
+  <div class="tabela"><table>
+    <thead><tr><th>NF</th><th>Emissão</th><th>Fornecedor</th><th class="num">Valor</th><th>Situação</th><th>Origem</th></tr></thead>
+    {% for n in notas %}<tr><td><a href="{{ url_for('entrada.ver', nid=n.id) }}"><b>{{ n.numero }}</b></a><small class="mute"> série {{ n.serie }}</small></td>
+      <td>{{ n.emissao|dt }}</td><td>{{ n.emitente_nome }}<br><small class="mute">{{ n.emitente_cnpj }}</small></td><td class="num">{{ n.valor|brl }}</td>
+      <td><span class="tag {{ 'verde' if n.status == 'lancada' else ('amarela' if n.status in ('pendente', 'resumo') else ('verm' if n.status == 'cancelada' else '')) }}">{{ nomes[n.status] }}</span>
+        {% if n.compra %} <a href="{{ url_for('compras.ver', cid=n.compra_id) }}">compra #{{ n.compra.numero }}</a>{% endif %}</td>
+      <td class="mute">{{ 'SEFAZ' if n.origem == 'sefaz' else 'arquivo' }}</td></tr>
+    {% else %}<tr><td colspan="6" class="mute">Nenhuma nota.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

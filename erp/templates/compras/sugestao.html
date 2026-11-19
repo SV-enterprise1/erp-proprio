@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Sugestão de reposição{% endblock %}
+{% block conteudo %}
+<form method="get" class="linha-form mb card"><label>Cobrir quantos meses de venda? <select name="meses">
+  {% for m in [1, 2, 3, 6] %}<option value="{{ m }}" {{ 'selected' if meses == m }}>{{ m }}</option>{% endfor %}</select></label>
+  <button class="btn sec">Recalcular</button>
+  <span class="mute">Base: consumo médio (vendas e saídas para OS) dos últimos 90 dias + estoque mínimo − estoque − o que já está em compra.</span></form>
+{% for forn, linhas in grupos.items() %}
+<div class="card">
+  <h2>{{ forn.nome if forn else "Sem fornecedor ligado" }}</h2>
+  <form method="post">{{ csrf() }}
+    <div class="tabela"><table>
+      <thead><tr><th>Produto</th><th class="num">Estoque</th><th class="num">Mínimo</th><th class="num">Consome/mês</th><th class="num">Em compra</th><th class="num">Preço</th><th>Comprar</th></tr></thead>
+      {% for l in linhas %}<tr><td><a href="{{ url_for('cad.produto', pid=l.p.id) }}">{{ l.p.nome_tecnico }}</a></td><td class="num">{{ l.p.estoque|qtd }}</td>
+        <td class="num">{{ l.p.estoque_minimo|qtd }}</td><td class="num">{{ l.mensal|round(1)|qtd }}</td><td class="num">{{ l.em_compra|qtd }}</td>
+        <td class="num">{{ l.preco|brl if l.preco else '—' }}</td><td><input name="qtd_{{ l.p.id }}" value="{{ l.sugerido|campo }}" size="6"></td></tr>{% endfor %}
+    </table></div>
+    {% if forn %}<input type="hidden" name="fornecedor_id" value="{{ forn.id }}"><p class="mt linha-form">
+      <label>OS <select name="os_id" required><option value="">— escolha —</option>{% for o in abertas %}<option value="{{ o.id }}" {{ 'selected' if o.interna and loop.first }}>OS {{ o.numero }} · {{ o.descricao[:40] }}</option>{% endfor %}</select></label>
+      <button class="btn">Criar pedido para {{ forn.nome }}</button></p>
+    {% else %}<p class="mute mt">Ligue um fornecedor no cadastro destes produtos para gerar o pedido.</p>{% endif %}
+  </form>
+</div>
+{% else %}<div class="card"><p class="mute">Nada para repor agora. Defina o estoque mínimo nos produtos para receber sugestões.</p></div>{% endfor %}
+{% endblock %}

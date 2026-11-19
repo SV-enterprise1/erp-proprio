@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block titulo %}Conciliação bancária{% endblock %}
+{% block conteudo %}
+<div class="grade g3 mb">
+  <div class="kpi"><small>Saldo nos bancos (último extrato)</small><b>{{ saldo|brl if saldo is not none else '—' }}</b></div>
+  {% for c in contas %}<div class="kpi"><small>{{ c.nome }}{% if c.banco %} · {{ c.banco }}{% endif %}</small><b>{{ c.saldo|brl if c.saldo is not none else '—' }}</b>{% if c.saldo_em %}<span class="mute">em {{ c.saldo_em|dt }}</span>{% endif %}
+    {% if c.pluggy_conta_id %}<span class="tag {{ 'verde' if c.pluggy_status in ('UPDATED', '') else 'amarela' }}">conectado{% if c.pluggy_status %} · {{ status_pluggy.get(c.pluggy_status, c.pluggy_status) }}{% endif %}</span>
+      <form method="post" action="{{ url_for('banco.pluggy_conta', cid=c.id) }}" class="linha-form mt">{{ csrf() }}
+        <button class="btn sec peq" name="acao" value="sincronizar">Buscar extrato</button>
+        <button class="btn sec peq" name="acao" value="banco" title="Pede à Pluggy para consultar o banco agora">Atualizar no banco</button>
+        <button class="btn perigo peq" name="acao" value="desconectar" data-confirma="Desconectar esta conta da Pluggy?">desconectar</button></form>
+      {% if c.pluggy_status == 'LOGIN_ERROR' %}<button type="button" class="btn peq mt" data-pluggy-conectar data-conta="{{ c.id }}">Reconectar</button>{% endif %}
+      {% if c.ultima_sync %}<small class="mute">buscado em {{ c.ultima_sync|dt }}</small>{% endif %}{% endif %}</div>{% endfor %}
+</div>
+
+<div class="card" id="pluggy" data-token-url="{{ url_for('banco.pluggy_token') }}" data-item-url="{{ url_for('banco.pluggy_item') }}" data-csrf="{{ token_csrf() }}">
+  <div class="barra-acoes"><h2>Banco conectado (Open Finance pela Pluggy)</h2><span class="esp"></span>
+    {% if pc.client_id and pc.client_secret %}<button type="button" class="btn" data-pluggy-conectar>Conectar banco</button>{% endif %}</div>
+  <p class="mute mb">O extrato do Itaú, C6 ou outro banco entra sozinho, sem exportar arquivo, e passa pela mesma baixa automática. Você autoriza uma vez no app do banco; a Pluggy só lê (não movimenta dinheiro).</p>
+  <div id="pluggy-msg" class="pdv-msg"></div>
+  <details {{ 'open' if not pc.client_id }}><summary>{{ 'Chaves da Pluggy' if pc.client_id else 'Configurar: chaves da Pluggy' }}{% if pc.client_id %} <span class="tag verde">configurada{{ ' · teste' if pc.sandbox }}</span>{% endif %}</summary>
+    <form method="post" action="{{ url_for('banco.pluggy_chaves') }}" class="mt">{{ csrf() }}
+      <ol class="passos mb"><li>Crie a conta da empresa em <b>dashboard.pluggy.ai</b> e copie o <b>Client ID</b> e o <b>Client Secret</b> da aplicação.</li>
+        <li>Cole aqui. Para testar antes, marque "banco de teste" e conecte o <b>Pluggy Bank</b> com usuário <code>user-ok</code> e senha <code>password-ok</code>.</li>
+        <li>Clique em <b>Conectar banco</b>, escolha o Itaú ou o C6 e autorize no app do banco.</li></ol>
+      <div class="campos"><label>Client ID <input name="client_id" value="{{ pc.client_id }}" autocomplete="off"></label>
+        <label class="largo">Client Secret <input name="client_secret" type="password" autocomplete="off" placeholder="{{ 'guardado: preencha só para trocar' if pc.client_secret else '' }}"></label></div>
+      <label class="check mb"><input type="checkbox" name="sandbox" value="1" {{ 'checked' if pc.sandbox }}> Mostrar o banco de teste (Pluggy Bank)</label>
+      <button class="btn sec">Salvar e testar as chaves</button></form>
+  </details>
+</div>
+
+<div class="grade g2">
+  {% if contas %}
+  <form method="post" action="{{ url_for('banco.importar') }}" enctype="multipart/form-data" class="card">{{ csrf() }}
+    <h2>Importar extrato (OFX)</h2>
+    <p class="mute mb">No internet banking do C6, Itaú ou outro banco, exporte o extrato em <b>OFX</b>. Lançamentos repetidos são pulados. Recebimento com um título só de mesmo valor e data próxima (ou com o nome do cliente no histórico) é baixado sozinho.</p>
+    <div class="linha-form"><label>Conta <select name="conta_id">{% for c in contas %}<option value="{{ c.id }}" {{ 'selected' if c.id == conta_id }}>{{ c.nome }}</option>{% endfor %}</select></label>
+      <input type="file" name="arquivo" accept=".ofx,.OFX" required><button class="btn">Importar</button></div>
+  </form>
+  {% endif %}
+  <details class="card" {{ 'open' if not contas }}><summary><b>+ Cadastrar conta bancária</b></summary>
+    <form method="post" action="{{ url_for('banco.conta') }}" class="mt">{{ csrf() }}
+      <div class="campos"><label>Nome <input name="nome" required placeholder="ex.: C6 movimento"></label>
+        <label>Banco <select name="banco">{% for b in bancos %}<option>{{ b }}</option>{% endfor %}</select></label>
+        <label>Agência <input name="agencia"></label><label>Conta <input name="conta"></label></div>
+      <button class="btn sec">Cadastrar</button></form>
+  </details>
+</div>
+
+<div class="card">
+  <div class="abas">{% for k, v in [("pendente", "A conciliar"), ("conciliada", "Conciliados"), ("ignorada", "Ignorados"), ("todas", "Todos")] %}
+    <a href="?situacao={{ k }}{{ '&conta=%d'|format(conta_id) if conta_id }}" class="{{ 'on' if situacao == k }}">{{ v }}</a>{% endfor %}</div>
+  <div class="tabela"><table>
+    <thead><tr><th>Data</th><th>Histórico do banco</th><th class="num">Valor</th><th>Conciliação</th></tr></thead>
+    {% for x in linhas %}<tr>
+      <td>{{ x.data|dt }}<br><small class="mute">{{ x.conta.nome }}</small></td>
+      <td>{{ x.descricao }}{% if x.documento %}<br><small class="mute">doc. {{ x.documento }}</small>{% endif %}</td>
+      <td class="num {{ 'verde' if x.valor > 0 }}"><b>{{ x.valor|brl }}</b></td>
+      <td>
+        {% if x.status == 'conciliada' %}
+          {% if x.lancamento %}{{ x.lancamento.descricao }} <small class="mute">venc. {{ x.lancamento.vencimento|dt }}</small>{% endif %}
+          {% if x.outros_ids %}<small class="mute">+ {{ x.outros_ids.split(',')|length }} título(s)</small>{% endif %}
+          {% if x.automatica %}<span class="tag verde">automática</span>{% endif %}
+          <form method="post" action="{{ url_for('banco.linha', xid=x.id) }}" class="linha-form">{{ csrf() }}<button class="btn sec peq" name="acao" value="desfazer" data-confirma="Desfazer e reabrir o título?">desfazer</button></form>
+        {% elif x.status == 'ignorada' %}<span class="mute">ignorado</span>
+        {% else %}
+          {% set tipo = 'receber' if x.valor > 0 else 'pagar' %}
+          <form method="post" action="{{ url_for('banco.linha', xid=x.id) }}" class="linha-form">{{ csrf() }}
+            <select name="lancamento_id">
+              {% for s in sugestoes[x.id] %}<option value="{{ s.ids }}">{% if s.tipo == 'exato' %}★ {% elif s.tipo == 'aproximado' %}≈ {% else %}Σ {% endif %}{% for l in s.titulos %}{{ l.descricao[:40] }} · venc. {{ l.vencimento|dt }} · {{ l.valor|brl }}{{ ' + ' if not loop.last }}{% endfor %}{% if s.tipo == 'aproximado' %} (diferença {{ s.dif|brl }}: juros/desconto){% elif s.tipo == 'soma' %} (pagos juntos){% endif %}</option>{% endfor %}
+              <optgroup label="Outros títulos a {{ tipo }}">{% for l in abertos[tipo] %}<option value="{{ l.id }}">{{ l.descricao[:50] }} · {{ l.vencimento|dt }} · {{ l.valor|brl }}</option>{% endfor %}</optgroup>
+            </select>
+            <button class="btn sec peq" name="acao" value="baixar">baixar este</button>
+            <button class="btn sec peq" name="acao" value="ignorar" formnovalidate>ignorar</button>
+          </form>
+          <details><summary class="mute">sem título: criar lançamento (tarifa, juros, depósito)</summary>
+            <form method="post" action="{{ url_for('banco.linha', xid=x.id) }}" class="linha-form mt">{{ csrf() }}<input type="hidden" name="acao" value="criar">
+              <input name="descricao" value="{{ x.descricao[:80] }}" maxlength="160">
+              <select name="categoria">{% for c in categorias[tipo] %}<option {{ 'selected' if c == 'Tarifas bancárias' }}>{{ c }}</option>{% endfor %}</select>
+              <button class="btn sec peq">criar</button></form></details>
+        {% endif %}
+      </td></tr>
+    {% else %}<tr><td colspan="4" class="mute">{{ 'Nada para conciliar.' if situacao == 'pendente' else 'Nenhum lançamento.' }}</td></tr>{% endfor %}
+  </table></div>
+</div>
+<p class="mute">Sem conexão Open Finance, o extrato OFX continua funcionando. Emissão de boletos e DDA dependem da API de cobrança do próprio banco.</p>
+{% endblock %}
+{% block scripts %}{% if pc.client_id %}<script src="{{ widget }}"></script><script src="{{ url_for('static', filename='pluggy.js') }}"></script>{% endif %}{% endblock %}

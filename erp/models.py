@@ -1,0 +1,744 @@
+"""Tabelas do ERP. Tudo o que pertence a uma empresa herda de DaEmpresa: as consultas só enxergam os dados da
+empresa do usuário logado (filtro automático em erp/tenant.py)."""
+from datetime import datetime, timezone
+
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import String, event
+from werkzeug.security import check_password_hash, generate_password_hash
+
+db = SQLAlchemy()
+
+
+def agora_utc():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+@event.listens_for(db.Model, "before_insert", propagate=True)
+@event.listens_for(db.Model, "before_update", propagate=True)
+def _cortar_textos(mapper, conexao, obj):
+    """Texto maior que o campo é cortado (o PostgreSQL recusaria a gravação; o SQLite aceitava calado). Protege os
+    dados que vêm de fora: nome do fornecedor na nota, histórico do banco, parcela da duplicata."""
+    for prop in mapper.column_attrs:
+        tipo = prop.columns[0].type
+        if isinstance(tipo, String) and tipo.length:
+            v = getattr(obj, prop.key, None)
+            if isinstance(v, str) and len(v) > tipo.length:
+                setattr(obj, prop.key, v[:tipo.length])
+
+
+class Empresa(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(160), nullable=False)
+    documento = db.Column(db.String(14), default="")  # CNPJ/CPF, só dígitos
+    uf = db.Column(db.String(2), default="")
+    telefone = db.Column(db.String(30), default="")
+    endereco = db.Column(db.String(300), default="")
+    markup_padrao = db.Column(db.Numeric(6, 2), default=60, nullable=False)  # % sobre o custo
+    imposto_venda = db.Column(db.Numeric(5, 2), default=6, nullable=False)  # % estimado sobre a venda (lucro)
+    ativa = db.Column(db.Boolean, default=True, nullable=False)
+    # módulos opcionais ligados (o resto, OS/almoxarifado, estoque, compras e financeiro, está sempre ligado)
+    modulos = db.Column(db.String(200), default="", nullable=False)
+    criada_em = db.Column(db.DateTime, default=agora_utc)
+
+    def tem(self, modulo):
+        return modulo in (self.modulos or "").split(",")
+
+    def ligar(self, modulo, sim=True):
+        atuais = {m for m in (self.modulos or "").split(",") if m}
+        (atuais.add if sim else atuais.discard)(modulo)
+        self.modulos = ",".join(sorted(atuais))
+
+    @property
+    def usa_pdv(self):
+        return self.tem("pdv")
+
+    @usa_pdv.setter
+    def usa_pdv(self, sim):
+        self.ligar("pdv", sim)
+
+
+class DaEmpresa:
+    """Mixin: a linha pertence a uma empresa."""
+    empresa_id = db.Column(db.Integer, db.ForeignKey("empresa.id"), nullable=False, index=True)
+
+
+PAPEIS = {"dono": "Dono (tudo)", "gerente": "Gerente", "supervisor": "Supervisor de produção",
+          "almoxarife": "Almoxarife", "estoquista": "Compras", "vendedor": "Vendedor / caixa",
+          "financeiro": "Financeiro"}
+# o que cada papel acessa ("x_ver" = só consulta). Saída de material ("almoxarifado") e ajuste de estoque
+# ("estoque") ficam só com almoxarife, supervisor, gerente e dono: toda retirada tem um responsável.
+ACESSOS = {"dono": {"*"},
+           "gerente": {"produtos", "clientes", "fornecedores", "estoque", "compras", "vendas", "pdv", "financeiro",
+                       "relatorios", "fiscal", "os", "almoxarifado"},
+           "supervisor": {"os", "almoxarifado", "estoque", "produtos_ver", "compras_ver", "fornecedores_ver"},
+           "almoxarife": {"almoxarifado", "estoque", "produtos", "os_ver", "compras_ver", "fornecedores_ver"},
+           "estoquista": {"produtos", "fornecedores", "compras", "estoque_ver", "os_ver"},
+           "vendedor": {"pdv", "vendas", "clientes", "produtos_ver"},
+           "financeiro": {"financeiro", "relatorios", "clientes", "fornecedores", "vendas_ver", "fiscal",
+                          "compras_ver"}}
+# módulos que a empresa pode desligar (fica só o que usa) e as áreas que dependem de cada um
+MODULOS = {"vendas": "Vendas e orçamentos", "pdv": "PDV de loja (frente de caixa e cupom NFC-e)",
+           "nfe": "Emissão de NF-e de venda", "relatorios": "Relatórios de lucro, curva ABC e DRE"}
+AREA_MODULO = {"vendas": "vendas", "pdv": "pdv", "fiscal": "nfe", "relatorios": "relatorios"}
+# o que dá para liberar pessoa a pessoa (na ordem da tela de usuários)
+AREAS = {"os": "Abrir, encerrar e cancelar OS", "os_ver": "Ver OS e o diário",
+         "almoxarifado": "Saída e devolução de material", "estoque": "Ajuste de estoque, inventário e retalhos",
+         "estoque_ver": "Ver saldos e movimentações", "produtos": "Cadastrar produtos e materiais",
+         "produtos_ver": "Ver produtos", "compras": "Cotações, pedidos e notas de fornecedor",
+         "compras_ver": "Ver compras", "fornecedores": "Cadastrar fornecedores", "fornecedores_ver": "Ver fornecedores",
+         "clientes": "Clientes", "financeiro": "Financeiro: contas, banco, saneamento e alertas",
+         "relatorios": "Relatórios", "vendas": "Vendas e orçamentos", "vendas_ver": "Ver vendas", "pdv": "PDV",
+         "fiscal": "Emitir NF-e", "config": "Configurações, usuários e agenda"}
+
+
+class Usuario(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(120), nullable=False)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    senha_hash = db.Column(db.String(255), nullable=False)
+    papel = db.Column(db.String(12), default="vendedor", nullable=False)
+    acessos = db.Column(db.String(400), default="", nullable=False)  # vazio = o padrão do papel
+    ativo = db.Column(db.Boolean, default=True, nullable=False)
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    empresa = db.relationship("Empresa")
+
+    def definir_senha(self, senha):
+        self.senha_hash = generate_password_hash(senha)
+
+    def confere(self, senha):
+        return check_password_hash(self.senha_hash, senha)
+
+    def areas(self):
+        """O que o usuário pode: o padrão do papel, ou a lista escolhida para ele (o dono pode tudo)."""
+        if self.papel == "dono":
+            return {"*"}
+        if self.acessos:
+            return {a for a in self.acessos.split(",") if a in AREAS}
+        return ACESSOS.get(self.papel, set())
+
+    def pode(self, area):
+        ok = self.areas()
+        if area == "certificado":  # certificado A1 e SEFAZ: usados também na busca de notas de fornecedor
+            return "*" in ok or bool(ok & {"fiscal", "compras", "financeiro", "config"})
+        base = area[:-4] if area.endswith("_ver") else area
+        modulo = AREA_MODULO.get(base)
+        if modulo and not (self.empresa and self.empresa.tem(modulo)):
+            return False
+        return "*" in ok or area in ok or base in ok
+
+
+class Categoria(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(80), nullable=False)
+    markup = db.Column(db.Numeric(6, 2))  # vazio = o padrão da empresa
+    __table_args__ = (db.UniqueConstraint("empresa_id", "nome"),)
+
+
+class Produto(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    codigo = db.Column(db.String(40), default="")
+    ean = db.Column(db.String(14), default="")  # código de barras
+    nome = db.Column(db.String(160), nullable=False)
+    unidade = db.Column(db.String(6), default="UN", nullable=False)
+    categoria_id = db.Column(db.Integer, db.ForeignKey("categoria.id"))
+    preco = db.Column(db.Numeric(12, 2), default=0, nullable=False)
+    preco_auto = db.Column(db.Boolean, default=False, nullable=False)  # preço = custo × (1 + markup)
+    markup = db.Column(db.Numeric(6, 2))  # vazio = o da categoria ou o padrão
+    custo_medio = db.Column(db.Numeric(14, 4))
+    estoque = db.Column(db.Numeric(14, 3), default=0, nullable=False)
+    estoque_minimo = db.Column(db.Numeric(14, 3), default=0, nullable=False)
+    ncm = db.Column(db.String(8), default="")
+    cest = db.Column(db.String(7), default="")
+    origem = db.Column(db.Integer, default=0, nullable=False)  # origem da mercadoria (0 = nacional)
+    perfil_fiscal_id = db.Column(db.Integer, db.ForeignKey("perfil_fiscal.id"))  # vazio = a regra padrão
+    # almoxarifado: matéria-prima, consumível ou mercadoria; aço longo (perfil, cantoneira, barra: estoque em metros)
+    # ou plano (chapa: em m² ou kg), com as medidas da barra/chapa inteira para converter o que vem na nota
+    tipo = db.Column(db.String(14), default="mercadoria", nullable=False)
+    formato = db.Column(db.String(6), default="", nullable=False)  # longo | plano | ""
+    descricao_tecnica = db.Column(db.String(200), default="")  # nomenclatura padrão da empresa
+    norma = db.Column(db.String(60), default="")  # ABNT / SAE / ASTM
+    comprimento_padrao = db.Column(db.Numeric(10, 3))  # m (barra de 6 m; comprimento da chapa)
+    largura_padrao = db.Column(db.Numeric(10, 3))  # m (chapa)
+    peso_unitario = db.Column(db.Numeric(12, 4))  # kg por m (longo) ou por m² (plano)
+    exige_troca = db.Column(db.Boolean, default=False, nullable=False)  # só entrega com o gasto devolvido
+    ativo = db.Column(db.Boolean, default=True, nullable=False)
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    categoria = db.relationship("Categoria")
+    custos = db.relationship("ProdutoFornecedor", cascade="all, delete-orphan", back_populates="produto")
+    apelidos = db.relationship("ProdutoApelido", cascade="all, delete-orphan", back_populates="produto")
+
+    @property
+    def nome_tecnico(self):
+        return self.descricao_tecnica or self.nome
+
+
+class Cliente(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(160), nullable=False)
+    documento = db.Column(db.String(14), default="")
+    telefone = db.Column(db.String(30), default="")
+    email = db.Column(db.String(120), default="")
+    endereco = db.Column(db.String(300), default="")  # rua (logradouro)
+    numero = db.Column(db.String(20), default="")
+    complemento = db.Column(db.String(60), default="")
+    bairro = db.Column(db.String(60), default="")
+    municipio = db.Column(db.String(60), default="")
+    cod_municipio = db.Column(db.String(7), default="")  # código IBGE (para a NF-e)
+    cep = db.Column(db.String(8), default="")
+    uf = db.Column(db.String(2), default="")
+    ie = db.Column(db.String(14), default="")  # inscrição estadual (vazio = não contribuinte)
+    limite_credito = db.Column(db.Numeric(12, 2))  # teto de contas a receber em aberto (vazio = sem limite)
+    observacoes = db.Column(db.Text, default="")
+    ativo = db.Column(db.Boolean, default=True, nullable=False)
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+
+
+class Fornecedor(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(160), nullable=False)
+    documento = db.Column(db.String(14), default="")
+    contato = db.Column(db.String(120), default="")
+    telefone = db.Column(db.String(30), default="")
+    email = db.Column(db.String(120), default="")
+    uf = db.Column(db.String(2), default="")
+    frete_pct = db.Column(db.Numeric(5, 2), default=0, nullable=False)  # % de frete sobre as compras
+    observacoes = db.Column(db.Text, default="")
+    ativo = db.Column(db.Boolean, default=True, nullable=False)
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+
+
+class ProdutoFornecedor(DaEmpresa, db.Model):
+    """Preço de compra do produto em cada fornecedor."""
+    id = db.Column(db.Integer, primary_key=True)
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"), nullable=False, index=True)
+    fornecedor_id = db.Column(db.Integer, db.ForeignKey("fornecedor.id"), nullable=False, index=True)
+    codigo = db.Column(db.String(60), default="")
+    preco_compra = db.Column(db.Numeric(14, 4), nullable=False)
+    ipi_pct = db.Column(db.Numeric(5, 2), default=0, nullable=False)
+    st_pct = db.Column(db.Numeric(5, 2), default=0, nullable=False)
+    principal = db.Column(db.Boolean, default=False, nullable=False)
+    atualizado_em = db.Column(db.DateTime, default=agora_utc, onupdate=agora_utc)
+    produto = db.relationship("Produto", back_populates="custos")
+    fornecedor = db.relationship("Fornecedor")
+
+
+class MovimentoEstoque(DaEmpresa, db.Model):
+    """Kardex: cada entrada e saída do estoque."""
+    id = db.Column(db.Integer, primary_key=True)
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"), nullable=False, index=True)
+    quando = db.Column(db.DateTime, default=agora_utc, nullable=False, index=True)
+    tipo = db.Column(db.String(15), nullable=False)  # venda | cancelamento | compra | ajuste | inventario | cadastro
+    quantidade = db.Column(db.Numeric(14, 3), nullable=False)  # + entrou, - saiu
+    saldo = db.Column(db.Numeric(14, 3))
+    custo_unitario = db.Column(db.Numeric(14, 4))
+    venda_id = db.Column(db.Integer, index=True)
+    compra_id = db.Column(db.Integer, index=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), index=True)
+    colaborador_id = db.Column(db.Integer, db.ForeignKey("colaborador.id"), index=True)  # quem retirou
+    gasto_devolvido = db.Column(db.Numeric(14, 3))  # troca: itens gastos devolvidos na retirada
+    autor = db.Column(db.String(120), default="")  # quem lançou / autorizou
+    observacao = db.Column(db.String(200), default="")
+    produto = db.relationship("Produto")
+    os = db.relationship("OrdemServico")
+    colaborador = db.relationship("Colaborador")
+
+
+class Caixa(DaEmpresa, db.Model):
+    """Turno do PDV: abre com um troco, recebe as vendas e fecha com a conferência."""
+    id = db.Column(db.Integer, primary_key=True)
+    usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id"), nullable=False)
+    aberto_em = db.Column(db.DateTime, default=agora_utc, nullable=False)
+    fechado_em = db.Column(db.DateTime)
+    abertura = db.Column(db.Numeric(12, 2), default=0, nullable=False)  # troco inicial
+    contado = db.Column(db.Numeric(12, 2))  # dinheiro contado no fechamento
+    usuario = db.relationship("Usuario")
+    movimentos = db.relationship("CaixaMovimento", cascade="all, delete-orphan", order_by="CaixaMovimento.id")
+
+
+class CaixaMovimento(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    caixa_id = db.Column(db.Integer, db.ForeignKey("caixa.id"), nullable=False, index=True)
+    tipo = db.Column(db.String(12), nullable=False)  # sangria | suprimento
+    valor = db.Column(db.Numeric(12, 2), nullable=False)
+    motivo = db.Column(db.String(160), default="")
+    quando = db.Column(db.DateTime, default=agora_utc)
+
+
+class Venda(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    numero = db.Column(db.Integer, nullable=False)  # sequencial por empresa
+    origem = db.Column(db.String(6), default="pedido", nullable=False)  # pdv | pedido
+    status = db.Column(db.String(10), default="orcamento", nullable=False)  # orcamento | confirmada | cancelada
+    cliente_id = db.Column(db.Integer, db.ForeignKey("cliente.id"))
+    cliente_nome = db.Column(db.String(160), default="")
+    vendedor_id = db.Column(db.Integer, db.ForeignKey("usuario.id"))
+    caixa_id = db.Column(db.Integer, db.ForeignKey("caixa.id"))
+    forma = db.Column(db.String(15), default="")
+    prazo = db.Column(db.String(60), default="")  # a prazo: "30/60/90"
+    desconto = db.Column(db.Numeric(12, 2), default=0, nullable=False)
+    acrescimo = db.Column(db.Numeric(12, 2), default=0, nullable=False)  # frete/outros
+    total = db.Column(db.Numeric(12, 2), default=0, nullable=False)
+    recebido = db.Column(db.Numeric(12, 2))  # PDV dinheiro: valor entregue (troco)
+    observacoes = db.Column(db.Text, default="")
+    criada_em = db.Column(db.DateTime, default=agora_utc, index=True)
+    confirmada_em = db.Column(db.DateTime)
+    cancelada_em = db.Column(db.DateTime)
+    cliente = db.relationship("Cliente")
+    vendedor = db.relationship("Usuario")
+    itens = db.relationship("VendaItem", cascade="all, delete-orphan", order_by="VendaItem.id", back_populates="venda")
+    lancamentos = db.relationship("Lancamento", back_populates="venda", order_by="Lancamento.vencimento")
+    notas = db.relationship("NotaFiscal", back_populates="venda", order_by="NotaFiscal.id")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "numero"),)
+
+    @property
+    def subtotal(self):
+        from decimal import Decimal
+        return sum((Decimal(i.preco) * Decimal(i.quantidade) for i in self.itens), Decimal(0))
+
+
+class VendaItem(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    venda_id = db.Column(db.Integer, db.ForeignKey("venda.id"), nullable=False, index=True)
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"), nullable=False)
+    quantidade = db.Column(db.Numeric(14, 3), nullable=False)
+    preco = db.Column(db.Numeric(12, 2), nullable=False)
+    custo_unitario = db.Column(db.Numeric(14, 4))  # custo médio na hora da venda (lucro)
+    venda = db.relationship("Venda", back_populates="itens")
+    produto = db.relationship("Produto")
+
+
+class Compra(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    numero = db.Column(db.Integer, nullable=False)
+    fornecedor_id = db.Column(db.Integer, db.ForeignKey("fornecedor.id"), nullable=False, index=True)
+    status = db.Column(db.String(10), default="rascunho", nullable=False)  # rascunho | enviada | recebida | cancelada
+    criada_em = db.Column(db.DateTime, default=agora_utc, nullable=False)
+    recebida_em = db.Column(db.DateTime)
+    previsao = db.Column(db.Date)
+    condicao = db.Column(db.String(60), default="")  # "28" ou "30/60/90" (vazio = à vista)
+    frete = db.Column(db.Numeric(12, 2), default=0, nullable=False)
+    nota = db.Column(db.String(60), default="")
+    chave_nfe = db.Column(db.String(44), default="")
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), index=True)  # toda compra é de uma OS
+    observacoes = db.Column(db.Text, default="")
+    autor = db.Column(db.String(120), default="")
+    fornecedor = db.relationship("Fornecedor")
+    os = db.relationship("OrdemServico")
+    itens = db.relationship("CompraItem", cascade="all, delete-orphan", order_by="CompraItem.id", back_populates="compra")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "numero"),)
+
+
+class CompraItem(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    compra_id = db.Column(db.Integer, db.ForeignKey("compra.id"), nullable=False, index=True)
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"), nullable=False)
+    quantidade = db.Column(db.Numeric(14, 3), nullable=False)
+    preco = db.Column(db.Numeric(14, 4), nullable=False)
+    ipi_pct = db.Column(db.Numeric(5, 2), default=0, nullable=False)
+    st_pct = db.Column(db.Numeric(5, 2), default=0, nullable=False)
+    recebido = db.Column(db.Numeric(14, 3))
+    compra = db.relationship("Compra", back_populates="itens")
+    produto = db.relationship("Produto")
+
+
+class Lancamento(DaEmpresa, db.Model):
+    """Conta a pagar ou a receber."""
+    id = db.Column(db.Integer, primary_key=True)
+    tipo = db.Column(db.String(7), nullable=False)  # receber | pagar
+    descricao = db.Column(db.String(160), default="")
+    categoria = db.Column(db.String(40), default="")
+    valor = db.Column(db.Numeric(12, 2), nullable=False)
+    vencimento = db.Column(db.Date, nullable=False, index=True)
+    pago_em = db.Column(db.Date, index=True)
+    valor_pago = db.Column(db.Numeric(12, 2))
+    forma = db.Column(db.String(15), default="")
+    parcela = db.Column(db.String(10), default="")
+    venda_id = db.Column(db.Integer, db.ForeignKey("venda.id"), index=True)
+    compra_id = db.Column(db.Integer, db.ForeignKey("compra.id"), index=True)
+    cliente_id = db.Column(db.Integer, db.ForeignKey("cliente.id"), index=True)
+    fornecedor_id = db.Column(db.Integer, db.ForeignKey("fornecedor.id"), index=True)
+    observacao = db.Column(db.String(300), default="")
+    documento = db.Column(db.String(60), default="")  # nº da nota ou do boleto
+    data_emissao = db.Column(db.Date)  # emissão da nota fiscal
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    venda = db.relationship("Venda", back_populates="lancamentos")
+    compra = db.relationship("Compra")
+    cliente = db.relationship("Cliente")
+    fornecedor = db.relationship("Fornecedor")
+
+
+class ConfigFiscal(DaEmpresa, db.Model):
+    """Dados do emitente, numeração e certificado A1 da empresa (uma linha por empresa)."""
+    id = db.Column(db.Integer, primary_key=True)
+    razao_social = db.Column(db.String(60), default="")
+    nome_fantasia = db.Column(db.String(60), default="")
+    cnpj = db.Column(db.String(14), default="")
+    ie = db.Column(db.String(14), default="")
+    crt = db.Column(db.String(1), default="1")  # 1 Simples | 2 Simples excesso de sublimite | 3 regime normal
+    logradouro = db.Column(db.String(60), default="")
+    numero = db.Column(db.String(60), default="")
+    complemento = db.Column(db.String(60), default="")
+    bairro = db.Column(db.String(60), default="")
+    municipio = db.Column(db.String(60), default="")
+    cod_municipio = db.Column(db.String(7), default="")
+    uf = db.Column(db.String(2), default="")
+    cep = db.Column(db.String(8), default="")
+    telefone = db.Column(db.String(14), default="")
+    ambiente = db.Column(db.Integer, default=2, nullable=False)  # 1 produção | 2 homologação
+    serie = db.Column(db.Integer, default=1, nullable=False)
+    proximo_1 = db.Column(db.Integer, default=1, nullable=False)  # próximo número em produção
+    proximo_2 = db.Column(db.Integer, default=1, nullable=False)  # próximo número em homologação
+    natureza = db.Column(db.String(60), default="Venda de mercadoria")
+    icms_interno = db.Column(db.Numeric(5, 2))  # alíquota interna do estado (regime normal)
+    info = db.Column(db.Text, default="")  # informações complementares de toda nota
+    rt_cnpj = db.Column(db.String(14), default="")
+    rt_contato = db.Column(db.String(60), default="")
+    rt_email = db.Column(db.String(60), default="")
+    rt_fone = db.Column(db.String(14), default="")
+    certificado = db.Column(db.LargeBinary)  # arquivo .pfx
+    certificado_senha = db.Column(db.Text, default="")  # cifrada com a SECRET_KEY
+    certificado_titular = db.Column(db.String(300), default="")
+    certificado_validade = db.Column(db.DateTime)
+    # NFC-e (modelo 65, cupom do PDV): série e numeração próprias e o CSC de cada ambiente (pego no site da SEFAZ)
+    nfce_serie = db.Column(db.Integer, default=1, nullable=False)
+    nfce_proximo_1 = db.Column(db.Integer, default=1, nullable=False)
+    nfce_proximo_2 = db.Column(db.Integer, default=1, nullable=False)
+    csc_id_1 = db.Column(db.String(6), default="")  # identificador do CSC (ex.: 000001) em produção
+    csc_1 = db.Column(db.Text, default="")  # o código, cifrado com a SECRET_KEY
+    csc_id_2 = db.Column(db.String(6), default="")  # em homologação
+    csc_2 = db.Column(db.Text, default="")
+    # contingência offline da NFC-e: automática quando a SEFAZ não responde, ou ligada à mão (SEFAZ fora do ar)
+    nfce_contingencia_auto = db.Column(db.Boolean, default=True, nullable=False)
+    nfce_offline = db.Column(db.Boolean, default=False, nullable=False)
+    nfce_offline_desde = db.Column(db.DateTime)
+    nfce_offline_motivo = db.Column(db.String(256), default="")
+    # notas de fornecedores na SEFAZ (distribuição DF-e): último NSU lido e quando pode consultar de novo
+    dfe_ult_nsu = db.Column(db.String(15), default="0", nullable=False)
+    dfe_consulta_em = db.Column(db.DateTime)
+    dfe_espera_ate = db.Column(db.DateTime)
+    __table_args__ = (db.UniqueConstraint("empresa_id"),)
+
+
+class PerfilFiscal(DaEmpresa, db.Model):
+    """Regra fiscal: CFOP e tributação dos produtos que a usam."""
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(60), nullable=False)
+    padrao = db.Column(db.Boolean, default=False, nullable=False)
+    cfop_estadual = db.Column(db.String(4), default="5102", nullable=False)
+    cfop_interestadual = db.Column(db.String(4), default="6102", nullable=False)
+    icms_situacao = db.Column(db.String(3), default="102", nullable=False)  # CSOSN (Simples) ou CST
+    icms_aliquota = db.Column(db.Numeric(5, 2))  # vazio = a interna da empresa ou a interestadual
+    credito_sn = db.Column(db.Numeric(5, 2), default=0, nullable=False)
+    ipi_cst = db.Column(db.String(2), default="", nullable=False)
+    ipi_aliquota = db.Column(db.Numeric(5, 2), default=0, nullable=False)
+    ipi_enquadramento = db.Column(db.String(3), default="999", nullable=False)
+    pis_cst = db.Column(db.String(2), default="99", nullable=False)
+    pis_aliquota = db.Column(db.Numeric(5, 2), default=0, nullable=False)
+    cofins_cst = db.Column(db.String(2), default="99", nullable=False)
+    cofins_aliquota = db.Column(db.Numeric(5, 2), default=0, nullable=False)
+    info_adicional = db.Column(db.String(500), default="")
+
+
+class NotaFiscal(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    venda_id = db.Column(db.Integer, db.ForeignKey("venda.id"), index=True)
+    modelo = db.Column(db.Integer, default=55, nullable=False)  # 55 NF-e | 65 NFC-e
+    contingencia = db.Column(db.Boolean, default=False, nullable=False)  # NFC-e emitida offline (tpEmis 9)
+    justificativa = db.Column(db.String(256), default="")  # da contingência
+    # a nota que ficou sem resposta e foi trocada por uma em contingência: depois ela é cancelada (se a SEFAZ a
+    # recebeu) ou o número é inutilizado (se não recebeu)
+    substituida_por_id = db.Column(db.Integer, db.ForeignKey("nota_fiscal.id"))
+    ambiente = db.Column(db.Integer, nullable=False)
+    serie = db.Column(db.Integer, nullable=False)
+    numero = db.Column(db.Integer, nullable=False)
+    chave = db.Column(db.String(44), default="", index=True)
+    status = db.Column(db.String(12), default="processando", nullable=False)
+    cstat = db.Column(db.String(4), default="")
+    motivo = db.Column(db.String(500), default="")
+    protocolo = db.Column(db.String(20), default="")
+    xml = db.Column(db.Text, default="")
+    valor = db.Column(db.Numeric(12, 2), default=0, nullable=False)
+    destinatario = db.Column(db.String(160), default="")
+    provedor = db.Column(db.String(20), default="")
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc, nullable=False, index=True)
+    autorizada_em = db.Column(db.DateTime)
+    cancelada_em = db.Column(db.DateTime)
+    venda = db.relationship("Venda", back_populates="notas")
+    substituta = db.relationship("NotaFiscal", remote_side=[id], foreign_keys=[substituida_por_id])
+    eventos = db.relationship("NotaEvento", cascade="all, delete-orphan", order_by="NotaEvento.id",
+                              back_populates="nota")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "modelo", "ambiente", "serie", "numero"),)
+
+    @property
+    def nome(self):
+        return "NFC-e" if self.modelo == 65 else "NF-e"
+
+
+class NotaEvento(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nota_id = db.Column(db.Integer, db.ForeignKey("nota_fiscal.id"), index=True)  # vazio = inutilização
+    tipo = db.Column(db.String(15), nullable=False)  # cancelamento | correcao | inutilizacao
+    modelo = db.Column(db.Integer, default=55, nullable=False)  # da inutilização (55 ou 65)
+    sequencia = db.Column(db.Integer, default=1, nullable=False)
+    texto = db.Column(db.String(1000), default="")
+    ok = db.Column(db.Boolean, default=False, nullable=False)
+    cstat = db.Column(db.String(4), default="")
+    motivo = db.Column(db.String(500), default="")
+    protocolo = db.Column(db.String(20), default="")
+    xml = db.Column(db.Text, default="")
+    quando = db.Column(db.DateTime, default=agora_utc, nullable=False)
+    autor = db.Column(db.String(120), default="")
+    nota = db.relationship("NotaFiscal", back_populates="eventos")
+
+
+# ---------- produção e almoxarifado ----------
+class OrdemServico(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    numero = db.Column(db.Integer, nullable=False)
+    descricao = db.Column(db.String(300), nullable=False)
+    cliente_id = db.Column(db.Integer, db.ForeignKey("cliente.id"))
+    responsavel = db.Column(db.String(120), default="")
+    status = db.Column(db.String(10), default="aberta", nullable=False)  # aberta | encerrada | cancelada
+    interna = db.Column(db.Boolean, default=False, nullable=False)  # manutenção / reposição do almoxarifado
+    previsao = db.Column(db.Date)
+    observacoes = db.Column(db.Text, default="")
+    aberta_em = db.Column(db.DateTime, default=agora_utc, nullable=False)
+    encerrada_em = db.Column(db.DateTime)
+    autor = db.Column(db.String(120), default="")
+    cliente = db.relationship("Cliente")
+    eventos = db.relationship("OSEvento", cascade="all, delete-orphan", order_by="OSEvento.id")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "numero"),)
+
+    @property
+    def rotulo(self):
+        return f"OS {self.numero} · {self.descricao}"
+
+
+class OSEvento(DaEmpresa, db.Model):
+    """Diário de bordo da OS."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    quando = db.Column(db.DateTime, default=agora_utc, nullable=False)
+    tipo = db.Column(db.String(15), nullable=False)
+    texto = db.Column(db.String(500), default="")
+    autor = db.Column(db.String(120), default="")
+
+
+class Colaborador(DaEmpresa, db.Model):
+    """Quem retira material no almoxarifado (não precisa ter usuário no sistema)."""
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(120), nullable=False)
+    setor = db.Column(db.String(60), default="")
+    ativo = db.Column(db.Boolean, default=True, nullable=False)
+    __table_args__ = (db.UniqueConstraint("empresa_id", "nome"),)
+
+
+class Retalho(DaEmpresa, db.Model):
+    """Sobra de barra ou chapa que voltou para a prateleira (já faz parte do saldo do produto)."""
+    id = db.Column(db.Integer, primary_key=True)
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"), nullable=False, index=True)
+    comprimento = db.Column(db.Numeric(10, 3), nullable=False)  # m
+    largura = db.Column(db.Numeric(10, 3))  # m (chapa)
+    quantidade = db.Column(db.Numeric(14, 3), nullable=False)  # na unidade do estoque (m, m² ou kg)
+    localizacao = db.Column(db.String(60), default="")
+    status = db.Column(db.String(10), default="disponivel", nullable=False)  # disponivel | usado
+    os_origem_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"))
+    usado_os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"))
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    usado_em = db.Column(db.DateTime)
+    autor = db.Column(db.String(120), default="")
+    produto = db.relationship("Produto")
+
+    @property
+    def medida(self):
+        from erp.util import qtd
+        return f"{qtd(self.comprimento)} m" + (f" × {qtd(self.largura)} m" if self.largura else "")
+
+
+class ProdutoApelido(DaEmpresa, db.Model):
+    """Como o fornecedor chama o produto (código e descrição da nota) e quanto 1 unidade dele vale na nossa."""
+    id = db.Column(db.Integer, primary_key=True)
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"), nullable=False, index=True)
+    fornecedor_id = db.Column(db.Integer, db.ForeignKey("fornecedor.id"), index=True)
+    codigo = db.Column(db.String(60), default="")  # cProd do fornecedor
+    descricao = db.Column(db.String(200), default="")  # xProd como veio
+    texto = db.Column(db.String(200), default="", index=True)  # xProd normalizado (para achar)
+    unidade = db.Column(db.String(6), default="")  # unidade do fornecedor
+    fator = db.Column(db.Numeric(16, 6), default=1, nullable=False)  # 1 unidade dele = fator unidades nossas
+    origem = db.Column(db.String(8), default="manual")  # manual | xml | ia
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    produto = db.relationship("Produto", back_populates="apelidos")
+    fornecedor = db.relationship("Fornecedor")
+
+
+# ---------- cotação de compra ----------
+class Cotacao(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    numero = db.Column(db.Integer, nullable=False)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    status = db.Column(db.String(10), default="aberta", nullable=False)  # aberta | fechada | cancelada
+    observacoes = db.Column(db.Text, default="")
+    analise = db.Column(db.Text, default="")  # comentário da IA sobre os preços
+    criada_em = db.Column(db.DateTime, default=agora_utc)
+    autor = db.Column(db.String(120), default="")
+    os = db.relationship("OrdemServico")
+    itens = db.relationship("CotacaoItem", cascade="all, delete-orphan", order_by="CotacaoItem.id")
+    fornecedores = db.relationship("CotacaoFornecedor", cascade="all, delete-orphan",
+                                   order_by="CotacaoFornecedor.id")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "numero"),)
+
+
+class CotacaoItem(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    cotacao_id = db.Column(db.Integer, db.ForeignKey("cotacao.id"), nullable=False, index=True)
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"), nullable=False)
+    quantidade = db.Column(db.Numeric(14, 3), nullable=False)
+    escolhido_id = db.Column(db.Integer, db.ForeignKey("fornecedor.id"))  # vazio = o menor preço
+    produto = db.relationship("Produto")
+    precos = db.relationship("CotacaoPreco", cascade="all, delete-orphan")
+
+
+class CotacaoFornecedor(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    cotacao_id = db.Column(db.Integer, db.ForeignKey("cotacao.id"), nullable=False, index=True)
+    fornecedor_id = db.Column(db.Integer, db.ForeignKey("fornecedor.id"), nullable=False)
+    frete = db.Column(db.Numeric(12, 2), default=0, nullable=False)
+    condicao = db.Column(db.String(60), default="")
+    prazo_entrega = db.Column(db.Integer)  # dias
+    compra_id = db.Column(db.Integer, db.ForeignKey("compra.id"))  # pedido gerado
+    fornecedor = db.relationship("Fornecedor")
+    compra = db.relationship("Compra")
+
+
+class CotacaoPreco(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(db.Integer, db.ForeignKey("cotacao_item.id"), nullable=False, index=True)
+    fornecedor_id = db.Column(db.Integer, db.ForeignKey("fornecedor.id"), nullable=False)
+    preco = db.Column(db.Numeric(14, 4), nullable=False)  # por unidade do nosso estoque
+    ipi_pct = db.Column(db.Numeric(5, 2), default=0, nullable=False)
+
+
+# ---------- notas de fornecedores (XML) ----------
+class NotaEntrada(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    chave = db.Column(db.String(44), nullable=False)
+    numero = db.Column(db.Integer)
+    serie = db.Column(db.Integer)
+    emissao = db.Column(db.Date)
+    emitente_cnpj = db.Column(db.String(14), default="")
+    emitente_nome = db.Column(db.String(160), default="")
+    valor = db.Column(db.Numeric(14, 2), default=0, nullable=False)
+    xml = db.Column(db.Text, default="")  # nfeProc completo (vazio enquanto só há o resumo da SEFAZ)
+    status = db.Column(db.String(10), default="pendente", nullable=False)  # resumo|pendente|lancada|ignorada|cancelada
+    origem = db.Column(db.String(8), default="upload")  # upload | sefaz
+    nsu = db.Column(db.String(15), default="")
+    manifestada = db.Column(db.Boolean, default=False, nullable=False)  # ciência da operação enviada
+    fornecedor_id = db.Column(db.Integer, db.ForeignKey("fornecedor.id"))
+    compra_id = db.Column(db.Integer, db.ForeignKey("compra.id"))
+    criada_em = db.Column(db.DateTime, default=agora_utc)
+    lancada_em = db.Column(db.DateTime)
+    autor = db.Column(db.String(120), default="")
+    fornecedor = db.relationship("Fornecedor")
+    compra = db.relationship("Compra")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "chave"),)
+
+
+# ---------- banco e saneamento ----------
+class ContaBancaria(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(80), nullable=False)
+    banco = db.Column(db.String(40), default="")
+    agencia = db.Column(db.String(10), default="")
+    conta = db.Column(db.String(20), default="")
+    saldo = db.Column(db.Numeric(14, 2))  # do último extrato
+    saldo_em = db.Column(db.Date)
+    ativa = db.Column(db.Boolean, default=True, nullable=False)
+    # banco conectado pela Pluggy (Open Finance): o extrato entra sozinho
+    pluggy_item_id = db.Column(db.String(64), default="")
+    pluggy_conta_id = db.Column(db.String(64), default="", index=True)
+    pluggy_status = db.Column(db.String(40), default="")
+    ultima_sync = db.Column(db.DateTime)
+
+
+class PluggyConfig(DaEmpresa, db.Model):
+    """Chaves da Pluggy (dashboard.pluggy.ai) desta empresa."""
+    id = db.Column(db.Integer, primary_key=True)
+    client_id = db.Column(db.String(64), default="")
+    client_secret = db.Column(db.Text, default="")  # cifrado com a SECRET_KEY
+    sandbox = db.Column(db.Boolean, default=False, nullable=False)  # mostrar o banco de teste "Pluggy Bank"
+    ultimo_erro = db.Column(db.String(500), default="")
+    __table_args__ = (db.UniqueConstraint("empresa_id"),)
+
+
+class ExtratoLinha(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    conta_id = db.Column(db.Integer, db.ForeignKey("conta_bancaria.id"), nullable=False, index=True)
+    fitid = db.Column(db.String(80), nullable=False)  # identificador do banco (não importa duas vezes)
+    data = db.Column(db.Date, nullable=False, index=True)
+    valor = db.Column(db.Numeric(14, 2), nullable=False)  # + entrou, - saiu
+    descricao = db.Column(db.String(300), default="")
+    documento = db.Column(db.String(60), default="")
+    status = db.Column(db.String(10), default="pendente", nullable=False)  # pendente | conciliada | ignorada
+    lancamento_id = db.Column(db.Integer, db.ForeignKey("lancamento.id"), index=True)
+    outros_ids = db.Column(db.String(200), default="")  # outros títulos pagos pelo mesmo movimento
+    automatica = db.Column(db.Boolean, default=False, nullable=False)
+    importada_em = db.Column(db.DateTime, default=agora_utc)
+    conta = db.relationship("ContaBancaria")
+    lancamento = db.relationship("Lancamento")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "conta_id", "fitid"),)
+
+
+class LancamentoHistorico(DaEmpresa, db.Model):
+    """Trilha de auditoria das correções do contas a pagar/receber (o título pode ter sido excluído)."""
+    id = db.Column(db.Integer, primary_key=True)
+    lancamento_id = db.Column(db.Integer, index=True)
+    quando = db.Column(db.DateTime, default=agora_utc, nullable=False)
+    autor = db.Column(db.String(120), default="")
+    acao = db.Column(db.String(20), nullable=False)
+    resumo = db.Column(db.String(300), default="")  # o título na hora (descrição, cliente, vencimento)
+    antes = db.Column(db.String(120), default="")
+    depois = db.Column(db.String(120), default="")
+    motivo = db.Column(db.String(300), default="")
+
+
+class AgendaConfig(DaEmpresa, db.Model):
+    """Ligação com uma agenda do Google: as contas a pagar/receber viram eventos com aviso no celular."""
+    id = db.Column(db.Integer, primary_key=True)
+    ligada = db.Column(db.Boolean, default=False, nullable=False)
+    credencial = db.Column(db.Text, default="")  # JSON da conta de serviço, cifrado com a SECRET_KEY
+    conta_servico = db.Column(db.String(200), default="")  # e-mail da conta de serviço (para compartilhar a agenda)
+    calendario_id = db.Column(db.String(200), default="")
+    dias_antes = db.Column(db.Integer, default=3, nullable=False)
+    pagar = db.Column(db.Boolean, default=True, nullable=False)
+    receber = db.Column(db.Boolean, default=True, nullable=False)
+    ultima_sync = db.Column(db.DateTime)
+    ultimo_erro = db.Column(db.String(500), default="")
+    __table_args__ = (db.UniqueConstraint("empresa_id"),)
+
+
+class AgendaEvento(DaEmpresa, db.Model):
+    """Evento criado na agenda para um título (sem chave estrangeira: o título pode ser excluído)."""
+    id = db.Column(db.Integer, primary_key=True)
+    lancamento_id = db.Column(db.Integer, nullable=False, index=True)
+    evento_id = db.Column(db.String(200), nullable=False)
+    assinatura = db.Column(db.String(64), default="")  # muda quando valor, data ou descrição mudam
+
+
+class Sequencia(DaEmpresa, db.Model):
+    """Próximo número de venda/compra de cada empresa."""
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(20), nullable=False)
+    ultimo = db.Column(db.Integer, default=0, nullable=False)
+    __table_args__ = (db.UniqueConstraint("empresa_id", "nome"),)
+
+
+def proximo_numero(nome):
+    from erp.tenant import empresa_atual_id
+    s = Sequencia.query.filter_by(nome=nome).with_for_update().first()
+    if not s:
+        s = Sequencia(nome=nome, ultimo=0, empresa_id=empresa_atual_id())
+        db.session.add(s)
+    s.ultimo += 1
+    db.session.flush()
+    return s.ultimo

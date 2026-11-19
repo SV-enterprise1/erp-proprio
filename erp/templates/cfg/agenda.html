@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block titulo %}Agenda Google: avisos de vencimento{% endblock %}
+{% block conteudo %}
+<div class="card">
+  <p>Cada conta a pagar e a receber em aberto vira um evento de dia inteiro no vencimento, numa agenda do Google da empresa
+    (vermelho = pagar, verde = receber), com aviso no celular <b>{{ c.dias_antes }} dia(s) antes</b> e na véspera, às 9h.
+    Quando a conta é baixada ou excluída no sistema, o evento some.</p>
+  <p class="mt">
+    {% if c.ligada %}<span class="tag verde">ligada</span>{% else %}<span class="tag">desligada</span>{% endif %}
+    {% if c.ultima_sync %} · última sincronização {{ c.ultima_sync|dt }}{% endif %}
+    {% if c.ultimo_erro %} · <span class="tag verm">{{ c.ultimo_erro }}</span>{% endif %}</p>
+</div>
+
+<div class="grade g2">
+  <div class="card"><h2>Como ligar (uma vez só)</h2>
+    <ol class="passos">
+      <li>Na conta Google da empresa, crie uma agenda nova, por exemplo <b>Contas do ERP</b> (agenda.google.com &gt; Outras agendas &gt; +).</li>
+      <li>No <b>Google Cloud Console</b> (console.cloud.google.com), crie um projeto, ative a <b>Google Calendar API</b>, crie uma <b>conta de serviço</b> e baixe a chave em <b>JSON</b>.</li>
+      <li>Envie o JSON aqui ao lado.</li>
+      <li>Nas configurações da agenda <b>Contas do ERP</b>, em "Compartilhar com pessoas específicas", adicione {% if c.conta_servico %}<b>{{ c.conta_servico }}</b>{% else %}o e-mail da conta de serviço{% endif %} com a permissão <b>Fazer alterações nos eventos</b>. Adicione também o e-mail do financeiro (e de quem mais deve ser avisado).</li>
+      <li>Copie o <b>ID da agenda</b> (em "Integrar agenda", parece <code>abc123@group.calendar.google.com</code>) e cole ao lado.</li>
+      <li>No celular da empresa e do financeiro, abra o app Google Agenda, deixe a agenda <b>Contas do ERP</b> marcada e confira em Configurações &gt; Contas do ERP que as notificações estão ativas.</li>
+    </ol>
+    <p class="mute mt">A sincronização roda ao salvar, pelo botão abaixo e pelo comando <code>flask --app wsgi agenda</code>, que pode ser agendado no Agendador de Tarefas do Windows a cada hora.</p>
+  </div>
+  <div>
+    <form method="post" enctype="multipart/form-data" class="card">{{ csrf() }}<input type="hidden" name="acao" value="credencial">
+      <h2>1. Chave da conta de serviço</h2>
+      {% if c.conta_servico %}<p class="mb"><span class="tag verde">enviada</span> {{ c.conta_servico }}</p>{% endif %}
+      <div class="linha-form"><input type="file" name="arquivo" accept=".json,application/json" required><button class="btn sec">Enviar JSON</button></div>
+      <p class="mute mt">Fica guardada cifrada. Não é a senha de ninguém: só dá acesso às agendas compartilhadas com ela.</p>
+    </form>
+    <form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="salvar">
+      <h2>2. Agenda e avisos</h2>
+      <div class="campos">
+        <label class="largo">ID da agenda <input name="calendario_id" value="{{ c.calendario_id }}" placeholder="abc123@group.calendar.google.com"></label>
+        <label>Avisar quantos dias antes <input type="number" name="dias_antes" min="1" max="28" value="{{ c.dias_antes }}"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="pagar" value="1" {{ 'checked' if c.pagar }}> Contas a pagar</label>
+      <label class="check"><input type="checkbox" name="receber" value="1" {{ 'checked' if c.receber }}> Contas a receber</label>
+      <label class="check mb"><input type="checkbox" name="ligada" value="1" {{ 'checked' if c.ligada }}> Ligada (testa o acesso e sincroniza ao salvar)</label>
+      <div class="barra-acoes"><button class="btn">Salvar</button>
+        {% if c.ligada %}<button class="btn sec" name="acao" value="sincronizar">Sincronizar agora</button>
+        <span class="esp"></span><button class="btn perigo" name="acao" value="desligar" data-confirma="Desligar e apagar da agenda os eventos criados pelo sistema?">Desligar e limpar a agenda</button>{% endif %}</div>
+    </form>
+  </div>
+</div>
+
+<div class="card"><h2>O que vai para a agenda ({{ proximos|length }} nos próximos dias · a pagar {{ total.pagar|brl }} · a receber {{ total.receber|brl }})</h2>
+  <div class="tabela"><table>
+    <thead><tr><th>Vencimento</th><th>Evento</th><th>Avisos</th></tr></thead>
+    {% for l in proximos %}<tr><td>{{ l.vencimento|dt }}</td>
+      <td><span class="tag {{ 'verm' if l.tipo == 'pagar' else 'verde' }}">{{ 'PAGAR' if l.tipo == 'pagar' else 'RECEBER' }}</span> {{ l.valor|brl }} · {{ (l.fornecedor or l.cliente).nome if (l.fornecedor or l.cliente) else l.descricao }}</td>
+      <td class="mute">{% for a in avisos %}{{ ((a.minutes + 540) // 1440) }} dia(s) antes às 9h{{ '; ' if not loop.last }}{% endfor %}</td></tr>
+    {% else %}<tr><td colspan="3" class="mute">Nenhuma conta em aberto no período.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

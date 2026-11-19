@@ -1,0 +1,176 @@
+# ERP próprio (multiempresa, com PDV)
+
+ERP feito a partir da base do painel da DEPIS (custo médio, kardex, compras com recebimento, contas a pagar e a
+receber, fluxo de caixa e lucro), agora como sistema separado, sem a loja online, para várias empresas.
+
+## Rodar no computador (Windows)
+```
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env
+flask --app wsgi init-db
+flask --app wsgi demo            # opcional: empresa de exemplo (demo@erp.local / demo12345)
+flask --app wsgi run --port 5050
+```
+Abra http://127.0.0.1:5050. Nova empresa: botão "Criar conta" ou `flask --app wsgi criar-empresa`.
+
+A demonstração é uma metalúrgica (senha de todos `demo12345`): `demo@erp.local` (dono), `supervisor@erp.local`,
+`almox@erp.local`, `compras@erp.local` e `financeiro@erp.local`. O comando `demo` também grava em `exemplos/` uma
+NF-e de fornecedor (`nfe_fornecedor_aco.xml`) e um extrato (`extrato_c6.ofx`) para testar as importações.
+`python exemplos/gerar_ficticios.py` gera em `exemplos/ficticios/` notas e extratos fictícios mais difíceis (usina
+em mm e kg, revenda abreviada com bitola #, caixa C/25, nota de outro CNPJ, sem protocolo, NFC-e, XML quebrado,
+ZIP com repetida, OFX do Itaú com vírgula e do C6 em XML), que também rodam nos testes (`tests/test_ficticios.py`).
+
+## Almoxarifado e produção (OS)
+- **Ordens de serviço**: abertura (de cliente ou interna, para reposição do almoxarifado), diário de bordo com tudo o
+  que entrou e saiu, anotações, encerramento e **resumo de materiais** impresso: comprado para a OS, retirado,
+  devolvido, consumo, custo e saldo final de cada material.
+- **Saída de material**: só almoxarife, supervisor, gerente e dono lançam. Cada saída guarda a OS, quem retirou e
+  quem lançou. Não deixa o saldo ficar negativo.
+- **Troca**: produto marcado "troca" (disco de corte, luva) só sai com o item gasto devolvido, conferido na hora.
+- **Matéria-prima e consumível** separados. Aço longo (perfil, cantoneira, barra, tubo) fica em metros; chapa em m²
+  ou kg. Com o peso (kg/m ou kg/m²; para chapa, basta a espessura) e o tamanho da barra/chapa inteira, o sistema
+  converte o que vem na nota (kg, barra, chapa, peça). A sobra do corte vira **retalho** (com medida e local),
+  que continua no saldo e pode ser usado na próxima saída.
+- **Auditoria do estoque**: valor total por tipo, maiores valores (onde costuma estar o saldo fictício), saldo
+  negativo, saldo que não bate com o kardex (com acerto pelo kardex), custo médio fora do normal (unidade errada)
+  e itens parados há 6 meses.
+
+## Compras, cotação e notas de fornecedor
+- **Toda compra é de uma OS** (para estoque, use a OS interna). Lista de orçamento colada → **cotação** com vários
+  fornecedores → matriz com o menor preço de cada item, total por fornecedor, frete, prazo → **pedidos de compra**
+  gerados um por fornecedor vencedor, já na OS.
+- **Descrição técnica padrão** no produto (ex.: `CANTONEIRA L 1" X 1/8" ASTM A36 6M`) e norma. A nota do fornecedor
+  pode dizer "BARRA L 1X1/8 A36": o sistema entende as abreviações e as medidas, sugere o produto e aprende
+  (código e descrição do fornecedor + fator de conversão) para a próxima nota entrar sozinha.
+- **Importação do XML** (arquivo .xml ou .zip) ou **direto da SEFAZ** (distribuição DF-e com o certificado A1: as
+  notas emitidas contra o CNPJ; para as que vêm só em resumo, o sistema registra a ciência da operação e baixa o
+  XML). Na conferência você confirma produto e fator; a entrada dá estoque, custo médio (com IPI, ST, frete e
+  desconto da nota), contas a pagar pelas duplicatas e liga tudo à OS (e ao pedido, se houver).
+- **IA (opcional)**: com `ANTHROPIC_API_KEY` no `.env`, os itens em dúvida podem ser sugeridos pelo Claude (só
+  entre os produtos do cadastro; você confirma) e a cotação ganha uma análise escrita. Sem a chave, tudo funciona
+  com a correspondência por regras. O modelo é `claude-opus-5-5` (troque com `IA_MODELO`). Só a descrição dos itens
+  e da cotação vai para a Anthropic.
+
+## Financeiro: conciliação, saneamento e alertas
+- **Conciliação bancária** pelo extrato **OFX** (C6, Itaú, qualquer banco): recebimento ou pagamento com um título
+  só de mesmo valor e data próxima (ou com o nome do cliente no histórico) é baixado sozinho; o resto você concilia,
+  cria como tarifa/juros ou ignora. Lançamentos repetidos não entram duas vezes.
+- **Banco conectado (Open Finance pela Pluggy)**: em Conciliação bancária, cole o Client ID e o Client Secret da
+  conta da empresa em dashboard.pluggy.ai e clique em "Conectar banco"; escolha o Itaú ou o C6 e autorize no app do
+  banco (só leitura). Cada conta corrente vira uma conta no sistema e o extrato (90 dias na primeira vez) entra
+  sozinho, com a mesma baixa automática do OFX. Para testar sem banco real, marque "banco de teste" e conecte o
+  Pluggy Bank com `user-ok` / `password-ok`. Mantenha em dia agendando `flask --app wsgi rotinas` a cada hora (busca o
+  extrato e atualiza a Agenda do Google).
+- **Saneamento do contas a receber**: envelhecimento e títulos suspeitos (venda cancelada, parcelas que não fecham
+  com a venda, duplicados, sem cliente, vencidos há mais de 180 dias, valor fora do padrão). Correção em lote
+  (já recebido, indevido, valor, vencimento) com motivo obrigatório e **trilha de auditoria**.
+- **Alertas**: vencidos, vencendo hoje e na semana, nº e emissão da nota de cada conta, notas de fornecedor sem
+  lançar, extrato sem conciliar e o dia em que o caixa previsto fica negativo (saldo do banco + a receber − a pagar).
+
+## Outros módulos
+- **Vendas**: pedidos e orçamentos (orçamento → confirmada → cancelada), impressão do comprovante.
+- **Módulos opcionais** (desligados por padrão; ligue em Configurações > Empresa e módulos): vendas e orçamentos,
+  PDV de loja com NFC-e e contingência offline, emissão de NF-e de venda e relatórios de lucro/curva ABC/DRE.
+  Desligado, o módulo some do menu e das telas; nada é apagado.
+- **Produtos e estoque**: categorias, unidade, EAN, NCM, estoque mínimo, preço pelo custo + markup, kardex de
+  todas as movimentações, ajuste com motivo e inventário.
+- **Compras**: fornecedores com preço de compra (IPI, ST, frete %), sugestão de reposição pela média de vendas,
+  pedido de compra (texto pronto para WhatsApp/e-mail), recebimento que dá entrada no estoque, recalcula o custo
+  médio e lança as contas a pagar.
+- **Financeiro**: contas a pagar e a receber (parcelas, recorrência mensal, baixa e estorno), fluxo de caixa
+  realizado + previsto, DRE simplificada, limite de crédito por cliente.
+- **Relatórios**: lucro por produto, categoria, cliente e vendedor, curva ABC e planilha Excel.
+- **Usuários e permissões**: papéis prontos (dono, gerente, supervisor de produção, almoxarife, compras, vendedor,
+  financeiro) e, em Configurações > Usuários e permissões, a lista exata do que cada pessoa pode fazer (ex.: o
+  almoxarife só faz saída de material e vê o saldo, sem ajustar estoque). Cada um só vê no menu o que pode usar.
+
+## Avisos de vencimento na Agenda do Google
+Configurações > Agenda Google: cada conta a pagar e a receber em aberto (de 60 dias atrás a 90 dias à frente) vira
+um evento de dia inteiro no vencimento, numa agenda do Google da empresa, com aviso no celular N dias antes e na
+véspera, às 9h. Conta baixada, excluída ou alterada: o evento some ou é atualizado. A ligação usa uma conta de
+serviço do Google Cloud (passo a passo na tela); quem deve ser avisado (celular da empresa e do financeiro) só
+precisa ter a agenda compartilhada e as notificações dela ligadas no app Google Agenda. Para manter em dia, agende
+`flask --app wsgi agenda` a cada hora no Agendador de Tarefas do Windows (ou cron no servidor).
+
+Banco: não há migrações ainda. Depois de atualizar o sistema com tabelas novas, um banco de testes pode ser
+recriado (apague `instance/erp.db` e rode `init-db`/`demo`); em produção, faça backup e adicione as colunas.
+
+## Nota fiscal eletrônica (NF-e modelo 55)
+Adaptada do fiscal do site da DEPIS, agora com configuração e certificado por empresa:
+1. **Nota fiscal > Configuração fiscal**: dados do emitente (o CEP preenche cidade e código IBGE), regime,
+   série, numeração e ambiente. Comece em **homologação**.
+2. Envie o **certificado A1 (.pfx)** e a senha. O arquivo fica no banco, só daquela empresa; a senha é cifrada
+   com a `SECRET_KEY` (se a chave mudar, envie o certificado de novo).
+3. **Regras fiscais**: CFOP e tributação (CSOSN/CST, IPI, PIS, COFINS). A padrão é criada sozinha conforme o
+   regime; cada produto pode usar outra. Confira com o contador.
+4. No produto: **NCM** (obrigatório), CEST, origem e regra.
+5. Na venda confirmada: **Emitir NF-e** (os dados do cliente vêm preenchidos e podem atualizar o cadastro).
+
+Tem: emissão direto na SEFAZ do estado, reenvio da rejeitada com o mesmo número, consulta, cancelamento, carta de
+correção, inutilização de números, DANFE em PDF, XML e ZIP do mês para o contador. Venda com NF-e autorizada só
+é cancelada depois de cancelar a nota.
+Ainda não tem: DIFAL para consumidor de outro estado no regime normal, nota de devolução e envio da nota por
+e-mail.
+
+## NFC-e no PDV (cupom fiscal, modelo 65)
+1. Gere o **CSC** (Código de Segurança do Contribuinte) no site da SEFAZ do seu estado, um para homologação e outro
+   para produção, e preencha o ID e o código em **Configuração fiscal > NFC-e**. A NFC-e tem série e numeração
+   próprias, separadas da NF-e.
+2. No PDV, deixe marcado **Emitir NFC-e** e, se o cliente quiser, preencha **CPF/CNPJ na nota** (ao escolher um
+   cliente, o CPF dele entra sozinho). Ao finalizar, a venda é gravada, a NFC-e vai para a SEFAZ e o cupom
+   (DANFCE de 80 mm, com QR Code) abre para imprimir.
+3. Se a nota falhar (sem internet, rejeição), a venda continua gravada: emita pelo botão **Emitir NFC-e** na
+   tela da venda; a rejeitada é reenviada com o mesmo número.
+
+Tem: troco, cartão sem TEF integrado, consulta, cancelamento (prazo curto, varia por estado), inutilização e o
+XML no ZIP do contador. Em homologação a descrição do 1º item sai como exige a SEFAZ.
+Ainda não tem: TEF integrado e envio do cupom por e-mail/WhatsApp.
+
+### Contingência offline da NFC-e (sem internet ou SEFAZ fora do ar)
+- **Automática** (padrão, pode desligar na Configuração fiscal): se a SEFAZ não responde na hora da venda, a
+  NFC-e sai em contingência (tpEmis 9, com outro número), assinada no próprio sistema, com o QR Code offline e o
+  cupom marcado "EMITIDA EM CONTINGÊNCIA". O cliente leva o cupom normalmente.
+- **Manual**: em **Configuração fiscal > Contingência da NFC-e**, ligue com o motivo (ex.: internet fora). O PDV
+  nem tenta a SEFAZ até você desligar; ao desligar, as pendentes são transmitidas.
+- **Transmissão** (prazo de 24 horas): sozinha na próxima venda que a SEFAZ responder, pelo botão **Transmitir
+  agora** (PDV, lista de notas, tela da nota) ou pelo comando abaixo, para agendar a cada 15 minutos:
+  `flask --app wsgi transmitir-nfce`. Avisos aparecem a partir de 20 horas sem transmitir.
+- **A nota que ficou sem resposta**: se a SEFAZ a tinha recebido, é cancelada com o evento de **cancelamento por
+  substituição** (110112, apontando a NFC-e de contingência); se não tinha, o número é **inutilizado**.
+- Contingência rejeitada na transmissão: corrija o cadastro e reenvie pela venda (sai com o mesmo número, já
+  como emissão normal). Confira com o contador se o seu estado exige imprimir duas vias em contingência.
+
+## Multiempresa e segurança
+Cada tabela de dados tem `empresa_id`. Com um usuário logado, toda consulta recebe sozinha o filtro da empresa
+dele e gravar dado de outra empresa dá erro (`erp/tenant.py`). Senhas com hash, CSRF em todos os formulários,
+bloqueio após 5 senhas erradas, CSP sem scripts embutidos.
+
+## Publicar na internet (Render + Neon, como o site da DEPIS)
+1. **GitHub**: crie um repositório **privado** e envie este projeto (`git remote add origin ...` e `git push -u
+   origin main`). A cada envio, o GitHub Actions roda todos os testes num PostgreSQL (`.github/workflows/testes.yml`).
+2. **Neon** (neon.tech): crie um projeto (região AWS us-east-2, Ohio) e copie a *connection string*
+   (`postgresql://...neon.tech/neondb?sslmode=require`).
+3. **Render** (render.com): New > **Blueprint** > escolha o repositório. O `render.yaml` cria o serviço (plano Starter),
+   gera `SECRET_KEY` e `ROTINAS_TOKEN` e pede o `DATABASE_URL`: cole a do Neon. A cada publicação o `init-db` cria
+   as tabelas e acrescenta colunas novas, sem apagar dados.
+   - **Não troque a `SECRET_KEY` depois**: ela cifra o certificado A1, o CSC e as chaves da Pluggy e do Google.
+4. **Primeiro acesso**: abra o endereço do Render, clique em "Criar conta" e crie a empresa e o dono. Com o banco
+   vazio, esse cadastro fica aberto só até a primeira empresa existir; depois fecha (`CADASTRO_ABERTO=0`).
+5. **Rotinas de hora em hora** (extrato dos bancos e Agenda do Google): no GitHub, em Settings > Secrets and
+   variables > Actions, crie `ERP_URL` (o endereço do Render) e `ROTINAS_TOKEN` (copiado das variáveis do Render).
+   O `.github/workflows/rotinas.yml` chama `POST /rotinas/executar` com essa senha.
+6. **Domínio próprio** (opcional): Render > Settings > Custom Domain e um CNAME no DNS. O https é automático.
+7. Em produção (`PRODUCAO=1`): cookie só por https, HSTS, cadastro fechado e `SECRET_KEY` de 32+ caracteres
+   obrigatória (sem ela o sistema não sobe). Backup: o Neon guarda o histórico do banco (restauração por data).
+
+## Testes
+`python -m unittest discover -s . -p "test_*.py" -t . -v` (SQLite em memória; a NF-e usa um provedor de teste e
+um certificado gerado na hora, sem falar com a SEFAZ). Com `TEST_DATABASE_URL=postgresql://...` rodam num
+PostgreSQL (é o que o GitHub Actions faz).
+
+## Ainda não tem (próximos passos)
+Emissão de boletos e DDA pela API de cobrança do próprio banco (precisa das credenciais de desenvolvedor do
+C6/Itaú), aviso da Pluggy por webhook (precisa do sistema num endereço público), retorno CNAB de boletos, importação de produtos e saldos iniciais por planilha e migrações
+de banco (Alembic).

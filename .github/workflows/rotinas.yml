@@ -1,0 +1,26 @@
+name: rotinas
+
+# De hora em hora: extrato dos bancos conectados (Pluggy) e avisos na Agenda do Google.
+# Precisa de dois secrets no repositório (Settings > Secrets and variables > Actions):
+#   ERP_URL        endereço do sistema publicado, ex.: https://erp-xxxx.onrender.com
+#   ROTINAS_TOKEN  o mesmo valor da variável ROTINAS_TOKEN do Render
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+jobs:
+  rotinas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Rodar as rotinas no sistema
+        env:
+          ERP_URL: ${{ secrets.ERP_URL }}
+          ROTINAS_TOKEN: ${{ secrets.ROTINAS_TOKEN }}
+        run: |
+          if [ -z "$ERP_URL" ] || [ -z "$ROTINAS_TOKEN" ]; then
+            echo "Configure os secrets ERP_URL e ROTINAS_TOKEN para ligar as rotinas."; exit 0
+          fi
+          curl -fsS --retry 3 --retry-delay 20 --max-time 300 -X POST \
+            -H "X-Rotinas-Token: $ROTINAS_TOKEN" "$ERP_URL/rotinas/executar"

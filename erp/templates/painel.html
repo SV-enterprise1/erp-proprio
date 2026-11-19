@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titulo %}Painel{% endblock %}
+{% block conteudo %}
+{% if dias is defined %}
+<div class="grade g4 mb">
+  <div class="kpi"><small>Vendas hoje</small><b>{{ hoje|brl }}</b></div>
+  <div class="kpi"><small>Últimos 7 dias</small><b>{{ semana|brl }}</b></div>
+  <div class="kpi"><small>Vendas no mês</small><b>{{ mes|brl }}</b></div>
+  <div class="kpi"><small>Orçamentos abertos</small><b><a href="{{ url_for('vendas.lista', status='orcamento') }}">{{ orcamentos }}</a></b></div>
+</div>
+<div class="card grafico">
+  <h2>Vendas dos últimos 30 dias</h2>
+  <svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Vendas por dia">
+    {% for d in dias %}<rect x="{{ loop.index0 * 10 + 1 }}" y="{{ 100 - d.altura }}" width="8" height="{{ d.altura if d.altura > 0 else 0.5 }}" class="{{ 'hoje' if loop.last }}"><title>{{ d.data|dt }}: {{ d.total|brl }}</title></rect>{% endfor %}
+  </svg>
+  <div class="grafico-legenda"><span>{{ dias[0].data|dt }}</span><span>hoje</span></div>
+</div>
+{% endif %}
+<div class="grade g2">
+{% if fin is defined %}
+  <div class="card">
+    <h2>Financeiro</h2>
+    <table>
+      <tr><th></th><th class="num">Em aberto</th><th class="num">Vencido</th><th class="num">Próx. 7 dias</th></tr>
+      <tr><td><a href="{{ url_for('fin.inicio', tipo='receber') }}">A receber</a></td><td class="num">{{ fin.receber.aberto|brl }}</td>
+        <td class="num {{ 'mute' if not fin.receber.vencido }}">{{ fin.receber.vencido|brl }}</td><td class="num">{{ fin.receber.semana|brl }}</td></tr>
+      <tr><td><a href="{{ url_for('fin.inicio', tipo='pagar') }}">A pagar</a></td><td class="num">{{ fin.pagar.aberto|brl }}</td>
+        <td class="num">{{ fin.pagar.vencido|brl }}</td><td class="num">{{ fin.pagar.semana|brl }}</td></tr>
+    </table>
+  </div>
+{% endif %}
+{% if minimo is defined %}
+  <div class="card">
+    <div class="barra-acoes mb"><h2>Estoque abaixo do mínimo</h2><span class="esp"></span>
+      <span class="mute">Valor em estoque: <b>{{ valor_estoque|brl }}</b></span></div>
+    {% if minimo %}
+    <table>{% for p in minimo %}<tr><td><a href="{{ url_for('cad.produto', pid=p.id) }}">{{ p.nome }}</a></td>
+      <td class="num"><span class="tag verm">{{ p.estoque|qtd }} {{ p.unidade }}</span></td><td class="num mute">mín. {{ p.estoque_minimo|qtd }}</td></tr>{% endfor %}</table>
+    <p class="mt"><a class="btn sec" href="{{ url_for('compras.sugestao') }}">Ver sugestão de compra</a>
+      {% if compras_abertas %}<span class="mute">{{ compras_abertas }} compra(s) em aberto</span>{% endif %}</p>
+    {% else %}<p class="mute">Tudo acima do mínimo.</p>{% endif %}
+  </div>
+{% endif %}
+</div>
+{% endblock %}

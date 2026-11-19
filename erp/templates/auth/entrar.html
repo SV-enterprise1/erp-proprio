@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Entrar{% endblock %}
+{% block corpo %}
+<div class="tela-login"><div class="card">
+  <h1>Entrar no ERP</h1>
+  <p class="mute">Gestão de vendas, estoque, compras e financeiro.</p>
+  {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+  <form method="post">{{ csrf() }}
+    <label>E-mail <input type="email" name="email" value="{{ email or '' }}" required autofocus autocomplete="username"></label>
+    <label>Senha <input type="password" name="senha" required autocomplete="current-password"></label>
+    <button class="btn grande">Entrar</button>
+  </form>
+  {% if cadastro_liberado() %}<p class="mute mt">Nova empresa? <a href="{{ url_for('auth.criar_conta') }}">Criar conta</a></p>{% endif %}
+</div></div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Ordens de serviço{% endblock %}
+{% block conteudo %}
+{% if g.usuario.pode("os") %}
+<details class="card" {{ 'open' if not lista }}><summary><b>+ Abrir nova OS</b></summary>
+  <form method="post" action="{{ url_for('almox.nova') }}" class="mt">{{ csrf() }}
+    <div class="campos">
+      <label class="largo">Descrição <input name="descricao" required maxlength="300" placeholder="ex.: Estrutura metálica do mezanino"></label>
+      <label>Cliente <select name="cliente_id"><option value="">— (interna)</option>{% for c in clientes %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}</select></label>
+      <label>Responsável <input name="responsavel" maxlength="120"></label>
+      <label>Previsão de entrega <input type="date" name="previsao"></label>
+      <label class="largo">Observações <textarea name="observacoes"></textarea></label>
+    </div>
+    <div class="barra-acoes"><label class="check"><input type="checkbox" name="interna" value="1"> OS interna (manutenção, reposição do almoxarifado)</label>
+      <span class="esp"></span><button class="btn">Abrir OS</button></div>
+  </form>
+</details>
+{% endif %}
+<div class="card">
+  <div class="abas">
+    {% for k, v in [("aberta", "Abertas"), ("encerrada", "Encerradas"), ("cancelada", "Canceladas"), ("todas", "Todas")] %}
+    <a href="?status={{ k }}" class="{{ 'on' if status == k }}">{{ v }}</a>{% endfor %}
+  </div>
+  <div class="tabela"><table>
+    <thead><tr><th>OS</th><th>Descrição</th><th>Cliente</th><th>Responsável</th><th>Aberta</th><th>Previsão</th><th>Situação</th></tr></thead>
+    {% for o in lista %}<tr><td><a href="{{ url_for('almox.ver', oid=o.id) }}"><b>{{ o.numero }}</b></a></td><td>{{ o.descricao }}{% if o.interna %} <span class="tag">interna</span>{% endif %}</td>
+      <td>{{ o.cliente.nome if o.cliente else '—' }}</td><td>{{ o.responsavel }}</td><td>{{ o.aberta_em|dt('%d/%m/%Y') }}</td><td>{{ o.previsao|dt }}</td>
+      <td><span class="tag {{ 'verde' if o.status == 'aberta' else ('verm' if o.status == 'cancelada' else '') }}">{{ nomes[o.status] }}</span></td></tr>
+    {% else %}<tr><td colspan="7" class="mute">Nenhuma OS.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

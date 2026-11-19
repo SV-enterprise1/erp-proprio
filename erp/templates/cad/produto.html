@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block titulo %}{{ p.nome if p.id else "Novo produto" }}{% endblock %}
+{% block conteudo %}
+<form method="post" class="card">{{ csrf() }}
+  <div class="campos">
+    <label class="largo">Nome <input name="nome" value="{{ p.nome or '' }}" required maxlength="160"></label>
+    <label>Código (SKU) <input name="codigo" value="{{ p.codigo or '' }}" maxlength="40"></label>
+    <label>Código de barras (EAN) <input name="ean" value="{{ p.ean or '' }}" maxlength="14" inputmode="numeric"></label>
+    <label>Unidade <select name="unidade">{% for un in unidades %}<option {{ 'selected' if p.unidade == un }}>{{ un }}</option>{% endfor %}</select></label>
+    <label>Categoria <select name="categoria_id"><option value="">—</option>
+      {% for c in categorias %}<option value="{{ c.id }}" {{ 'selected' if p.categoria_id == c.id }}>{{ c.nome }}</option>{% endfor %}</select></label>
+    <label>NCM <input name="ncm" value="{{ p.ncm or '' }}" maxlength="10" inputmode="numeric" placeholder="8 números"></label>
+    <label>CEST <input name="cest" value="{{ p.cest or '' }}" maxlength="9" inputmode="numeric"></label>
+    <label>Origem <select name="origem">{% for k, n in origens.items() %}<option value="{{ k }}" {{ 'selected' if (p.origem or 0) == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Regra fiscal <select name="perfil_fiscal_id"><option value="">A padrão</option>
+      {% for r in regras %}<option value="{{ r.id }}" {{ 'selected' if p.perfil_fiscal_id == r.id }}>{{ r.nome }}</option>{% endfor %}</select></label>
+    <label>Preço de venda (R$) <input name="preco" value="{{ (p.preco or 0)|campo }}" inputmode="decimal"></label>
+    <label>Markup (% sobre custo) <input name="markup" value="{{ p.markup if p.markup is not none else '' }}" placeholder="padrão: {{ markup|default('', true) }}"></label>
+    <label>Estoque mínimo <input name="estoque_minimo" value="{{ (p.estoque_minimo or 0)|campo }}" inputmode="decimal"></label>
+    {% if not p.id %}<label>Estoque inicial <input name="estoque_inicial" value="0" inputmode="decimal"></label>{% endif %}
+  </div>
+  <h2 class="mt">Almoxarifado</h2>
+  <div class="campos">
+    <label>Tipo <select name="tipo">{% for k, n in almox.TIPOS_PRODUTO.items() %}<option value="{{ k }}" {{ 'selected' if (p.tipo or 'mercadoria') == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label class="largo">Formato <select name="formato">{% for k, n in almox.FORMATOS.items() %}<option value="{{ k }}" {{ 'selected' if (p.formato or '') == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label class="largo">Descrição técnica padrão <input name="descricao_tecnica" value="{{ p.descricao_tecnica or '' }}" maxlength="200" placeholder='ex.: CANTONEIRA L 1" X 1/8" ASTM A36 6M'></label>
+    <label>Norma / especificação <input name="norma" value="{{ p.norma or '' }}" maxlength="60" placeholder="ASTM A36, SAE 1020, NBR 6648"></label>
+    <label>Comprimento da barra/chapa inteira (m) <input name="comprimento_padrao" value="{{ p.comprimento_padrao|campo if p.comprimento_padrao else '' }}" inputmode="decimal" placeholder="6"></label>
+    <label>Largura da chapa (m) <input name="largura_padrao" value="{{ p.largura_padrao|campo if p.largura_padrao else '' }}" inputmode="decimal" placeholder="1,2"></label>
+    <label>Peso (kg por metro ou por m²) <input name="peso_unitario" value="{{ p.peso_unitario|campo if p.peso_unitario else '' }}" inputmode="decimal"></label>
+    <label>Espessura da chapa (mm) <input name="espessura" inputmode="decimal" placeholder="calcula o peso"></label>
+  </div>
+  <p class="mute mb">Aço longo fica no estoque em metros (M) e chapa em m² (M2); ou ambos em KG. Com o peso e o tamanho da peça inteira, o sistema converte a nota do fornecedor (kg, barra, chapa) para a sua unidade.</p>
+  <div class="barra-acoes">
+    <label class="check"><input type="checkbox" name="preco_auto" value="1" {{ 'checked' if p.preco_auto }}> Calcular preço pelo custo + markup</label>
+    <label class="check"><input type="checkbox" name="exige_troca" value="1" {{ 'checked' if p.exige_troca }}> Troca: só entrega com o item gasto devolvido</label>
+    {% if p.id %}<label class="check"><input type="checkbox" name="ativo" value="1" {{ 'checked' if p.ativo }}> Ativo</label>{% endif %}
+    <span class="esp"></span>
+    {% if g.usuario.pode("produtos") %}<button class="btn">Salvar</button>{% endif %}
+  </div>
+</form>
+
+{% if p.id %}
+<div class="grade g3 mb">
+  <div class="kpi"><small>Estoque</small><b>{{ p.estoque|qtd }} {{ p.unidade }}</b>
+    {% if g.usuario.pode("estoque") %}<a href="{{ url_for('estoque.ajuste', pid=p.id) }}">ajustar</a>{% endif %}</div>
+  <div class="kpi"><small>Custo atual</small><b>{{ custo|brl if custo else '—' }}</b><span class="mute">{{ 'custo médio das compras' if p.custo_medio else 'pelo fornecedor principal' }}</span></div>
+  <div class="kpi"><small>Preço sugerido ({{ markup|pct }})</small><b>{{ sugerido|brl if sugerido else '—' }}</b>
+    {% if custo and p.preco %}<span class="mute">margem atual sobre o preço: {{ ((p.preco - custo) * 100 / p.preco)|pct }}</span>{% endif %}</div>
+</div>
+
+<div class="card">
+  <h2>Fornecedores e preço de compra</h2>
+  <div class="tabela"><table>
+    <thead><tr><th>Fornecedor</th><th>Código</th><th class="num">Preço</th><th class="num">IPI</th><th class="num">ST</th><th></th><th></th></tr></thead>
+    {% for c in p.custos %}<tr><td><a href="{{ url_for('cad.fornecedor', id_=c.fornecedor_id) }}">{{ c.fornecedor.nome }}</a></td><td>{{ c.codigo }}</td>
+      <td class="num">{{ c.preco_compra|brl }}</td><td class="num">{{ c.ipi_pct|pct }}</td><td class="num">{{ c.st_pct|pct }}</td>
+      <td>{% if c.principal %}<span class="tag verde">principal</span>{% endif %}</td>
+      <td>{% if g.usuario.pode("produtos") %}<form method="post" action="{{ url_for('cad.produto_fornecedor', pid=p.id) }}">{{ csrf() }}<button class="btn perigo peq" name="remover" value="{{ c.id }}">remover</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="7" class="mute">Nenhum fornecedor ligado.</td></tr>{% endfor %}
+  </table></div>
+  {% if g.usuario.pode("produtos") and fornecedores %}
+  <form method="post" action="{{ url_for('cad.produto_fornecedor', pid=p.id) }}" class="linha-form mt">{{ csrf() }}
+    <label>Fornecedor <select name="fornecedor_id">{% for f in fornecedores %}<option value="{{ f.id }}">{{ f.nome }}</option>{% endfor %}</select></label>
+    <label>Código no fornecedor <input name="codigo" size="10"></label>
+    <label>Preço de compra <input name="preco_compra" required size="8" inputmode="decimal"></label>
+    <label>IPI % <input name="ipi_pct" size="4"></label>
+    <label>ST % <input name="st_pct" size="4"></label>
+    <label class="check"><input type="checkbox" name="principal" value="1"> principal</label>
+    <button class="btn sec">Salvar preço</button>
+  </form>
+  {% elif not fornecedores %}<p class="mute mt"><a href="{{ url_for('cad.fornecedor') }}">Cadastre um fornecedor</a> para ligar o preço de compra.</p>{% endif %}
+</div>
+
+{% if frac %}
+<div class="card"><h2>Matéria-prima fracionada</h2>
+  <p>Em retalhos: <b>{{ frac.em_retalho|qtd }} {{ p.unidade }}</b> · inteiro: {{ frac.inteiro|qtd }} {{ p.unidade }}{% if frac.pecas is not none %} (≈ {{ frac.pecas|qtd }} {{ 'barra(s)' if p.formato == 'longo' else 'chapa(s)' }}){% endif %}{% if frac.peso %} · peso total ≈ {{ frac.peso|qtd }} kg{% endif %}</p>
+  {% if retalhos %}<ul class="mt">{% for x in retalhos %}<li>{{ x.medida }} = {{ x.quantidade|qtd }} {{ p.unidade }}{% if x.localizacao %} · {{ x.localizacao }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endif %}
+
+<div class="card"><h2>Como os fornecedores chamam este produto</h2>
+  <p class="mute mb">Aprendido na importação das notas (XML). Com isso, "BARRA L 1X1/8" ou "CANTONEIRA ABAS IGUAIS" do fornecedor entram direto neste produto.</p>
+  <div class="tabela"><table>
+    <thead><tr><th>Fornecedor</th><th>Código dele</th><th>Descrição na nota</th><th>Unidade</th><th class="num">1 un. dele =</th><th>Origem</th><th></th></tr></thead>
+    {% for a in p.apelidos %}<tr><td>{{ a.fornecedor.nome if a.fornecedor else 'qualquer' }}</td><td>{{ a.codigo }}</td><td>{{ a.descricao }}</td><td>{{ a.unidade }}</td>
+      <td class="num">{{ a.fator|qtd }} {{ p.unidade }}</td><td class="mute">{{ a.origem }}</td>
+      <td>{% if g.usuario.pode("produtos") %}<form method="post" action="{{ url_for('cad.produto_apelido', pid=p.id) }}">{{ csrf() }}<button class="btn perigo peq" name="remover" value="{{ a.id }}">remover</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="7" class="mute">Nenhum ainda.</td></tr>{% endfor %}
+  </table></div>
+</div>
+
+<div class="card">
+  <h2>Últimas movimentações</h2>
+  <div class="tabela"><table>
+    <thead><tr><th>Quando</th><th>Tipo</th><th class="num">Qtd.</th><th class="num">Saldo</th><th class="num">Custo</th><th>Por</th><th>Obs.</th></tr></thead>
+    {% for m in kardex %}<tr><td>{{ m.quando|dt }}</td><td>{{ tipos.get(m.tipo, m.tipo) }}{% if m.venda_id %} <a href="{{ url_for('vendas.ver', vid=m.venda_id) }}">venda</a>{% endif %}{% if m.compra_id %} <a href="{{ url_for('compras.ver', cid=m.compra_id) }}">compra</a>{% endif %}{% if m.os_id %} <a href="{{ url_for('almox.ver', oid=m.os_id) }}">OS {{ m.os.numero }}</a>{% endif %}{% if m.colaborador %} · {{ m.colaborador.nome }}{% endif %}</td>
+      <td class="num">{{ '+' if m.quantidade > 0 }}{{ m.quantidade|qtd }}</td><td class="num">{{ m.saldo|qtd }}</td>
+      <td class="num">{{ m.custo_unitario|brl if m.custo_unitario else '' }}</td><td>{{ m.autor }}</td><td class="mute">{{ m.observacao }}</td></tr>
+    {% else %}<tr><td colspan="7" class="mute">Sem movimentações.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endif %}
+{% endblock %}

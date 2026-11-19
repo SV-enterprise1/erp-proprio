@@ -1,0 +1,16 @@
+Flask>=3.0
+Flask-SQLAlchemy>=3.1
+python-dotenv>=1.0
+openpyxl>=3.1
+gunicorn>=22
+psycopg2-binary>=2.9
+# NF-e direto na SEFAZ (XML, assinatura e comunicação), DANFE em PDF e criptografia da senha do certificado
+pynfe>=0.6.5
+signxml>=4
+lxml>=5
+requests>=2.31
+brazilfiscalreport>=1.4
+cryptography>=42
+anthropic>=2.10
+google-api-python-client>=2.0
+google-auth>=2.0
