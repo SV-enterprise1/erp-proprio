@@ -152,7 +152,7 @@ bloqueio após 5 senhas erradas, CSP sem scripts embutidos.
    origin main`). A cada envio, o GitHub Actions roda todos os testes num PostgreSQL (`.github/workflows/testes.yml`).
 2. **Neon** (neon.tech): crie um projeto (região AWS us-east-2, Ohio) e copie a *connection string*
    (`postgresql://...neon.tech/neondb?sslmode=require`).
-3. **Render** (render.com): New > **Blueprint** > escolha o repositório. O `render.yaml` cria o serviço (plano Starter),
+3. **Render** (render.com): New > **Blueprint** > escolha o repositório. O `render.yaml` cria o serviço (plano gratuito),
    gera `SECRET_KEY` e `ROTINAS_TOKEN` e pede o `DATABASE_URL`: cole a do Neon. A cada publicação o `init-db` cria
    as tabelas e acrescenta colunas novas, sem apagar dados.
    - **Não troque a `SECRET_KEY` depois**: ela cifra o certificado A1, o CSC e as chaves da Pluggy e do Google.

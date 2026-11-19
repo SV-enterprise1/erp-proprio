@@ -4,11 +4,13 @@ services:
   - type: web
     name: erp
     runtime: python
-    plan: starter            # o gratuito "dorme" sem uso e demora para abrir
+    # gratuito: "dorme" após 15 min sem uso (o 1º acesso depois leva ~1 min). Para o pago, troque por "starter",
+    # mova o init-db para "preDeployCommand: flask --app wsgi init-db" e use --workers 2.
+    plan: free
     region: ohio             # perto do Neon us-east-2 (Ohio)
     buildCommand: pip install -r requirements.txt
-    preDeployCommand: flask --app wsgi init-db   # cria tabelas e acrescenta colunas novas a cada publicação
-    startCommand: gunicorn wsgi:app --workers 2 --threads 4 --timeout 120
+    # init-db a cada início: cria tabelas e acrescenta colunas novas (não apaga nada); 1 processo cabe nos 512 MB
+    startCommand: flask --app wsgi init-db && gunicorn wsgi:app --workers 1 --threads 8 --timeout 120
     healthCheckPath: /saude
     autoDeploy: true
     envVars:
