@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block titulo %}Importar planilha{% endblock %}
+{% block conteudo %}
+<div class="card">
+  <div class="abas">{% for t in tipos %}<a href="{{ url_for('imp.inicio', tipo=t) }}" class="{{ 'on' if t == tipo }}">{{ titulos[t] }}</a>{% endfor %}</div>
+  {% if tipo == "saldos" %}
+  <p class="mute mb">Acerta o estoque dos produtos já cadastrados: o saldo de cada um passa a ser o número da planilha (a diferença fica no kardex como “Cadastro”). O custo unitário, se preenchido, passa a ser o custo médio.</p>
+  {% elif tipo == "produtos" %}
+  <p class="mute mb">Cadastra produtos e materiais novos e atualiza os que já existem (pelo código ou, sem código, pelo nome). As colunas Saldo e Custo unitário são opcionais e acertam o estoque, como a planilha de saldos.</p>
+  {% else %}
+  <p class="mute mb">Cadastra {{ titulos[tipo]|lower }} novos e atualiza os que já existem (pelo CPF/CNPJ ou, sem ele, pelo nome).</p>
+  {% endif %}
+  <ol class="mb">
+    <li><a href="{{ url_for('imp.modelo', tipo=tipo) }}"><b>Baixe o modelo</b></a> (a aba “Como preencher” explica cada coluna) ou use a sua planilha com títulos parecidos.</li>
+    <li>Preencha uma linha por cadastro. Colunas vazias não apagam o que já está no sistema.</li>
+    <li>Envie e clique em <b>Conferir</b>: nada é gravado. Sem erros, envie de novo e clique em <b>Importar</b>.</li>
+  </ol>
+  <form method="post" action="{{ url_for('imp.enviar', tipo=tipo) }}" enctype="multipart/form-data" class="linha-form">{{ csrf() }}
+    <input type="file" name="arquivo" accept=".xlsx,.csv" required>
+    <button class="btn sec" name="acao" value="conferir">Conferir</button>
+    <button class="btn" name="acao" value="importar" data-confirma="Importar a planilha de {{ titulos[tipo]|lower }}? Se houver erro, nada é gravado.">Importar</button>
+  </form>
+  <p class="mute mt">Colunas aceitas: {% for c in colunas[tipo].values() %}{{ c[0] }}{{ ", " if not loop.last else "." }}{% endfor %}
+    Arquivo .xlsx (Excel) ou .csv, até 5.000 linhas.</p>
+</div>
+
+{% if r %}
+<div class="card">
+  <h2>{{ "Importado" if r.gravado else ("Conferência" if not r.erros else "Nada foi gravado") }}: {{ arquivo }}</h2>
+  {% if r.gravado %}
+  <div class="flash ok">{{ r.novos }} novo(s) e {{ r.atualizados }} atualizado(s) gravados.</div>
+  {% elif r.erros %}
+  <div class="flash erro">{{ r.erros|length }} linha(s) com erro. Corrija na planilha e envie de novo: nada foi gravado.</div>
+  {% else %}
+  <div class="flash ok">Tudo certo: {{ r.novos }} novo(s) e {{ r.atualizados }} atualizado(s). Clique em Importar para gravar.</div>
+  {% endif %}
+  <p class="mute">{{ r.linhas }} linha(s) lida(s).{% if r.ignoradas %} Colunas não usadas: {{ r.ignoradas|join(", ") }}.{% endif %}</p>
+  {% if r.erros %}
+  <h3 class="mt">Erros</h3>
+  <div class="tabela"><table><thead><tr><th>Linha</th><th>O que corrigir</th></tr></thead>
+    {% for n, msg in r.erros[:300] %}<tr><td>{{ n }}</td><td>{{ msg }}</td></tr>{% endfor %}
+  </table></div>
+  {% if r.erros|length > 300 %}<p class="mute">E mais {{ r.erros|length - 300 }}.</p>{% endif %}
+  {% endif %}
+  {% if r.avisos %}
+  <h3 class="mt">Avisos (não impedem a importação)</h3>
+  <div class="tabela"><table><thead><tr><th>Linha</th><th>Aviso</th></tr></thead>
+    {% for n, msg in r.avisos[:300] %}<tr><td>{{ n }}</td><td>{{ msg }}</td></tr>{% endfor %}
+  </table></div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

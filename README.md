@@ -74,6 +74,11 @@ ZIP com repetida, OFX do Itaú com vírgula e do C6 em XML), que também rodam n
 - **Módulos opcionais** (desligados por padrão; ligue em Configurações > Empresa e módulos): vendas e orçamentos,
   PDV de loja com NFC-e e contingência offline, emissão de NF-e de venda e relatórios de lucro/curva ABC/DRE.
   Desligado, o módulo some do menu e das telas; nada é apagado.
+- **Importar planilha** (menu Configurações ou Cadastros): produtos e materiais (com saldo e custo opcionais),
+  saldos de estoque, clientes e fornecedores, em .xlsx ou .csv. Baixe o modelo de cada um na tela (a aba "Como
+  preencher" explica as colunas) ou use a sua planilha com títulos parecidos. **Conferir** mostra os erros linha a
+  linha sem gravar; **Importar** grava tudo ou nada. Quem já existe (mesmo código ou nome; nas pessoas, mesmo CPF/CNPJ
+  ou nome) é atualizado só nas colunas preenchidas. O saldo importado entra no kardex como "Cadastro".
 - **Produtos e estoque**: categorias, unidade, EAN, NCM, estoque mínimo, preço pelo custo + markup, kardex de
   todas as movimentações, ajuste com motivo e inventário.
 - **Compras**: fornecedores com preço de compra (IPI, ST, frete %), sugestão de reposição pela média de vendas,
@@ -172,5 +177,5 @@ PostgreSQL (é o que o GitHub Actions faz).
 
 ## Ainda não tem (próximos passos)
 Emissão de boletos e DDA pela API de cobrança do próprio banco (precisa das credenciais de desenvolvedor do
-C6/Itaú), aviso da Pluggy por webhook (precisa do sistema num endereço público), retorno CNAB de boletos, importação de produtos e saldos iniciais por planilha e migrações
+C6/Itaú), aviso da Pluggy por webhook (precisa do sistema num endereço público), retorno CNAB de boletos e migrações
 de banco (Alembic).
