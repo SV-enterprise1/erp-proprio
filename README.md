@@ -99,8 +99,23 @@ serviço do Google Cloud (passo a passo na tela); quem deve ser avisado (celular
 precisa ter a agenda compartilhada e as notificações dela ligadas no app Google Agenda. Para manter em dia, agende
 `flask --app wsgi agenda` a cada hora no Agendador de Tarefas do Windows (ou cron no servidor).
 
-Banco: não há migrações ainda. Depois de atualizar o sistema com tabelas novas, um banco de testes pode ser
-recriado (apague `instance/erp.db` e rode `init-db`/`demo`); em produção, faça backup e adicione as colunas.
+## Banco de dados: migrações (Alembic)
+A estrutura do banco muda por **migrações**, na pasta `migrations/versions/` (Flask-Migrate). O `init-db` roda a
+cada publicação e aplica as que faltam; num banco criado antes das migrações, ele completa tabelas e colunas como
+antes e marca o banco na migração inicial (`0001_inicial`), sem apagar nada.
+
+Para mudar um modelo (`erp/models.py`):
+1. Altere o modelo.
+2. `flask --app wsgi db migrate -m "o que mudou"` gera o arquivo em `migrations/versions/`. **Leia o arquivo**: o
+   Alembic não percebe renomeação (gera apagar + criar, perdendo os dados), então troque por `op.alter_column(...,
+   new_column_name=...)`. Coluna nova `nullable=False` em tabela com dados precisa de `server_default`.
+3. `flask --app wsgi init-db` aplica no seu banco; rode os testes e envie o arquivo junto com o modelo.
+
+O teste `tests/test_migracoes.py` falha se um modelo mudar sem migração. Outros comandos: `flask --app wsgi db
+current` (em que migração o banco está), `db history` e `db downgrade` (volta uma; em produção, só com backup).
+Os nomes das restrições seguem o padrão do PostgreSQL (`CONVENCAO_NOMES` em `erp/models.py`), então uma migração pode
+removê-las pelo nome. No SQLite antigo elas não têm nome: se uma migração precisar disso, recrie o banco de testes
+(apague `instance/erp.db` e rode `init-db`/`demo`).
 
 ## Nota fiscal eletrônica (NF-e modelo 55)
 Adaptada do fiscal do site da DEPIS, agora com configuração e certificado por empresa:
@@ -158,8 +173,8 @@ bloqueio após 5 senhas erradas, CSP sem scripts embutidos.
 2. **Neon** (neon.tech): crie um projeto (região AWS us-east-2, Ohio) e copie a *connection string*
    (`postgresql://...neon.tech/neondb?sslmode=require`).
 3. **Render** (render.com): New > **Blueprint** > escolha o repositório. O `render.yaml` cria o serviço (plano gratuito),
-   gera `SECRET_KEY` e `ROTINAS_TOKEN` e pede o `DATABASE_URL`: cole a do Neon. A cada publicação o `init-db` cria
-   as tabelas e acrescenta colunas novas, sem apagar dados.
+   gera `SECRET_KEY` e `ROTINAS_TOKEN` e pede o `DATABASE_URL`: cole a do Neon. A cada publicação o `init-db` aplica
+   as migrações do banco que faltam, sem apagar dados.
    - **Não troque a `SECRET_KEY` depois**: ela cifra o certificado A1, o CSC e as chaves da Pluggy e do Google.
 4. **Primeiro acesso**: abra o endereço do Render, clique em "Criar conta" e crie a empresa e o dono. Com o banco
    vazio, esse cadastro fica aberto só até a primeira empresa existir; depois fecha (`CADASTRO_ABERTO=0`).
@@ -177,5 +192,4 @@ PostgreSQL (é o que o GitHub Actions faz).
 
 ## Ainda não tem (próximos passos)
 Emissão de boletos e DDA pela API de cobrança do próprio banco (precisa das credenciais de desenvolvedor do
-C6/Itaú), aviso da Pluggy por webhook (precisa do sistema num endereço público), retorno CNAB de boletos e migrações
-de banco (Alembic).
+C6/Itaú), aviso da Pluggy por webhook (precisa do sistema num endereço público) e retorno CNAB de boletos.

@@ -4,12 +4,14 @@ from datetime import timedelta
 import click
 from dotenv import load_dotenv
 from flask import Flask, render_template
+from flask_migrate import Migrate
 
 from erp.models import db
 from erp.util import brl, campo, qtd
 
 load_dotenv()
 
+PASTA_MIGRACOES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "migrations")
 
 CHAVE_FRACA = "troque-esta-chave-em-producao"
 
@@ -61,6 +63,9 @@ def create_app(config=None):
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)  # https e IP real atrás do Render
     os.makedirs(app.instance_path, exist_ok=True)
     db.init_app(app)
+    # flask --app wsgi db migrate -m "..." gera a migração de uma mudança nos modelos (veja o README)
+    # render_as_batch: o SQLite não altera colunas no lugar; no PostgreSQL vira o ALTER TABLE normal
+    Migrate(app, db, directory=PASTA_MIGRACOES, compare_type=True, render_as_batch=True)
 
     import erp.tenant  # noqa: F401  (liga o filtro por empresa)
     from erp import seguranca
@@ -107,11 +112,9 @@ def create_app(config=None):
 
     @app.cli.command("init-db")
     def init_db():
-        """Cria as tabelas e acrescenta as colunas novas de uma atualização (roda a cada publicação; não apaga nada)."""
-        from erp.migracao import atualizar_colunas
-        db.create_all()
-        novas = atualizar_colunas()
-        click.echo("Tabelas prontas." + (f" Colunas acrescentadas: {', '.join(novas)}." if novas else ""))
+        """Aplica as migrações pendentes (roda a cada publicação). Banco antigo, sem migrações: é atualizado e marcado."""
+        from erp.migracao import preparar_banco
+        click.echo(preparar_banco())
 
     @app.cli.command("criar-empresa")
     @click.option("--nome", prompt="Nome da empresa")
@@ -119,8 +122,9 @@ def create_app(config=None):
     @click.password_option(prompt="Senha do dono")
     def criar_empresa(nome, email, password):
         """Cria uma empresa e o usuário dono."""
+        from erp.migracao import preparar_banco
         from erp.views.auth import nova_empresa
-        db.create_all()
+        preparar_banco()
         _, erro = nova_empresa(nome, "Dono", email, password)
         click.echo(erro or f"Empresa criada. Entre com {email}.")
 
@@ -164,7 +168,8 @@ def create_app(config=None):
     def demo():
         """Cria a empresa de demonstração (demo@erp.local / demo12345) com produtos, compras e vendas."""
         from erp.demo import carregar
-        db.create_all()
+        from erp.migracao import preparar_banco
+        preparar_banco()
         click.echo(carregar())
 
     return app
