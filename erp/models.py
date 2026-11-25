@@ -3,10 +3,18 @@ empresa do usuário logado (filtro automático em erp/tenant.py)."""
 from datetime import datetime, timezone
 
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import String, event
+from sqlalchemy import MetaData, String, event
 from werkzeug.security import check_password_hash, generate_password_hash
 
-db = SQLAlchemy()
+# Nomes das restrições iguais aos que o PostgreSQL dava sozinho (bancos criados antes das migrações): assim uma
+# migração futura consegue apagar ou trocar uma restrição pelo nome, no banco novo e no antigo.
+CONVENCAO_NOMES = {
+    "ix": "ix_%(column_0_label)s",
+    "uq": "%(table_name)s_%(column_0_N_name)s_key",
+    "fk": "%(table_name)s_%(column_0_N_name)s_fkey",
+    "pk": "%(table_name)s_pkey",
+}
+db = SQLAlchemy(metadata=MetaData(naming_convention=CONVENCAO_NOMES))
 
 
 def agora_utc():
