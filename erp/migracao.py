@@ -4,7 +4,7 @@ preparar_banco() roda a cada publicação (flask --app wsgi init-db) e cobre os 
 - banco vazio: as migrações criam tudo;
 - banco já com migrações: aplica as que faltam;
 - banco criado antes das migrações (create_all + colunas acrescentadas): completa tabelas e colunas como era feito
-  antes (atualizar_colunas), confere que bate com a migração inicial e marca o banco nela; dali em diante, só
+  antes (atualizar_colunas) e os índices e restrições que faltam (completar_restricoes), confere que bate com a migração inicial e marca o banco nela; dali em diante, só
   migrações. Esse caminho só existe enquanto a migração inicial é a última; depois, o banco antigo precisa passar
   primeiro por esta versão do sistema (a mensagem de erro diz isso)."""
 from flask import current_app
@@ -100,6 +100,76 @@ def _faltando(diferencas):
     return faltam
 
 
+def _descrever(d):
+    """Uma diferença do Alembic em português, para a mensagem de erro."""
+    tipo, obj = d[0], d[1] if len(d) > 1 else None
+    if tipo == "add_table":
+        return f"tabela {obj.name}"
+    if tipo == "add_column":
+        return f"coluna {d[2]}.{d[3].name}"
+    tabela = getattr(getattr(obj, "table", None), "name", None) or getattr(getattr(obj, "parent", None), "name", "?")
+    colunas = ", ".join(c.name for c in getattr(obj, "columns", []))
+    nome = {"add_index": "índice", "add_constraint": "valor único", "add_fk": "chave estrangeira"}.get(tipo, tipo)
+    return f"{nome} em {tabela} ({colunas})"
+
+
+def completar_restricoes():
+    """Banco antigo: cria os índices, valores únicos e chaves estrangeiras dos modelos que faltam no banco.
+
+    Acontece com tabela que já existia antes do ERP (create_all não mexe nela e atualizar_colunas só acrescenta a
+    coluna). Tudo numa transação: se uma não puder ser criada (dados que a violam), nada muda e o erro diz qual.
+    Devolve os nomes criados."""
+    insp = inspect(db.engine)
+    existentes = set(insp.get_table_names())
+    criar = []
+    for tabela in db.metadata.sorted_tables:
+        if tabela.name not in existentes:
+            continue
+        unicos = {tuple(u["column_names"]) for u in insp.get_unique_constraints(tabela.name)}
+        indices = {tuple(i["column_names"]): bool(i["unique"]) for i in insp.get_indexes(tabela.name)}
+        fks = {tuple(f["constrained_columns"]) for f in insp.get_foreign_keys(tabela.name)}
+        for ix in tabela.indexes:
+            cols = tuple(c.name for c in ix.columns)
+            if cols not in indices and cols not in unicos:
+                criar.append((ix.name, f'CREATE {"UNIQUE " if ix.unique else ""}INDEX "{ix.name}" ON "{tabela.name}" '
+                                       f'({", ".join(chr(34) + c + chr(34) for c in cols)})'))
+        for uq in tabela.constraints:
+            if not isinstance(uq, UniqueConstraint):
+                continue
+            cols = tuple(c.name for c in uq.columns)
+            if cols in unicos or indices.get(cols):
+                continue
+            nome = f'{tabela.name}_{"_".join(cols)}_key'
+            criar.append((nome, f'ALTER TABLE "{tabela.name}" ADD CONSTRAINT "{nome}" UNIQUE '
+                                f'({", ".join(chr(34) + c + chr(34) for c in cols)})'))
+        for fk in tabela.foreign_key_constraints:
+            cols = tuple(fk.column_keys)
+            if cols in fks:
+                continue
+            alvo = fk.elements[0].target_fullname.split(".")[0]
+            refs = [e.target_fullname.split(".")[1] for e in fk.elements]
+            nome = f'{tabela.name}_{"_".join(cols)}_fkey'
+            criar.append((nome, f'ALTER TABLE "{tabela.name}" ADD CONSTRAINT "{nome}" FOREIGN KEY '
+                                f'({", ".join(chr(34) + c + chr(34) for c in cols)}) REFERENCES "{alvo}" '
+                                f'({", ".join(chr(34) + c + chr(34) for c in refs)})'))
+    if not criar:
+        return []
+    if db.engine.dialect.name == "sqlite":  # SQLite não acrescenta restrição a tabela pronta; só índice
+        criar = [c for c in criar if c[1].startswith("CREATE")]
+    with db.engine.connect() as con:
+        trans = con.begin()
+        for nome, sql in criar:
+            try:
+                con.execute(text(sql))
+            except Exception as e:
+                trans.rollback()
+                motivo = str(getattr(e, "orig", e)).splitlines()[0]
+                raise RuntimeError(f"Não consegui criar {nome} no banco antigo ({motivo}). Nada foi alterado: "
+                                   "confira os dados dessa tabela.") from e
+        trans.commit()
+    return [nome for nome, _ in criar]
+
+
 def preparar_banco():
     """Deixa o banco na última migração. Devolve uma frase para o terminal."""
     from flask_migrate import stamp, upgrade
@@ -119,13 +189,16 @@ def preparar_banco():
             f"com a migração {MIGRACAO_INICIAL} (ela marca o banco), depois esta.")
     db.create_all()
     novas = atualizar_colunas()
+    restricoes = completar_restricoes()
     from alembic.autogenerate import compare_metadata
     from alembic.migration import MigrationContext
     with db.engine.connect() as con:
         diferencas = compare_metadata(MigrationContext.configure(con), db.metadata)
     faltam = _faltando(diferencas)
     if faltam:  # sobra no banco (coluna antiga, índice a mais) não atrapalha; faltar algo, sim
-        raise RuntimeError(f"O banco antigo não bate com a migração inicial; confira à mão antes: {faltam}")
+        raise RuntimeError("O banco antigo não bate com a migração inicial; falta: "
+                           + "; ".join(_descrever(d) for d in faltam))
     stamp(revision=MIGRACAO_INICIAL)
     return ("Banco antigo marcado na migração inicial; daqui em diante, só migrações."
-            + (f" Colunas acrescentadas: {', '.join(novas)}." if novas else ""))
+            + (f" Colunas acrescentadas: {', '.join(novas)}." if novas else "")
+            + (f" Índices e restrições criados: {len(restricoes)}." if restricoes else ""))
