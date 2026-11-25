@@ -9,7 +9,7 @@ services:
     plan: free
     region: ohio             # perto do Neon us-east-2 (Ohio)
     buildCommand: pip install -r requirements.txt
-    # init-db a cada início: cria tabelas e acrescenta colunas novas (não apaga nada); 1 processo cabe nos 512 MB
+    # init-db a cada início: aplica as migrações do banco que faltam (não apaga nada); 1 processo cabe nos 512 MB
     startCommand: flask --app wsgi init-db && gunicorn wsgi:app --workers 1 --threads 8 --timeout 120
     healthCheckPath: /saude
     autoDeploy: true

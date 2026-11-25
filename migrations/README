@@ -1,0 +1,1 @@
+Migrações do banco (Alembic, via Flask-Migrate). Como criar uma: veja "Banco de dados: migrações" no README do projeto.
