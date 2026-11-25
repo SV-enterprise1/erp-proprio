@@ -67,6 +67,10 @@
         <a href="{{ url_for('cfg.usuarios') }}" class="{{ 'on' if ep == 'cfg.usuarios' }}">Usuários e permissões</a>
         <a href="{{ url_for('cfg.agenda') }}" class="{{ 'on' if ep == 'cfg.agenda' }}">Agenda Google (avisos)</a>
       {% endif %}
+      {% if u.pode("produtos") or u.pode("estoque") or u.pode("clientes") or u.pode("fornecedores") %}
+        {% if not u.pode("config") %}<span>Cadastros</span>{% endif %}
+        <a href="{{ url_for('imp.inicio') }}" class="{{ 'on' if ep.startswith('imp.') }}">Importar planilha</a>
+      {% endif %}
     </nav>
   </aside>
   <main class="conteudo">
