@@ -36,6 +36,9 @@ class TestMigracoes(unittest.TestCase):
         with db.engine.connect() as con:
             return con.execute(text("SELECT version_num FROM alembic_version")).scalar()
 
+    def _ultima(self):
+        return migracao._alembic().get_current_head()
+
     def _diferencas(self):
         with db.engine.connect() as con:
             return compare_metadata(MigrationContext.configure(con), db.metadata)
@@ -46,6 +49,23 @@ class TestMigracoes(unittest.TestCase):
         self.assertEqual(self._diferencas(), [])
         self.assertIn("em dia", migracao.preparar_banco())  # 2ª vez (cada publicação): nada a fazer
 
+    def test_banco_em_producao_recebe_a_migracao_nova_sem_perder_dados(self):
+        """Como o Neon: banco marcado na 0001, com uma OS, recebe a 0002 (orçamento da OS)."""
+        from flask_migrate import upgrade
+        upgrade(revision=migracao.MIGRACAO_INICIAL)
+        with db.engine.begin() as con:
+            con.execute(text("INSERT INTO empresa (nome, markup_padrao, imposto_venda, ativa, modulos) "
+                             "VALUES ('E', 60, 6, TRUE, '')"))
+            con.execute(text("INSERT INTO ordem_servico (empresa_id, numero, descricao, status, interna, aberta_em) "
+                             "VALUES (1, 1, 'Escada', 'aberta', FALSE, CURRENT_TIMESTAMP)"))
+        self.assertIn("0001_inicial →", migracao.preparar_banco())
+        self.assertEqual(self._versao(), self._ultima())
+        with db.engine.connect() as con:
+            self.assertEqual(con.execute(text("SELECT descricao, valor_venda FROM ordem_servico")).one(),
+                             ("Escada", None))
+        self.assertIn("os_taxa", inspect(db.engine).get_table_names())
+        self.assertEqual(self._diferencas(), [])
+
     def test_banco_antigo_e_marcado_sem_perder_dados(self):
         db.create_all()  # como o init-db fazia antes das migrações
         with db.engine.begin() as con:
@@ -54,14 +74,14 @@ class TestMigracoes(unittest.TestCase):
                              "VALUES ('Antiga', 30, 0, '')"))
         msg = migracao.preparar_banco()
         self.assertIn("empresa.ativa", msg)
-        self.assertEqual(self._versao(), migracao.MIGRACAO_INICIAL)
+        self.assertEqual(self._versao(), self._ultima())
         with db.engine.connect() as con:
             self.assertEqual(con.execute(text("SELECT nome FROM empresa")).scalar(), "Antiga")
         self.assertIn("em dia", migracao.preparar_banco())
 
-    def test_banco_antigo_depois_de_migracoes_novas_e_recusado(self):
+    def test_banco_antigo_com_migracao_de_dados_e_recusado(self):
         db.create_all()
-        with mock.patch.object(migracao, "MIGRACAO_INICIAL", "outra"):
+        with mock.patch.object(migracao, "SO_ESTRUTURA", {migracao.MIGRACAO_INICIAL}):
             with self.assertRaises(RuntimeError):
                 migracao.preparar_banco()
         self.assertNotIn("alembic_version", inspect(db.engine).get_table_names())
@@ -73,7 +93,7 @@ class TestMigracoes(unittest.TestCase):
             con.execute(text("ALTER TABLE usuario DROP CONSTRAINT usuario_email_key"))
         migracao.preparar_banco()
         self.assertIn(["email"], [u["column_names"] for u in inspect(db.engine).get_unique_constraints("usuario")])
-        self.assertEqual(self._versao(), migracao.MIGRACAO_INICIAL)
+        self.assertEqual(self._versao(), self._ultima())
 
     @unittest.skipUnless(NO_POSTGRES, "no SQLite não dá para acrescentar restrição a tabela pronta")
     def test_tabela_de_antes_do_erp_ganha_indices_e_restricoes(self):
@@ -86,7 +106,7 @@ class TestMigracoes(unittest.TestCase):
         migracao.atualizar_colunas()  # o init-db de antes das migrações
         msg = migracao.preparar_banco()
         self.assertIn("Índices e restrições criados", msg)
-        self.assertEqual(self._versao(), migracao.MIGRACAO_INICIAL)
+        self.assertEqual(self._versao(), self._ultima())
         faltam = [d for d in self._diferencas() if isinstance(d, tuple) and d[0].startswith("add_")]
         self.assertEqual(faltam, [])
         with db.engine.connect() as con:

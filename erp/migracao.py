@@ -4,9 +4,10 @@ preparar_banco() roda a cada publicação (flask --app wsgi init-db) e cobre os 
 - banco vazio: as migrações criam tudo;
 - banco já com migrações: aplica as que faltam;
 - banco criado antes das migrações (create_all + colunas acrescentadas): completa tabelas e colunas como era feito
-  antes (atualizar_colunas) e os índices e restrições que faltam (completar_restricoes), confere que bate com a migração inicial e marca o banco nela; dali em diante, só
-  migrações. Esse caminho só existe enquanto a migração inicial é a última; depois, o banco antigo precisa passar
-  primeiro por esta versão do sistema (a mensagem de erro diz isso)."""
+  antes (atualizar_colunas) e os índices e restrições que faltam (completar_restricoes), confere que bate com os
+  modelos e marca o banco na última migração; dali em diante, só migrações. Vale enquanto todas as migrações só
+  criam estrutura (SO_ESTRUTURA); com uma que mexe em dados, o banco antigo precisa passar antes por uma versão
+  anterior a ela (a mensagem de erro diz isso)."""
 from flask import current_app
 from sqlalchemy import UniqueConstraint, inspect, text
 
@@ -53,6 +54,10 @@ def atualizar_colunas():
 
 
 MIGRACAO_INICIAL = "0001_inicial"
+# Migrações que só criam estrutura (tabelas, colunas, índices), sem mexer em dados. Um banco antigo, de antes das
+# migrações, é completado pelos modelos e marcado na última; isso só vale se todas as migrações estiverem aqui.
+# Migração que transforma dados (preenche, converte, move) NÃO entra nesta lista.
+SO_ESTRUTURA = {"0001_inicial", "0002_orcamento_os"}
 
 
 def _alembic():
@@ -183,10 +188,12 @@ def preparar_banco():
             return f"Banco em dia (migração {depois})."
         return f"Migrações aplicadas: {antes or 'banco vazio'} → {depois}."
     # banco antigo, de antes das migrações
-    if ultima != MIGRACAO_INICIAL:
+    todas = {r.revision for r in _alembic().walk_revisions()}
+    if not todas <= SO_ESTRUTURA:
         raise RuntimeError(
-            "Este banco foi criado antes das migrações e o sistema já tem migrações novas. Publique antes a versão "
-            f"com a migração {MIGRACAO_INICIAL} (ela marca o banco), depois esta.")
+            "Este banco foi criado antes das migrações e o sistema já tem migrações que mexem em dados "
+            f"({', '.join(sorted(todas - SO_ESTRUTURA))}). Publique antes uma versão anterior a elas, que marca o "
+            "banco, depois esta.")
     db.create_all()
     novas = atualizar_colunas()
     restricoes = completar_restricoes()
@@ -196,9 +203,9 @@ def preparar_banco():
         diferencas = compare_metadata(MigrationContext.configure(con), db.metadata)
     faltam = _faltando(diferencas)
     if faltam:  # sobra no banco (coluna antiga, índice a mais) não atrapalha; faltar algo, sim
-        raise RuntimeError("O banco antigo não bate com a migração inicial; falta: "
+        raise RuntimeError("O banco antigo não bate com os modelos; falta: "
                            + "; ".join(_descrever(d) for d in faltam))
-    stamp(revision=MIGRACAO_INICIAL)
-    return ("Banco antigo marcado na migração inicial; daqui em diante, só migrações."
+    stamp(revision=ultima)
+    return (f"Banco antigo marcado na migração {ultima}; daqui em diante, só migrações."
             + (f" Colunas acrescentadas: {', '.join(novas)}." if novas else "")
             + (f" Índices e restrições criados: {len(restricoes)}." if restricoes else ""))

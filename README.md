@@ -37,6 +37,19 @@ ZIP com repetida, OFX do Itaú com vírgula e do C6 em XML), que também rodam n
   negativo, saldo que não bate com o kardex (com acerto pelo kardex), custo médio fora do normal (unidade errada)
   e itens parados há 6 meses.
 
+## Orçado × realizado por OS
+Na OS, botão **Orçado × realizado** (supervisor, gerente, dono e financeiro). Nada é fixo no sistema: tudo é digitado
+e editável em cada OS.
+- **Orçamento**: linhas de material, mão de obra (horas × valor da hora), serviços de terceiros e outros custos.
+- **Taxas**: quantas quiser, cada uma com nome, % e se incide **sobre o custo** (ex.: despesas administrativas) ou
+  **sobre a venda** (ex.: impostos, comissão). Dá para copiar as taxas de outra OS e ajustar.
+- **Margem desejada** e **valor de venda combinado**. Preço sugerido = custo com as taxas sobre o custo ÷ (1 − taxas
+  sobre a venda − margem). Sem valor combinado, vale o sugerido.
+- **Realizado**: o material retirado do almoxarifado entra sozinho (retiradas menos devoluções, pelo custo da
+  saída); horas trabalhadas, terceiros e outros custos são lançados na OS (ficam no diário de bordo).
+- **Comparação** por grupo (orçado, realizado, diferença e % do orçado), as mesmas taxas aplicadas ao realizado e o
+  resultado (venda − custos − taxas) com a margem orçada e a real.
+
 ## Compras, cotação e notas de fornecedor
 - **Toda compra é de uma OS** (para estoque, use a OS interna). Lista de orçamento colada → **cotação** com vários
   fornecedores → matriz com o menor preço de cada item, total por fornecedor, frete, prazo → **pedidos de compra**
@@ -110,6 +123,8 @@ Para mudar um modelo (`erp/models.py`):
    Alembic não percebe renomeação (gera apagar + criar, perdendo os dados), então troque por `op.alter_column(...,
    new_column_name=...)`. Coluna nova `nullable=False` em tabela com dados precisa de `server_default`.
 3. `flask --app wsgi init-db` aplica no seu banco; rode os testes e envie o arquivo junto com o modelo.
+4. Se a migração só cria estrutura (tabela, coluna, índice), acrescente o nome dela em `SO_ESTRUTURA`
+   (`erp/migracao.py`); se ela preenche ou converte dados, não acrescente.
 
 O teste `tests/test_migracoes.py` falha se um modelo mudar sem migração. Outros comandos: `flask --app wsgi db
 current` (em que migração o banco está), `db history` e `db downgrade` (volta uma; em produção, só com backup).
