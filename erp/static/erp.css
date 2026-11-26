@@ -159,3 +159,10 @@ code{background:#F2F4F8;padding:1px 5px;border-radius:4px;font-size:.85em}
 .alerta-txt{color:var(--verm)}
 label.bloco{display:flex;flex-direction:column;gap:4px;font-weight:600}label.bloco textarea{width:100%;font-weight:400}
 .secao{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:18px 0 8px}.secao small{text-transform:none;letter-spacing:0}
+.apontar{display:flex;flex-direction:column;gap:14px;max-width:560px}
+.apontar label{display:flex;flex-direction:column;gap:4px;font-weight:600}
+.apontar input,.apontar select{font-size:1.05rem;padding:12px;font-weight:400}
+.apontar .duas{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn.grande{padding:14px;font-size:1.1rem}
+.apontado{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.apontar .duas>label{min-width:0}.apontar input,.apontar select{width:100%;min-width:0;box-sizing:border-box}
