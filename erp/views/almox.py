@@ -86,6 +86,7 @@ def ver(oid):
                 flash("A OS já tem material lançado: encerre em vez de cancelar.", "erro")
             else:
                 o.status = "cancelada"
+                almox.liberar_reservas(o, autor())
                 almox.registrar(o, "cancelamento", "OS cancelada", autor())
                 db.session.commit()
         return redirect(url_for("almox.ver", oid=o.id))
@@ -94,8 +95,92 @@ def ver(oid):
         from erp.services import faturamento
         from erp.services.financeiro import FORMAS
         fat = {**faturamento.resumo(o), "formas": FORMAS, "hoje": hoje()}
+    from erp.services import anexos
     return render_template("os/ver.html", o=o, r=almox.resumo_os(o), diario=almox.diario(o), nomes=almox.STATUS_OS,
-                           fat=fat)
+                           fat=fat, tamanho=anexos.tamanho_legivel, pode_excluir_anexo=anexos.pode_excluir,
+                           reservas=almox.reservas_da_os(o), rotulo_produto=_rotulo,
+                           produtos=Produto.query.filter(Produto.ativo.is_(True)).order_by(Produto.nome).limit(2000).all()
+                           if o.status == "aberta" and (g.usuario.pode("os") or g.usuario.pode("almoxarifado")) else [],
+                           tem_material_orcado=any(i.grupo == "material" and i.produto_id for i in o.orcamento))
+
+
+@bp.post("/os/<int:oid>/reservas")
+@login_obrigatorio("os_ver")
+def reservas(oid):
+    from erp.services import orcamento
+    o = achar(OrdemServico, oid)
+    if not (g.usuario.pode("os") or g.usuario.pode("almoxarifado")):
+        flash("Seu usuário só consulta a OS.", "erro")
+        return redirect(url_for("almox.ver", oid=o.id))
+    acao = request.form.get("acao")
+    try:
+        if acao == "orcamento":
+            feitos, avisos = almox.reservar_do_orcamento(o, autor())
+            flash(f"{feitos} produto(s) reservado(s) do orçamento." + (" " + " ".join(avisos) if avisos else ""),
+                  "ok")
+        else:
+            p = orcamento.achar_produto(request.form.get("produto"))
+            if p is None:
+                raise almox.ErroAlmox("Escolha o produto da lista.")
+            q = Decimal(0) if acao == "liberar" else numero(request.form.get("quantidade"), MILESIMO)
+            almox.reservar(o, p, q, autor())
+            flash("Reserva liberada." if not q else "Material reservado.", "ok")
+        db.session.commit()
+    except almox.ErroAlmox as e:
+        db.session.rollback()
+        flash(str(e), "erro")
+    except ValueError:
+        db.session.rollback()
+        flash("Quantidade inválida.", "erro")
+    return redirect(url_for("almox.ver", oid=o.id) + "#reservas")
+
+
+@bp.post("/os/<int:oid>/anexos")
+@login_obrigatorio("os_ver")
+def anexos(oid):
+    from erp.models import OSAnexo
+    from erp.services import anexos as svc
+    o = achar(OrdemServico, oid)
+    try:
+        if request.form.get("acao") == "excluir":
+            svc.excluir(o, achar(OSAnexo, request.form.get("anexo", type=int) or 0), g.usuario)
+            flash("Anexo apagado.", "ok")
+        else:
+            if not (g.usuario.pode("os") or g.usuario.pode("almoxarifado")):
+                raise svc.ErroAnexo("Seu usuário só consulta a OS.")
+            arquivos = [a for a in request.files.getlist("arquivos") if a and a.filename]
+            if not arquivos:
+                raise svc.ErroAnexo("Escolha uma foto ou um arquivo.")
+            for arq in arquivos:
+                svc.anexar(o, arq.filename, arq.read(), request.form.get("descricao"), autor())
+            flash(f"{len(arquivos)} anexo(s) enviado(s).", "ok")
+        db.session.commit()
+    except svc.ErroAnexo as e:
+        db.session.rollback()
+        flash(str(e), "erro")
+    return redirect(url_for("almox.ver", oid=o.id) + "#anexos")
+
+
+@bp.get("/os/anexo/<int:aid>")
+@login_obrigatorio("os_ver")
+def anexo(aid):
+    from flask import Response
+
+    from erp.models import OSAnexo
+    from erp.services.anexos import EXIBIR
+    a = achar(OSAnexo, aid)
+    modo = "inline" if a.mime in EXIBIR and request.args.get("baixar") != "1" else "attachment"
+    from urllib.parse import quote
+    resp = Response(a.conteudo, mimetype=a.mime if a.mime in EXIBIR else "application/octet-stream")
+    resp.headers["Content-Disposition"] = f"{modo}; filename*=UTF-8''{quote(a.nome)}"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
+
+
+def _rotulo(p):
+    from erp.services.orcamento import rotulo_produto
+    return rotulo_produto(p)
 
 
 @bp.get("/os/<int:oid>/imprimir")
@@ -151,6 +236,70 @@ def saida():
                            abertas=almox.abertas(), retalhos=almox.retalhos(p) if p else [],
                            frac=almox.situacao_fracionada(p) if p else None,
                            colaboradores=Colaborador.query.filter_by(ativo=True).order_by(Colaborador.nome).all())
+
+
+@bp.route("/os/cronograma", methods=["GET", "POST"])
+@login_obrigatorio("os_ver")
+def cronograma():
+    from erp.services import cronograma as svc
+    if request.method == "POST":
+        if not g.usuario.pode("os"):
+            flash("Só o supervisor ou o gerente mudam a previsão.", "erro")
+        else:
+            o = achar(OrdemServico, request.form.get("os", type=int) or 0)
+            try:
+                svc.mudar_previsao(o, data(request.form.get("previsao")), autor())
+                db.session.commit()
+                flash(f"Previsão da OS {o.numero} atualizada.", "ok")
+            except (almox.ErroAlmox, ValueError) as e:
+                db.session.rollback()
+                flash(str(e) if isinstance(e, almox.ErroAlmox) else "Data inválida.", "erro")
+        return redirect(url_for("almox.cronograma", **{k: v for k, v in request.args.items()}))
+    semanas = min(max(request.args.get("semanas", 8, type=int), 1), 26)
+    capacidade = None
+    if (request.args.get("capacidade") or "").strip():
+        try:
+            capacidade = numero(request.args.get("capacidade"), MILESIMO)
+            capacidade = capacidade if capacidade > 0 else None
+        except ValueError:
+            capacidade = None
+    r = svc.montar(semanas, capacidade, (request.args.get("responsavel") or "").strip())
+    return render_template("os/cronograma.html", r=r, semanas=semanas, args=request.args,
+                           edita=g.usuario.pode("os"))
+
+
+@bp.get("/almoxarifado/corte")
+@login_obrigatorio()
+def corte():
+    from erp.services import corte as svc
+    from erp.services.orcamento import achar_produto
+    if not (g.usuario.pode("almoxarifado") or g.usuario.pode("os_ver")):
+        flash("Seu usuário não tem acesso a esta área.", "erro")
+        return redirect(url_for("painel.inicio"))
+    longos = (Produto.query.filter(Produto.ativo.is_(True), Produto.formato == "longo")
+              .order_by(Produto.nome).all())
+    a = request.args
+    plano, erro, p = None, None, None
+    serra = a.get("serra", "3")
+    sobra = a.get("sobra", "300")
+    if a.get("pecas"):
+        p = achar_produto(a.get("produto"))
+        try:
+            if p is None:
+                raise svc.ErroCorte("Escolha o material da lista (aço longo).")
+            try:
+                serra_mm, sobra_mm = int(Decimal(serra.replace(",", "."))), int(Decimal(sobra.replace(",", ".")))
+            except Exception:
+                raise svc.ErroCorte("Espessura do corte e sobra mínima em milímetros (ex.: 3 e 300).")
+            plano = svc.planejar(p, svc.ler_pecas(a.get("pecas")), serra_mm, sobra_mm,
+                                 usar_retalhos=a.get("retalhos", "1") == "1")
+        except svc.ErroCorte as e:
+            erro = str(e)
+    o = OrdemServico.query.filter_by(id=a.get("os", type=int)).first() if a.get("os", type=int) else None
+    return render_template("almox/corte.html", longos=longos, plano=plano, erro=erro, p=p, a=a, serra=serra,
+                           sobra=sobra, o=o, rotulo_produto=_rotulo,
+                           abertas=OrdemServico.query.filter_by(status="aberta").order_by(OrdemServico.numero.desc())
+                           .all())
 
 
 @bp.get("/almoxarifado/retalhos")

@@ -60,6 +60,23 @@ e editável em cada OS.
 - **Comparação** por grupo (orçado, realizado, diferença e % do orçado), as mesmas taxas aplicadas ao realizado e o
   resultado (venda − custos − taxas) com a margem orçada e a real.
 
+## Anexos, reservas, plano de corte e cronograma
+- **Anexos na OS**: fotos (direto da câmera do celular), desenhos (PDF, DWG, DXF), planilhas e documentos. Ficam no
+  banco (o disco do Render é temporário); fotos acima de 2000 px são reduzidas. 10 MB por arquivo, 150 MB por OS.
+  Supervisor, gerente, dono e almoxarife enviam; apaga o supervisor ou quem enviou, no mesmo dia.
+- **Orçamento → cotação**: a linha de material do orçamento pode apontar para um produto do cadastro (descrição,
+  unidade e custo se preenchem); "Gerar cotação de compra do material" cria a cotação da OS, por padrão só com o que
+  falta no estoque livre.
+- **Reserva de material**: separa saldo de um produto para uma OS (à mão ou "Reservar o material do orçamento"); as
+  outras OS só retiram o livre, a retirada da própria OS consome a reserva, e encerrar ou cancelar libera. Os saldos
+  do estoque mostram o reservado e o livre.
+- **Plano de corte** (Produção > Plano de corte): para aço longo, a partir da lista de peças, usa primeiro os
+  retalhos e depois barras inteiras para sobrar menos; mostra cada barra, sobras que viram retalho, perda,
+  aproveitamento e quantas barras comprar. Espessura do corte e sobra mínima são informadas a cada plano.
+- **Cronograma** (Produção > Cronograma): OS abertas por semana de entrega, atrasadas no topo, horas orçadas × feitas,
+  carga da semana e, com a capacidade informada, o aviso de semana acima da capacidade. O supervisor muda a previsão
+  ali mesmo.
+
 ## Apontamento de horas (celular)
 Menu Produção > **Apontar horas** (supervisor, gerente, dono e almoxarife), feito para usar no celular: OS aberta,
 quem trabalhou, horas (`2,5`, `2:30`, `2h30` ou `45min`), dia e o que foi feito. Cada apontamento vira custo

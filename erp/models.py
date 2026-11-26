@@ -532,6 +532,7 @@ class OrdemServico(DaEmpresa, db.Model):
     orcamento = db.relationship("OSOrcamentoItem", cascade="all, delete-orphan",
                                 order_by="(OSOrcamentoItem.grupo, OSOrcamentoItem.id)")
     taxas = db.relationship("OSTaxa", cascade="all, delete-orphan", order_by="OSTaxa.id")
+    anexos = db.relationship("OSAnexo", cascade="all, delete-orphan", order_by="OSAnexo.id.desc()")
     custos = db.relationship("OSCusto", cascade="all, delete-orphan", order_by="(OSCusto.data, OSCusto.id)")
     faturas = db.relationship("Lancamento", back_populates="os",
                               order_by="(Lancamento.vencimento, Lancamento.id)")
@@ -552,6 +553,23 @@ class OSEvento(DaEmpresa, db.Model):
     autor = db.Column(db.String(120), default="")
 
 
+class OSAnexo(DaEmpresa, db.Model):
+    """Arquivo da OS (foto, desenho, PDF). Fica no banco: o disco do servidor é apagado a cada publicação."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    nome = db.Column(db.String(160), nullable=False)
+    mime = db.Column(db.String(100), nullable=False)
+    tamanho = db.Column(db.Integer, nullable=False)  # bytes
+    descricao = db.Column(db.String(200), default="")
+    conteudo = db.deferred(db.Column(db.LargeBinary, nullable=False))  # só carrega quando baixa
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+
+    @property
+    def imagem(self):
+        return self.mime.startswith("image/") and self.mime != "image/heic"
+
+
 class OSOrcamentoItem(DaEmpresa, db.Model):
     """Linha do orçamento da OS: quanto se espera gastar (material, mão de obra, terceiros, outros)."""
     id = db.Column(db.Integer, primary_key=True)
@@ -561,6 +579,8 @@ class OSOrcamentoItem(DaEmpresa, db.Model):
     unidade = db.Column(db.String(6), default="")
     quantidade = db.Column(db.Numeric(14, 3), nullable=False)  # horas, na mão de obra
     valor_unitario = db.Column(db.Numeric(14, 4), nullable=False)  # valor da hora, na mão de obra
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"))  # material do cadastro (opcional)
+    produto = db.relationship("Produto")
 
 
 class OSTaxa(DaEmpresa, db.Model):
@@ -594,6 +614,20 @@ class Colaborador(DaEmpresa, db.Model):
     valor_hora = db.Column(db.Numeric(10, 2))  # custo da hora, para o apontamento (vazio = ainda não definido)
     ativo = db.Column(db.Boolean, default=True, nullable=False)
     __table_args__ = (db.UniqueConstraint("empresa_id", "nome"),)
+
+
+class ReservaMaterial(DaEmpresa, db.Model):
+    """Saldo de um produto separado para uma OS: as outras OS não conseguem retirar. Uma linha por OS e produto,
+    com o que ainda está reservado (a retirada para a própria OS vai consumindo)."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"), nullable=False, index=True)
+    quantidade = db.Column(db.Numeric(14, 3), nullable=False)
+    criada_em = db.Column(db.DateTime, default=agora_utc)
+    autor = db.Column(db.String(120), default="")
+    produto = db.relationship("Produto")
+    os = db.relationship("OrdemServico")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "os_id", "produto_id"),)
 
 
 class Retalho(DaEmpresa, db.Model):

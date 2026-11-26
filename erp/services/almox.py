@@ -5,8 +5,8 @@ normal)."""
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from erp.models import (Colaborador, Compra, MovimentoEstoque, OrdemServico, OSEvento, Produto, Retalho, agora_utc,
-                        db, proximo_numero)
+from erp.models import (Colaborador, Compra, MovimentoEstoque, OrdemServico, OSEvento, Produto, ReservaMaterial,
+                        Retalho, agora_utc, db, proximo_numero)
 from erp.services import estoque
 from erp.util import CENTAVO, MILESIMO, ZERO
 
@@ -62,6 +62,7 @@ def encerrar(o, autor=""):
     pendentes = Compra.query.filter(Compra.os_id == o.id, Compra.status.in_(("rascunho", "enviada"))).count()
     r = resumo_os(o)
     o.status, o.encerrada_em = "encerrada", agora_utc()
+    liberar_reservas(o, autor)
     registrar(o, "encerramento",
               f"OS encerrada. Consumo de material: R$ {r['custo_consumo']:.2f}".replace(".", ",")
               + (f". Atenção: {pendentes} pedido(s) de compra ainda em aberto." if pendentes else ""), autor)
@@ -188,6 +189,12 @@ def retirar(o, p, quantidade, quem, autor, gasto_devolvido=None, retalho=None, s
     if quantidade > Decimal(p.estoque or 0):
         raise ErroAlmox(f"Saldo insuficiente de {p.nome}: há {Decimal(p.estoque or 0).normalize():f} "
                         f"{p.unidade}. Se o saldo está errado, faça o ajuste (com motivo) antes.")
+    if retalho is None and quantidade > disponivel(p, o):
+        outras = (ReservaMaterial.query.filter(ReservaMaterial.produto_id == p.id, ReservaMaterial.os_id != o.id)
+                  .all())
+        donos = ", ".join(f"OS {r.os.numero} ({Decimal(r.quantidade).normalize():f})" for r in outras)
+        raise ErroAlmox(f"Só há {max(disponivel(p, o), ZERO).normalize():f} {p.unidade} livres de {p.nome}: "
+                        f"o resto está reservado para {donos}. Libere a reserva na outra OS, se for o caso.")
     if p.exige_troca:
         dev = Decimal(gasto_devolvido or 0)
         if dev < quantidade:
@@ -218,6 +225,14 @@ def retirar(o, p, quantidade, quem, autor, gasto_devolvido=None, retalho=None, s
         texto += f"; sobrou retalho de {comp.normalize():f} m" + (f" × {larg.normalize():f} m" if larg else "")
     if p.exige_troca:
         texto += "; item gasto devolvido"
+    r = reserva_de(o, p)
+    if r is not None:  # a retirada consome a reserva da própria OS
+        resta = Decimal(r.quantidade) - quantidade
+        if resta > 0:
+            r.quantidade = resta
+        else:
+            db.session.delete(r)
+        texto += "; da reserva da OS"
     registrar(o, "retirada", f"{texto} · retirado por {pessoa.nome}", autor)
     return m
 
@@ -273,6 +288,95 @@ def situacao_fracionada(p):
 
 
 # ---------- resumo da OS ----------
+# ---------- reserva de material ----------
+def reservado(p, exceto_os=None):
+    """Quanto do produto está reservado (para todas as OS, ou para as outras que não `exceto_os`)."""
+    q = db.session.query(db.func.coalesce(db.func.sum(ReservaMaterial.quantidade), 0)).filter(
+        ReservaMaterial.produto_id == p.id)
+    if exceto_os is not None:
+        q = q.filter(ReservaMaterial.os_id != exceto_os.id)
+    return Decimal(q.scalar() or 0)
+
+
+def disponivel(p, para_os=None):
+    """Saldo do produto que pode ir para `para_os`: o estoque menos o que está reservado para outras OS
+    (sem OS: o estoque menos todas as reservas)."""
+    return Decimal(p.estoque or 0) - reservado(p, para_os)
+
+
+def reserva_de(o, p):
+    return ReservaMaterial.query.filter_by(os_id=o.id, produto_id=p.id).first()
+
+
+def reservar(o, p, quantidade, autor=""):
+    """Define quanto do produto fica reservado para a OS (0 = libera). Só reserva o que está livre no estoque."""
+    exigir_aberta(o)
+    quantidade = Decimal(quantidade).quantize(MILESIMO, ROUND_HALF_UP)
+    if quantidade < 0:
+        raise ErroAlmox("A reserva não pode ser negativa.")
+    livre = disponivel(p, o)  # o estoque menos as reservas das outras OS (a desta pode ser refeita)
+    if quantidade > livre:
+        raise ErroAlmox(f"Só há {max(livre, ZERO).normalize():f} {p.unidade} livres de {p.nome_tecnico} "
+                        f"(estoque {Decimal(p.estoque or 0).normalize():f}, reservado para outras OS "
+                        f"{reservado(p, o).normalize():f}).")
+    r = reserva_de(o, p)
+    if quantidade == 0:
+        if r:
+            db.session.delete(r)
+            registrar(o, "reserva", f"Reserva liberada: {p.nome_tecnico}", autor)
+        return None
+    if r is None:
+        r = ReservaMaterial(os_id=o.id, produto_id=p.id, quantidade=quantidade, autor=(autor or "")[:120])
+        db.session.add(r)
+    else:
+        r.quantidade = quantidade
+    registrar(o, "reserva", f"Reservado: {p.nome_tecnico} · {quantidade.normalize():f} {p.unidade}", autor)
+    return r
+
+
+def liberar_reservas(o, autor=""):
+    reservas = ReservaMaterial.query.filter_by(os_id=o.id).all()
+    for r in reservas:
+        db.session.delete(r)
+    if reservas:
+        registrar(o, "reserva", f"Reservas liberadas ({len(reservas)} produto(s))", autor)
+    return len(reservas)
+
+
+def reservar_do_orcamento(o, autor=""):
+    """Reserva o material do orçamento (linhas com produto) que ainda não foi retirado, até o que estiver livre.
+    Devolve (reservados, avisos)."""
+    exigir_aberta(o)
+    pedir = {}
+    for i in o.orcamento:
+        if i.grupo == "material" and i.produto is not None:
+            pedir[i.produto] = pedir.get(i.produto, ZERO) + Decimal(i.quantidade)
+    if not pedir:
+        raise ErroAlmox("O orçamento não tem material ligado a produto do cadastro.")
+    feitos, avisos = 0, []
+    for p, q in pedir.items():
+        ja_retirado = -(db.session.query(db.func.coalesce(db.func.sum(MovimentoEstoque.quantidade), 0))
+                        .filter(MovimentoEstoque.os_id == o.id, MovimentoEstoque.produto_id == p.id,
+                                MovimentoEstoque.tipo.in_(("retirada", "devolucao_os"))).scalar() or 0)
+        falta = Decimal(q) - Decimal(ja_retirado)
+        if falta <= 0:
+            continue
+        livre = max(disponivel(p, o), ZERO)
+        quanto = min(falta, livre)
+        if quanto < falta:
+            avisos.append(f"{p.nome_tecnico}: reservado {quanto.normalize():f} de {falta.normalize():f} "
+                          f"{p.unidade} (o resto precisa ser comprado).")
+        if quanto > 0:
+            reservar(o, p, quanto, autor)
+            feitos += 1
+    return feitos, avisos
+
+
+def reservas_da_os(o):
+    return (ReservaMaterial.query.filter_by(os_id=o.id).join(Produto)
+            .order_by(Produto.nome).all())
+
+
 def resumo_os(o):
     """Materiais da OS: comprado para ela, retirado, devolvido, consumo líquido, custo e o saldo (o que sobrou no
     estoque do que foi comprado para a OS; negativo = veio do estoque geral)."""

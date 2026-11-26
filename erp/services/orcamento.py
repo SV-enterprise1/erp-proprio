@@ -9,6 +9,7 @@ as sobre a venda, ao valor de venda.
 
 Preço sugerido = custo com as taxas sobre o custo ÷ (1 − (taxas sobre a venda + margem desejada) / 100).
 Resultado = valor de venda − custo − taxas. No realizado, a receita é o valor faturado da OS, quando houver."""
+import re
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -70,8 +71,32 @@ def salvar_orcamento(o, f):
         raise ErroOrcamento(" ".join(erros))
 
 
+def rotulo_produto(p):
+    """Como o produto aparece no campo do orçamento (e é lido de volta por achar_produto)."""
+    return f"#{p.id} · {p.nome_tecnico}" + (f" ({p.codigo})" if p.codigo else "")
+
+
+def achar_produto(texto):
+    """'#12 · ...' (da lista), código ou nome exato. Devolve o Produto ou None."""
+    from erp.models import Produto
+    t = (texto or "").strip()
+    if not t:
+        return None
+    m = re.match(r"#(\d+)\b", t)
+    if m:
+        return Produto.query.filter_by(id=int(m.group(1))).first()
+    return (Produto.query.filter(Produto.codigo == t).first()
+            or Produto.query.filter(db.or_(db.func.lower(Produto.nome) == t.lower(),
+                                           db.func.lower(Produto.descricao_tecnica) == t.lower())).first())
+
+
 def _ler_item(o, item, f, prefixo, erros):
-    descricao = _texto(f.get(prefixo + "descricao"), 200)
+    texto_produto = (f.get(prefixo + "produto") or "").strip()
+    produto = achar_produto(texto_produto)
+    if texto_produto and produto is None:
+        erros.append(f"Produto \"{texto_produto[:60]}\" não encontrado no cadastro.")
+        return
+    descricao = _texto(f.get(prefixo + "descricao"), 200) or (produto.nome_tecnico[:200] if produto else "")
     if not descricao:
         if item is not None:
             db.session.delete(item)
@@ -80,9 +105,17 @@ def _ler_item(o, item, f, prefixo, erros):
     if grupo not in GRUPOS:
         erros.append(f"{descricao}: escolha o grupo.")
         return
+    if produto is not None and grupo != "material":
+        erros.append(f"{descricao}: só linha de material tem produto do cadastro.")
+        return
     try:
         qtd = _num(f.get(prefixo + "qtd"), MILESIMO, f"{descricao}, quantidade", Decimal(1))
-        valor = _num(f.get(prefixo + "valor"), QUATRO, f"{descricao}, valor unitário", ZERO)
+        valor_texto = (f.get(prefixo + "valor") or "").strip()
+        if not valor_texto and produto is not None:
+            from erp.services import estoque
+            valor = (estoque.custo_atual(produto) or ZERO).quantize(QUATRO)
+        else:
+            valor = _num(valor_texto, QUATRO, f"{descricao}, valor unitário", ZERO)
     except ErroOrcamento as e:
         erros.append(str(e))
         return
@@ -93,7 +126,8 @@ def _ler_item(o, item, f, prefixo, erros):
         item = OSOrcamentoItem(os_id=o.id)
         o.orcamento.append(item)
     item.grupo, item.descricao, item.quantidade, item.valor_unitario = grupo, descricao, qtd, valor
-    item.unidade = _texto(f.get(prefixo + "unidade"), 6).upper()
+    item.produto = produto
+    item.unidade = _texto(f.get(prefixo + "unidade"), 6).upper() or (produto.unidade if produto else "")
 
 
 def _ler_taxa(o, taxa, f, prefixo, erros):

@@ -30,12 +30,57 @@
 
 <div class="card"><h2>Materiais (saldo da OS)</h2>{% include "os/_materiais.html" %}</div>
 
+<div class="card" id="reservas"><h2>Material reservado</h2>
+  <p class="mute mb">O que está reservado fica separado para esta OS: as outras não conseguem retirar. A retirada para esta OS consome a reserva; encerrar ou cancelar a OS libera o resto.</p>
+  {% if reservas %}<div class="tabela mb"><table>
+    <thead><tr><th>Material</th><th class="num">Reservado</th><th class="num">Em estoque</th><th></th></tr></thead>
+    {% for x in reservas %}<tr><td>{{ x.produto.nome_tecnico }}</td><td class="num"><b>{{ x.quantidade|qtd }} {{ x.produto.unidade }}</b></td>
+      <td class="num mute">{{ x.produto.estoque|qtd }}</td>
+      <td>{% if produtos %}<form method="post" action="{{ url_for('almox.reservas', oid=o.id) }}">{{ csrf() }}<input type="hidden" name="produto" value="#{{ x.produto_id }}">
+        <button class="btn sec peq" name="acao" value="liberar">Liberar</button></form>{% endif %}</td></tr>{% endfor %}
+  </table></div>{% else %}<p class="mute mb">Nada reservado.</p>{% endif %}
+  {% if produtos %}
+  <form method="post" action="{{ url_for('almox.reservas', oid=o.id) }}" class="linha-form">{{ csrf() }}<input type="hidden" name="acao" value="reservar">
+    <label class="cresce">Material <input name="produto" list="produtos-reserva" required autocomplete="off" placeholder="nome ou código"></label>
+    <label>Quantidade <input name="quantidade" required size="7" inputmode="decimal"></label>
+    <button class="btn sec">Reservar</button>
+  </form>
+  <datalist id="produtos-reserva">{% for p in produtos %}<option value="{{ rotulo_produto(p) }}">{% endfor %}</datalist>
+  {% if tem_material_orcado %}<form method="post" action="{{ url_for('almox.reservas', oid=o.id) }}" class="mt">{{ csrf() }}
+    <button class="btn sec" name="acao" value="orcamento">Reservar o material do orçamento</button></form>{% endif %}
+  {% endif %}
+</div>
+
 <div class="card"><h2>Compras ligadas à OS</h2>
   <div class="tabela"><table>
     <thead><tr><th>Pedido</th><th>Fornecedor</th><th>Situação</th><th>NF</th></tr></thead>
     {% for c in r.compras %}<tr><td>{% if g.usuario.pode("compras_ver") %}<a href="{{ url_for('compras.ver', cid=c.id) }}">#{{ c.numero }}</a>{% else %}#{{ c.numero }}{% endif %}</td><td>{{ c.fornecedor.nome }}</td><td><span class="tag {{ c.status }}">{{ c.status }}</span></td><td>{{ c.nota }}</td></tr>
     {% else %}<tr><td colspan="4" class="mute">Nenhuma compra para esta OS.</td></tr>{% endfor %}
   </table></div>
+</div>
+
+<div class="card" id="anexos">
+  <h2>Anexos <small class="mute">· fotos, desenhos e documentos</small></h2>
+  {% if (g.usuario.pode("os") or g.usuario.pode("almoxarifado")) and o.status != 'cancelada' %}
+  <form method="post" action="{{ url_for('almox.anexos', oid=o.id) }}" enctype="multipart/form-data" class="linha-form mb">{{ csrf() }}
+    <label class="cresce">Arquivos <input type="file" name="arquivos" multiple required accept="image/*,.pdf,.dwg,.dxf,.xlsx,.docx,.txt,.zip,.heic"></label>
+    <label class="cresce">Descrição <input name="descricao" maxlength="200" placeholder="opcional (ex.: medidas no local)"></label>
+    <button class="btn">Enviar</button>
+  </form>
+  {% endif %}
+  {% if o.anexos %}
+  <div class="anexos">
+    {% for a in o.anexos %}<div class="anexo">
+      {% if a.imagem %}<a href="{{ url_for('almox.anexo', aid=a.id) }}" target="_blank"><img src="{{ url_for('almox.anexo', aid=a.id) }}" alt="{{ a.descricao or a.nome }}" loading="lazy"></a>
+      {% else %}<a class="arquivo" href="{{ url_for('almox.anexo', aid=a.id) }}" target="_blank">{{ a.nome.rsplit('.', 1)[-1]|upper }}</a>{% endif %}
+      <div><a href="{{ url_for('almox.anexo', aid=a.id, baixar=1) }}"><b>{{ a.nome }}</b></a>
+        {% if a.descricao %}<br>{{ a.descricao }}{% endif %}
+        <br><small class="mute">{{ a.criado_em|dt }} · {{ a.autor }} · {{ tamanho(a.tamanho) }}</small>
+        {% if pode_excluir_anexo(a, g.usuario) %}<form method="post" action="{{ url_for('almox.anexos', oid=o.id) }}">{{ csrf() }}<input type="hidden" name="anexo" value="{{ a.id }}">
+          <button class="btn perigo peq" name="acao" value="excluir" data-confirma="Apagar {{ a.nome }}?">Apagar</button></form>{% endif %}</div>
+    </div>{% endfor %}
+  </div>
+  {% else %}<p class="mute">Nenhum anexo ainda. Pelo celular, dá para tirar a foto na hora.</p>{% endif %}
 </div>
 
 {% if fat %}

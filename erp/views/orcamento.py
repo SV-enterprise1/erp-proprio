@@ -42,6 +42,18 @@ def ver(oid):
                     raise svc.ErroOrcamento(str(e))
                 flash("Proposta salva. Use Gerar PDF para baixar.", "ok")
                 ancora = "#proposta"
+            elif acao == "gerar_cotacao":
+                from erp.services import cotacao
+                if not g.usuario.pode("compras"):
+                    raise svc.ErroOrcamento("Só quem faz compras gera a cotação.")
+                try:
+                    c, n, avisos = cotacao.do_orcamento(o, autor(), so_falta=request.form.get("so_falta") == "1")
+                except cotacao.ErroCotacao as e:
+                    raise svc.ErroOrcamento(str(e))
+                db.session.commit()
+                flash(f"Cotação #{c.numero} gerada com {n} item(ns)." + (" " + " ".join(avisos) if avisos else ""),
+                      "ok")
+                return redirect(url_for("cot.ver", cid=c.id))
             elif acao == "usar_sugerido":
                 r = svc.calcular(o)
                 if r["sugerido"]:
@@ -70,7 +82,12 @@ def ver(oid):
             db.session.rollback()
             flash(str(e), "erro")
         return redirect(url_for("orc.ver", oid=o.id) + ancora)
+    from erp.models import Produto
     return render_template("os/orcamento.html", o=o, r=svc.calcular(o), grupos=svc.GRUPOS, bases=svc.BASES,
+                           produtos=Produto.query.filter(Produto.ativo.is_(True)).order_by(Produto.nome).limit(2000).all()
+                           if g.usuario.pode("os") else [], rotulo_produto=svc.rotulo_produto,
+                           pode_cotar=g.usuario.pode("compras"),
+                           tem_material=any(i.grupo == "material" for i in o.orcamento),
                            copiar_de=None if o.taxas else svc.ultima_com_taxas(o), hoje=hoje(),
                            edita=g.usuario.pode("os"), nomes=almox.STATUS_OS)
 

@@ -44,9 +44,10 @@
   <h2>Orçamento</h2>
   <p class="mute mb">Tudo aqui é editável. Para apagar uma linha ou uma taxa, deixe a descrição ou o nome em branco e salve.</p>
   <div class="tabela"><table>
-    <thead><tr><th>Grupo</th><th>Descrição</th><th>Un.</th><th class="num">Qtd / horas</th><th class="num">Valor unitário / hora</th><th class="num">Total</th></tr></thead>
+    <thead><tr><th>Grupo</th><th>Produto do cadastro <small class="mute">(material, opcional)</small></th><th>Descrição</th><th>Un.</th><th class="num">Qtd / horas</th><th class="num">Valor unitário / hora</th><th class="num">Total</th></tr></thead>
     {% for i in o.orcamento %}<tr>
       <td><select name="item_{{ i.id }}_grupo" {{ dis }}>{% for k, v in grupos.items() %}<option value="{{ k }}" {{ 'selected' if k == i.grupo }}>{{ v }}</option>{% endfor %}</select></td>
+      <td><input name="item_{{ i.id }}_produto" value="{{ rotulo_produto(i.produto) if i.produto else '' }}" list="produtos" autocomplete="off" {{ dis }}></td>
       <td><input name="item_{{ i.id }}_descricao" value="{{ i.descricao }}" maxlength="200" {{ dis }}></td>
       <td><input name="item_{{ i.id }}_unidade" value="{{ i.unidade }}" maxlength="6" size="4" {{ dis }}></td>
       <td><input name="item_{{ i.id }}_qtd" value="{{ i.quantidade|campo }}" size="7" {{ dis }}></td>
@@ -54,12 +55,15 @@
       <td class="num">{{ (i.quantidade * i.valor_unitario)|brl }}</td></tr>{% endfor %}
     {% if edita %}{% for n in range(4) %}<tr>
       <td><select name="novo_{{ n }}_grupo">{% for k, v in grupos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></td>
+      <td><input name="novo_{{ n }}_produto" list="produtos" autocomplete="off" placeholder="digite o nome ou código"></td>
       <td><input name="novo_{{ n }}_descricao" maxlength="200" placeholder="{{ ['ex.: Chapa 3/16 e perfis', 'ex.: Soldador (horas)', 'ex.: Pintura terceirizada', 'ex.: Frete e içamento'][n] }}"></td>
       <td><input name="novo_{{ n }}_unidade" maxlength="6" size="4"></td>
       <td><input name="novo_{{ n }}_qtd" size="7" placeholder="1"></td>
       <td><input name="novo_{{ n }}_valor" size="9" placeholder="0,00"></td><td></td></tr>{% endfor %}{% endif %}
   </table></div>
   <input type="hidden" name="novos" value="{{ 4 if edita else 0 }}">
+  <datalist id="produtos">{% for p in produtos %}<option value="{{ rotulo_produto(p) }}">{% endfor %}</datalist>
+  <p class="mute mt">Com o produto escolhido, descrição, unidade e valor (o custo atual) se preenchem sozinhos se ficarem vazios.</p>
 
   <h3 class="mt">Taxas</h3>
   <p class="mute mb">Sobre o custo (ex.: despesas administrativas) somam ao custo; sobre a venda (ex.: impostos, comissão) saem do valor de venda.</p>
@@ -91,6 +95,9 @@
 {% if edita %}
 <div class="barra-acoes mb">
   {% if r.sugerido and r.sugerido != o.valor_venda %}<form method="post">{{ csrf() }}<button class="btn sec" name="acao" value="usar_sugerido">Usar o preço sugerido ({{ r.sugerido|brl }}) como valor de venda</button></form>{% endif %}
+  {% if pode_cotar and o.status == 'aberta' and tem_material %}<form method="post" class="linha-form">{{ csrf() }}
+    <label class="check"><input type="checkbox" name="so_falta" value="1" checked> só o que falta no estoque</label>
+    <button class="btn sec" name="acao" value="gerar_cotacao">Gerar cotação de compra do material</button></form>{% endif %}
   {% if copiar_de %}<form method="post">{{ csrf() }}<input type="hidden" name="origem" value="{{ copiar_de.id }}">
     <button class="btn sec" name="acao" value="copiar_taxas">Copiar as taxas da OS {{ copiar_de.numero }} ({{ copiar_de.taxas|length }})</button></form>{% endif %}
 </div>
