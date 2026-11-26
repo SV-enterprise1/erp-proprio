@@ -50,6 +50,13 @@ e editável em cada OS.
 - **Comparação** por grupo (orçado, realizado, diferença e % do orçado), as mesmas taxas aplicadas ao realizado e o
   resultado (venda − custos − taxas) com a margem orçada e a real.
 
+## Margem por OS
+Menu Produção > **Margem por OS** (supervisor, gerente, dono e financeiro): todas as OS do período lado a lado, com
+receita (o faturado ou, sem faturamento, o valor de venda), custo orçado e realizado, % do orçado, resultado e margem
+real, com a margem orçada e o desvio em pontos percentuais. Filtros por período de abertura, situação, cliente, só
+com estouro de custo e OS internas; ordem pela pior margem, maior estouro ou menor resultado. Totais, agrupamento
+por cliente e planilha Excel. Os números são os mesmos do Orçado × realizado de cada OS.
+
 ## Faturamento da OS
 Na OS, bloco **Faturamento** (dono, gerente e financeiro; o financeiro passa a ver as OS). Gera as contas a receber
 do cliente, ligadas à OS, de uma vez ou em partes (sinal, medições, saldo): valor, prazos (`30/60/90`; vazio = à
