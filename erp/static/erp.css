@@ -166,3 +166,9 @@ label.bloco{display:flex;flex-direction:column;gap:4px;font-weight:600}label.blo
 .btn.grande{padding:14px;font-size:1.1rem}
 .apontado{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .apontar .duas>label{min-width:0}.apontar input,.apontar select{width:100%;min-width:0;box-sizing:border-box}
+.anexos{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.anexo{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+.anexo img,.anexo .arquivo{width:84px;height:84px;object-fit:cover;border-radius:8px;flex:none;background:var(--sky)}
+.anexo .arquivo{display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--navy)}
+.anexo div{min-width:0;overflow-wrap:anywhere}
+.anexo form{margin-top:6px}

@@ -36,7 +36,7 @@ def create_app(config=None):
         # quem pode criar empresa em /criar-conta (em produção, só o primeiro acesso, com o banco vazio)
         CADASTRO_ABERTO=os.getenv("CADASTRO_ABERTO", "0" if producao else "1") == "1",
         ROTINAS_TOKEN=os.getenv("ROTINAS_TOKEN", ""),  # senha do endereço que roda as rotinas de hora em hora
-        MAX_CONTENT_LENGTH=20 * 1024 * 1024,  # ZIP de XMLs e extratos
+        MAX_CONTENT_LENGTH=60 * 1024 * 1024,  # ZIP de XMLs, extratos e várias fotos de celular de uma vez
         NFE_PROVEDOR=os.getenv("NFE_PROVEDOR", "sefaz"),  # sefaz (direto, com o certificado de cada empresa) | api
         NFE_API_URL=os.getenv("NFE_API_URL", ""),
         NFE_API_TOKEN=os.getenv("NFE_API_TOKEN", ""),
@@ -103,6 +103,12 @@ def create_app(config=None):
             v = v - timedelta(hours=3)
             formato = formato if formato != "%d/%m/%Y" else "%d/%m/%Y %H:%M"
         return v.strftime(formato)
+
+    @app.errorhandler(413)
+    def _grande(e):
+        from flask import flash, redirect, request
+        flash("Envio grande demais (mais de 60 MB de uma vez). Mande menos fotos por vez.", "erro")
+        return redirect(request.referrer or "/")
 
     @app.errorhandler(400)
     @app.errorhandler(403)

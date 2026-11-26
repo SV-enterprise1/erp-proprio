@@ -532,6 +532,7 @@ class OrdemServico(DaEmpresa, db.Model):
     orcamento = db.relationship("OSOrcamentoItem", cascade="all, delete-orphan",
                                 order_by="(OSOrcamentoItem.grupo, OSOrcamentoItem.id)")
     taxas = db.relationship("OSTaxa", cascade="all, delete-orphan", order_by="OSTaxa.id")
+    anexos = db.relationship("OSAnexo", cascade="all, delete-orphan", order_by="OSAnexo.id.desc()")
     custos = db.relationship("OSCusto", cascade="all, delete-orphan", order_by="(OSCusto.data, OSCusto.id)")
     faturas = db.relationship("Lancamento", back_populates="os",
                               order_by="(Lancamento.vencimento, Lancamento.id)")
@@ -550,6 +551,23 @@ class OSEvento(DaEmpresa, db.Model):
     tipo = db.Column(db.String(15), nullable=False)
     texto = db.Column(db.String(500), default="")
     autor = db.Column(db.String(120), default="")
+
+
+class OSAnexo(DaEmpresa, db.Model):
+    """Arquivo da OS (foto, desenho, PDF). Fica no banco: o disco do servidor é apagado a cada publicação."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    nome = db.Column(db.String(160), nullable=False)
+    mime = db.Column(db.String(100), nullable=False)
+    tamanho = db.Column(db.Integer, nullable=False)  # bytes
+    descricao = db.Column(db.String(200), default="")
+    conteudo = db.deferred(db.Column(db.LargeBinary, nullable=False))  # só carrega quando baixa
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+
+    @property
+    def imagem(self):
+        return self.mime.startswith("image/") and self.mime != "image/heic"
 
 
 class OSOrcamentoItem(DaEmpresa, db.Model):

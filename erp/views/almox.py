@@ -94,8 +94,52 @@ def ver(oid):
         from erp.services import faturamento
         from erp.services.financeiro import FORMAS
         fat = {**faturamento.resumo(o), "formas": FORMAS, "hoje": hoje()}
+    from erp.services import anexos
     return render_template("os/ver.html", o=o, r=almox.resumo_os(o), diario=almox.diario(o), nomes=almox.STATUS_OS,
-                           fat=fat)
+                           fat=fat, tamanho=anexos.tamanho_legivel, pode_excluir_anexo=anexos.pode_excluir)
+
+
+@bp.post("/os/<int:oid>/anexos")
+@login_obrigatorio("os_ver")
+def anexos(oid):
+    from erp.models import OSAnexo
+    from erp.services import anexos as svc
+    o = achar(OrdemServico, oid)
+    try:
+        if request.form.get("acao") == "excluir":
+            svc.excluir(o, achar(OSAnexo, request.form.get("anexo", type=int) or 0), g.usuario)
+            flash("Anexo apagado.", "ok")
+        else:
+            if not (g.usuario.pode("os") or g.usuario.pode("almoxarifado")):
+                raise svc.ErroAnexo("Seu usuário só consulta a OS.")
+            arquivos = [a for a in request.files.getlist("arquivos") if a and a.filename]
+            if not arquivos:
+                raise svc.ErroAnexo("Escolha uma foto ou um arquivo.")
+            for arq in arquivos:
+                svc.anexar(o, arq.filename, arq.read(), request.form.get("descricao"), autor())
+            flash(f"{len(arquivos)} anexo(s) enviado(s).", "ok")
+        db.session.commit()
+    except svc.ErroAnexo as e:
+        db.session.rollback()
+        flash(str(e), "erro")
+    return redirect(url_for("almox.ver", oid=o.id) + "#anexos")
+
+
+@bp.get("/os/anexo/<int:aid>")
+@login_obrigatorio("os_ver")
+def anexo(aid):
+    from flask import Response
+
+    from erp.models import OSAnexo
+    from erp.services.anexos import EXIBIR
+    a = achar(OSAnexo, aid)
+    modo = "inline" if a.mime in EXIBIR and request.args.get("baixar") != "1" else "attachment"
+    from urllib.parse import quote
+    resp = Response(a.conteudo, mimetype=a.mime if a.mime in EXIBIR else "application/octet-stream")
+    resp.headers["Content-Disposition"] = f"{modo}; filename*=UTF-8''{quote(a.nome)}"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
 
 
 @bp.get("/os/<int:oid>/imprimir")
