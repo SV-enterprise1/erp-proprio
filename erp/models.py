@@ -591,6 +591,7 @@ class Colaborador(DaEmpresa, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     nome = db.Column(db.String(120), nullable=False)
     setor = db.Column(db.String(60), default="")
+    valor_hora = db.Column(db.Numeric(10, 2))  # custo da hora, para o apontamento (vazio = ainda não definido)
     ativo = db.Column(db.Boolean, default=True, nullable=False)
     __table_args__ = (db.UniqueConstraint("empresa_id", "nome"),)
 

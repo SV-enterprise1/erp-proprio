@@ -57,7 +57,7 @@ MIGRACAO_INICIAL = "0001_inicial"
 # Migrações que só criam estrutura (tabelas, colunas, índices), sem mexer em dados. Um banco antigo, de antes das
 # migrações, é completado pelos modelos e marcado na última; isso só vale se todas as migrações estiverem aqui.
 # Migração que transforma dados (preenche, converte, move) NÃO entra nesta lista.
-SO_ESTRUTURA = {"0001_inicial", "0002_orcamento_os", "0003_faturamento_os", "0004_proposta_os"}
+SO_ESTRUTURA = {"0001_inicial", "0002_orcamento_os", "0003_faturamento_os", "0004_proposta_os", "0005_valor_hora"}
 
 
 def _alembic():

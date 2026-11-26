@@ -60,6 +60,14 @@ e editável em cada OS.
 - **Comparação** por grupo (orçado, realizado, diferença e % do orçado), as mesmas taxas aplicadas ao realizado e o
   resultado (venda − custos − taxas) com a margem orçada e a real.
 
+## Apontamento de horas (celular)
+Menu Produção > **Apontar horas** (supervisor, gerente, dono e almoxarife), feito para usar no celular: OS aberta,
+quem trabalhou, horas (`2,5`, `2:30`, `2h30` ou `45min`), dia e o que foi feito. Cada apontamento vira custo
+realizado de mão de obra na OS (entra no orçado × realizado e na margem) e fica no diário da OS. O **valor da hora**
+fica no cadastro de cada colaborador (editável na mesma tela por supervisor, gerente e dono, que também podem
+informar outro valor num apontamento); o almoxarife aponta sem ver valores, até 7 dias para trás, e apaga só o
+próprio apontamento do dia.
+
 ## Proposta para o cliente (PDF)
 No **Orçado × realizado** da OS, bloco **Proposta para o cliente**: escopo do fornecimento, prazo de entrega,
 condições de pagamento, validade (dias), garantia e observações, todos livres e salvos na OS. **Gerar PDF** monta a

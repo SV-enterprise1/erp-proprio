@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block titulo %}Apontar horas{% endblock %}
+{% block conteudo %}
+<form method="post" class="card apontar">{{ csrf() }}<input type="hidden" name="acao" value="apontar">
+  {% if not abertas %}<p class="mute">Nenhuma OS aberta para apontar.</p>{% else %}
+  <label>OS
+    <select name="os" required>
+      <option value="">Escolha a OS</option>
+      {% for o in abertas %}<option value="{{ o.id }}" {{ 'selected' if os_escolhida == o.id }}>{{ o.numero }} · {{ o.descricao[:60] }}{% if o.cliente %} · {{ o.cliente.nome[:30] }}{% endif %}</option>{% endfor %}
+    </select></label>
+  <label>Quem trabalhou
+    <input name="colaborador" list="colaboradores" value="{{ colab_escolhido }}" required maxlength="120" autocomplete="off" placeholder="nome do colaborador"></label>
+  <datalist id="colaboradores">{% for c in colaboradores %}<option value="{{ c.nome }}">{% endfor %}</datalist>
+  <div class="duas">
+    <label>Horas <input name="horas" required inputmode="decimal" placeholder="2,5 ou 2:30"></label>
+    <label>Dia <input type="date" name="data" value="{{ hoje.isoformat() }}" max="{{ hoje.isoformat() }}"></label>
+  </div>
+  <label>O que foi feito <input name="descricao" maxlength="200" placeholder="ex.: soldagem da base (opcional)"></label>
+  {% if custos %}<label>Valor da hora (R$) <input name="valor" inputmode="decimal" placeholder="vazio = o do cadastro do colaborador"></label>{% endif %}
+  <button class="btn grande">Apontar</button>
+  {% endif %}
+</form>
+
+<div class="card">
+  <h2>Meus apontamentos de hoje</h2>
+  {% for c in do_dia %}<div class="apontado">
+    <div><b>OS {{ numeros.get(c.os_id, '') }}</b> · {{ c.colaborador }} · <b>{{ c.quantidade|qtd }} h</b>
+      <br><small class="mute">{{ c.data|dt }} · {{ c.descricao }}</small></div>
+    {% if pode_excluir(c, g.usuario) %}<form method="post">{{ csrf() }}<input type="hidden" name="acao" value="excluir"><input type="hidden" name="custo" value="{{ c.id }}">
+      <button class="btn perigo peq" data-confirma="Apagar este apontamento?">Apagar</button></form>{% endif %}
+  </div>{% else %}<p class="mute">Nada apontado hoje.</p>{% endfor %}
+</div>
+
+{% if custos %}
+<form method="post" class="card" id="valores">{{ csrf() }}<input type="hidden" name="acao" value="valores">
+  <h2>Valor da hora por colaborador</h2>
+  <p class="mute mb">Usado em cada apontamento. Quem aponta pelo celular não vê estes valores.</p>
+  <div class="tabela"><table>
+    <thead><tr><th>Colaborador</th><th>Setor</th><th class="num">Valor da hora (R$)</th></tr></thead>
+    {% for c in colaboradores %}<tr><td>{{ c.nome }}</td><td class="mute">{{ c.setor }}</td>
+      <td><input name="valor_{{ c.id }}" value="{{ c.valor_hora|campo if c.valor_hora is not none else '' }}" inputmode="decimal" size="8" placeholder="sem valor"></td></tr>
+    {% else %}<tr><td colspan="3" class="mute">Nenhum colaborador ainda.</td></tr>{% endfor %}
+  </table></div>
+  {% if colaboradores %}<button class="btn mt">Salvar valores</button>{% endif %}
+</form>
+<form method="post" class="card linha-form">{{ csrf() }}<input type="hidden" name="acao" value="colaborador">
+  <label class="cresce">Novo colaborador <input name="nome" required maxlength="120"></label>
+  <label>Setor <input name="setor" maxlength="60" size="10"></label>
+  <label>Valor da hora <input name="valor_novo" inputmode="decimal" size="8"></label>
+  <button class="btn sec">Cadastrar</button>
+</form>
+{% endif %}
+{% endblock %}
