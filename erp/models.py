@@ -579,6 +579,8 @@ class OSOrcamentoItem(DaEmpresa, db.Model):
     unidade = db.Column(db.String(6), default="")
     quantidade = db.Column(db.Numeric(14, 3), nullable=False)  # horas, na mão de obra
     valor_unitario = db.Column(db.Numeric(14, 4), nullable=False)  # valor da hora, na mão de obra
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"))  # material do cadastro (opcional)
+    produto = db.relationship("Produto")
 
 
 class OSTaxa(DaEmpresa, db.Model):

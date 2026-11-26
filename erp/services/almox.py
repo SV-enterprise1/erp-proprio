@@ -273,6 +273,11 @@ def situacao_fracionada(p):
 
 
 # ---------- resumo da OS ----------
+def disponivel(p, para_os=None):
+    """Saldo do produto que pode ir para `para_os`: o estoque menos o que está reservado para outras OS."""
+    return Decimal(p.estoque or 0)
+
+
 def resumo_os(o):
     """Materiais da OS: comprado para ela, retirado, devolvido, consumo líquido, custo e o saldo (o que sobrou no
     estoque do que foi comprado para a OS; negativo = veio do estoque geral)."""

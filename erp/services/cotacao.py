@@ -24,7 +24,7 @@ def nova(o, autor=""):
 
 
 def incluir(c, p, quantidade):
-    item = next((i for i in c.itens if i.produto_id == p.id), None)
+    item = next((i for i in c.itens if i.produto is p or (p.id and i.produto_id == p.id)), None)
     if item:
         item.quantidade = Decimal(item.quantidade) + Decimal(quantidade)
     else:
@@ -209,3 +209,42 @@ def texto_para_ia(c):
                             f"R$ {v['total']:.2f}" for fid, v in l["precos"].items() if fid in nomes) or "sem preço"
         linhas.append(f"- {Decimal(i.quantidade).normalize():f} {i.produto.unidade} {i.produto.nome_tecnico}: {ofertas}")
     return "\n".join(linhas)
+
+
+def do_orcamento(o, autor="", so_falta=True):
+    """Cotação de compra a partir das linhas de material do orçamento da OS.
+
+    Linha ligada a produto entra direto; sem produto, o sistema tenta achar pela descrição (como na lista colada).
+    Com so_falta, compra só o que falta: a quantidade orçada menos o que está disponível no estoque para esta OS.
+    Devolve (cotação, incluídos, avisos). Levanta ErroCotacao se nada entrar."""
+    from erp.services import almox as svc_almox
+    linhas = [i for i in o.orcamento if i.grupo == "material" and Decimal(i.quantidade) > 0]
+    if not linhas:
+        raise ErroCotacao("O orçamento desta OS não tem linhas de material.")
+    produtos = Produto.query.filter(Produto.ativo.is_(True)).all()
+    pedir, avisos = {}, []
+    for i in linhas:
+        p = i.produto
+        if p is None:
+            cands = correspondencia.candidatos(i.descricao, produtos=produtos)
+            p = correspondencia.automatico(cands) or (cands[0][0] if cands and cands[0][1] >= 0.6 else None)
+            if p is None:
+                avisos.append(f"\"{i.descricao}\": sem produto no cadastro (escolha o produto na linha do orçamento).")
+                continue
+        pedir[p] = pedir.get(p, Decimal(0)) + Decimal(i.quantidade)
+    itens = []
+    for p, q in pedir.items():
+        if so_falta:
+            livre = max(svc_almox.disponivel(p, o), Decimal(0))
+            if livre >= q:
+                avisos.append(f"{p.nome_tecnico}: o estoque disponível ({livre.normalize():f} {p.unidade}) já cobre.")
+                continue
+            q = q - livre
+        itens.append((p, q))
+    if not itens:
+        raise ErroCotacao("Nada a comprar: " + " ".join(avisos) if avisos else "Nada a comprar.")
+    c = nova(o, autor)
+    for p, q in itens:
+        incluir(c, p, q)
+    svc_almox.registrar(o, "cotacao", f"Cotação #{c.numero} gerada do orçamento ({len(itens)} item(ns))", autor)
+    return c, len(itens), avisos
