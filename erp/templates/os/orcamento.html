@@ -96,6 +96,25 @@
 </div>
 {% endif %}
 
+<form method="post" class="card" id="proposta">{{ csrf() }}
+  <div class="barra-acoes"><h2>Proposta para o cliente</h2><span class="esp"></span>
+    {% if o.cliente and not o.interna %}<a class="btn sec" href="{{ url_for('orc.proposta_pdf', oid=o.id) }}" target="_blank">Gerar PDF</a>{% endif %}</div>
+  {% if o.interna or not o.cliente %}<p class="mute">OS interna ou sem cliente: não tem proposta.</p>{% else %}
+  <p class="mute mb">Vai no PDF: dados da empresa e de {{ o.cliente.nome }}, o objeto ({{ o.descricao }}), o valor de venda {{ r.venda|brl if r.venda else '(defina acima)' }} e os textos abaixo. Custos, taxas e margem não aparecem.
+    {% if o.proposta_emitida_em %}Última gerada em {{ o.proposta_emitida_em|dt }}.{% endif %}</p>
+  <label class="bloco">Escopo do fornecimento
+    <textarea name="proposta_escopo" rows="6" maxlength="8000" placeholder="ex.: Fabricação e montagem de escada metálica com guarda-corpo, em perfis ASTM A36, pintura em esmalte sintético..." {{ dis }}>{{ o.proposta_escopo or '' }}</textarea></label>
+  <div class="campos mt">
+    <label>Prazo de entrega <input name="proposta_prazo" value="{{ o.proposta_prazo or '' }}" maxlength="120" placeholder="ex.: 20 dias úteis após o aceite" {{ dis }}></label>
+    <label>Condições de pagamento <input name="proposta_pagamento" value="{{ o.proposta_pagamento or '' }}" maxlength="200" placeholder="ex.: 30% no aceite e 70% na entrega" {{ dis }}></label>
+    <label>Validade (dias) <input name="proposta_validade" value="{{ o.proposta_validade or '' }}" size="5" placeholder="ex.: 15" {{ dis }}></label>
+    <label>Garantia <input name="proposta_garantia" value="{{ o.proposta_garantia or '' }}" maxlength="200" placeholder="ex.: 12 meses contra defeitos de fabricação" {{ dis }}></label>
+    <label class="largo">Observações <textarea name="proposta_obs" rows="3" maxlength="4000" {{ dis }}>{{ o.proposta_obs or '' }}</textarea></label>
+  </div>
+  {% if edita %}<div class="barra-acoes mt"><button class="btn" name="acao" value="salvar_proposta">Salvar proposta</button></div>{% endif %}
+  {% endif %}
+</form>
+
 <div class="card" id="realizado">
   <h2>Custos realizados</h2>
   <p class="mute mb">O material retirado do almoxarifado entra sozinho. Aqui ficam horas trabalhadas, serviços de terceiros, material comprado fora do estoque e outros custos.</p>

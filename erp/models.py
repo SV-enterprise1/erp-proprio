@@ -519,6 +519,14 @@ class OrdemServico(DaEmpresa, db.Model):
     # orçamento: o preço combinado com o cliente e a margem desejada (vazios = ainda não definidos)
     valor_venda = db.Column(db.Numeric(14, 2))
     margem_desejada = db.Column(db.Numeric(6, 2))  # % sobre a venda, só para o preço sugerido
+    # proposta para o cliente (PDF): textos livres, todos editáveis
+    proposta_escopo = db.Column(db.Text, default="")
+    proposta_prazo = db.Column(db.String(120), default="")
+    proposta_pagamento = db.Column(db.String(200), default="")
+    proposta_validade = db.Column(db.Integer)  # dias
+    proposta_garantia = db.Column(db.String(200), default="")
+    proposta_obs = db.Column(db.Text, default="")
+    proposta_emitida_em = db.Column(db.DateTime)
     cliente = db.relationship("Cliente")
     eventos = db.relationship("OSEvento", cascade="all, delete-orphan", order_by="OSEvento.id")
     orcamento = db.relationship("OSOrcamentoItem", cascade="all, delete-orphan",

@@ -34,6 +34,14 @@ def ver(oid):
                 almox.registrar(o, "orcamento", "Orçamento atualizado", autor())
                 flash("Orçamento salvo.", "ok")
                 ancora = "#orcamento"
+            elif acao == "salvar_proposta":
+                from erp.services import proposta
+                try:
+                    proposta.salvar(o, request.form)
+                except proposta.ErroProposta as e:
+                    raise svc.ErroOrcamento(str(e))
+                flash("Proposta salva. Use Gerar PDF para baixar.", "ok")
+                ancora = "#proposta"
             elif acao == "usar_sugerido":
                 r = svc.calcular(o)
                 if r["sugerido"]:
@@ -118,3 +126,23 @@ def margem():
     return render_template("os/margem.html", r=r, de=de, ate=ate, f=filtros, situacoes=svc_margem.SITUACOES,
                            ordens=svc_margem.ORDENS, nomes=almox.STATUS_OS,
                            clientes=Cliente.query.order_by(Cliente.nome).all())
+
+
+@bp.get("/os/<int:oid>/proposta.pdf")
+@login_obrigatorio()
+def proposta_pdf(oid):
+    from flask import Response
+
+    from erp.services import proposta
+    if not pode_ver():
+        flash("Seu usuário não tem acesso à proposta da OS.", "erro")
+        return redirect(url_for("painel.inicio"))
+    o = achar(OrdemServico, oid)
+    try:
+        conteudo = proposta.gerar_pdf(o, g.usuario.empresa, autor())
+    except proposta.ErroProposta as e:
+        flash(str(e), "erro")
+        return redirect(url_for("orc.ver", oid=o.id) + "#proposta")
+    db.session.commit()
+    return Response(conteudo, mimetype="application/pdf",
+                    headers={"Content-Disposition": f"inline; filename=proposta_os_{o.numero}.pdf"})
