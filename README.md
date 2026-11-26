@@ -50,6 +50,12 @@ e editável em cada OS.
 - **Comparação** por grupo (orçado, realizado, diferença e % do orçado), as mesmas taxas aplicadas ao realizado e o
   resultado (venda − custos − taxas) com a margem orçada e a real.
 
+## Proposta para o cliente (PDF)
+No **Orçado × realizado** da OS, bloco **Proposta para o cliente**: escopo do fornecimento, prazo de entrega,
+condições de pagamento, validade (dias), garantia e observações, todos livres e salvos na OS. **Gerar PDF** monta a
+proposta com os dados da empresa (da configuração fiscal, se preenchida), do cliente, o objeto, o valor de venda e as
+condições, com espaço para o aceite. Custos, taxas e margem nunca aparecem. A geração fica no diário da OS.
+
 ## Margem por OS
 Menu Produção > **Margem por OS** (supervisor, gerente, dono e financeiro): todas as OS do período lado a lado, com
 receita (o faturado ou, sem faturamento, o valor de venda), custo orçado e realizado, % do orçado, resultado e margem
