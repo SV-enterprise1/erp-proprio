@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block titulo %}Margem por OS{% endblock %}
+{% block conteudo %}
+{% set t = r.total %}
+<form method="get" class="card linha-form">
+  <label>Abertas de <input type="date" name="de" value="{{ de.isoformat() }}"></label>
+  <label>até <input type="date" name="ate" value="{{ ate.isoformat() }}"></label>
+  <label>Situação <select name="situacao">{% for k, v in situacoes.items() %}<option value="{{ k }}" {{ 'selected' if f.situacao == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Cliente <select name="cliente"><option value="">Todos</option>{% for c in clientes %}<option value="{{ c.id }}" {{ 'selected' if f.cliente_id == c.id }}>{{ c.nome }}</option>{% endfor %}</select></label>
+  <label>Ordem <select name="ordem">{% for k, v in ordens.items() %}<option value="{{ k }}" {{ 'selected' if f.ordem == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label class="check"><input type="checkbox" name="estouro" value="1" {{ 'checked' if f.so_estouro }}> Só com estouro de custo</label>
+  <label class="check"><input type="checkbox" name="internas" value="1" {{ 'checked' if f.internas }}> Incluir OS internas</label>
+  <button class="btn">Filtrar</button>
+  <button class="btn sec" name="planilha" value="1">Planilha</button>
+</form>
+
+<div class="grade g4 mb">
+  <div class="kpi"><small>Receita</small><b>{{ t.receita|brl }}</b><span class="mute">{{ t.quantas }} OS · faturado {{ t.faturado|brl }}</span></div>
+  <div class="kpi"><small>Custo realizado</small><b>{{ t.custo_real|brl }}</b><span class="mute">{% if t.consumido is not none %}{{ t.consumido|pct }} do orçado{% else %}sem orçamento{% endif %}</span></div>
+  <div class="kpi"><small>Resultado realizado</small><b class="{{ 'alerta' if t.resultado_real < 0 }}">{{ t.resultado_real|brl }}</b>
+    <span class="mute">{% if t.margem_real is not none %}margem {{ t.margem_real|pct }}{% if t.margem_orcada is not none %} · orçada {{ t.margem_orcada|pct }}{% endif %}{% endif %}</span></div>
+  <div class="kpi"><small>OS com estouro de custo</small><b class="{{ 'alerta' if t.estouradas }}">{{ t.estouradas }}</b>
+    <span class="mute">{% if t.sem_orcamento %}{{ t.sem_orcamento }} sem orçamento{% else %}todas com orçamento{% endif %}</span></div>
+</div>
+
+<div class="card">
+  <h2>OS</h2>
+  <div class="tabela"><table>
+    <thead><tr><th>OS</th><th>Cliente</th><th class="num">Receita</th><th class="num">Custo orçado</th><th class="num">Custo realizado</th>
+      <th class="num">% do orçado</th><th class="num">Resultado</th><th class="num">Margem real<br><small>orçada · desvio</small></th></tr></thead>
+    {% for x in r.linhas %}{% set o = x.os %}<tr>
+      <td><a href="{{ url_for('orc.ver', oid=o.id) }}"><b>{{ o.numero }}</b></a> {{ o.descricao }}
+        <br><small class="mute">{{ nomes[o.status] }}{% if x.sem_orcamento %} · sem orçamento{% endif %}{% if x.faturado %} · faturado {{ x.faturado|brl }}{% endif %}</small></td>
+      <td>{{ o.cliente.nome if o.cliente else 'interna' }}</td>
+      <td class="num">{{ x.receita|brl }}</td><td class="num">{{ x.custo_orcado|brl }}</td><td class="num">{{ x.custo_real|brl }}</td>
+      <td class="num {{ 'alerta-txt' if x.consumido and x.consumido > 100 }}">{{ x.consumido|pct if x.consumido is not none else '—' }}</td>
+      <td class="num {{ 'alerta-txt' if x.resultado_real < 0 }}">{{ x.resultado_real|brl }}</td>
+      <td class="num"><b class="{{ 'alerta-txt' if x.margem_real is not none and x.margem_real < 0 }}">{{ x.margem_real|pct if x.margem_real is not none else '—' }}</b>
+        {% if x.margem_orcada is not none %}<br><small class="{{ 'alerta-txt' if x.desvio is not none and x.desvio < 0 else 'mute' }}">{{ x.margem_orcada|pct }}{% if x.desvio is not none %} · {{ '+' if x.desvio > 0 }}{{ x.desvio|campo }} p.p.{% endif %}</small>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="8" class="mute">Nenhuma OS no período com esses filtros.</td></tr>{% endfor %}
+    {% if r.linhas %}<tfoot><tr><td colspan="2">Total · {{ t.quantas }} OS</td><td class="num">{{ t.receita|brl }}</td><td class="num">{{ t.custo_orcado|brl }}</td>
+      <td class="num">{{ t.custo_real|brl }}</td><td class="num">{{ t.consumido|pct if t.consumido is not none else '—' }}</td><td class="num">{{ t.resultado_real|brl }}</td>
+      <td class="num"><b>{{ t.margem_real|pct if t.margem_real is not none else '—' }}</b>{% if t.margem_orcada is not none %}<br><small class="mute">orçada {{ t.margem_orcada|pct }}</small>{% endif %}</td></tr></tfoot>{% endif %}
+  </table></div>
+  <p class="mute mt">Receita = valor faturado, ou o valor de venda enquanto não há faturamento. Abaixo da margem real: a margem orçada e o desvio (real − orçada, em pontos percentuais). OS sem orçamento não entram na margem orçada. Os números são os mesmos do Orçado × realizado de cada OS.</p>
+</div>
+
+{% if r.clientes|length > 1 %}
+<div class="card">
+  <h2>Por cliente</h2>
+  <div class="tabela"><table>
+    <thead><tr><th>Cliente</th><th class="num">OS</th><th class="num">Receita</th><th class="num">Custo realizado</th><th class="num">Resultado</th><th class="num">Margem real</th><th class="num">Com estouro</th></tr></thead>
+    {% for c in r.clientes %}<tr><td>{{ c.nome }}</td><td class="num">{{ c.quantas }}</td><td class="num">{{ c.receita|brl }}</td><td class="num">{{ c.custo_real|brl }}</td>
+      <td class="num {{ 'alerta-txt' if c.resultado_real < 0 }}">{{ c.resultado_real|brl }}</td><td class="num">{{ c.margem_real|pct if c.margem_real is not none else '—' }}</td>
+      <td class="num">{{ c.estouradas }}</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endif %}
+{% endblock %}

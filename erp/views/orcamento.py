@@ -85,3 +85,36 @@ def faturamento(oid):
         db.session.rollback()
         flash(str(e), "erro")
     return redirect(url_for("almox.ver", oid=o.id) + "#faturamento")
+
+
+@bp.get("/os/margem")
+@login_obrigatorio()
+def margem():
+    from flask import Response
+
+    from erp.models import Cliente
+    from erp.services import margem as svc_margem
+    from erp.util import data
+    if not pode_ver():
+        flash("Seu usuário não tem acesso aos custos das OS.", "erro")
+        return redirect(url_for("painel.inicio"))
+    de_padrao, ate_padrao = svc_margem.padrao_periodo(hoje())
+    try:
+        de = data(request.args.get("de"), de_padrao)
+        ate = data(request.args.get("ate"), ate_padrao)
+    except ValueError:
+        de, ate = de_padrao, ate_padrao
+    filtros = {"situacao": request.args.get("situacao") if request.args.get("situacao") in svc_margem.SITUACOES
+               else "todas",
+               "cliente_id": request.args.get("cliente", type=int),
+               "so_estouro": request.args.get("estouro") == "1",
+               "internas": request.args.get("internas") == "1",
+               "ordem": request.args.get("ordem") if request.args.get("ordem") in svc_margem.ORDENS else "margem"}
+    r = svc_margem.painel(de, ate, **filtros)
+    if request.args.get("planilha"):
+        return Response(svc_margem.planilha(r, de, ate),
+                        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": f"attachment; filename=margem_os_{de}_{ate}.xlsx"})
+    return render_template("os/margem.html", r=r, de=de, ate=ate, f=filtros, situacoes=svc_margem.SITUACOES,
+                           ordens=svc_margem.ORDENS, nomes=almox.STATUS_OS,
+                           clientes=Cliente.query.order_by(Cliente.nome).all())

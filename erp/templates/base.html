@@ -18,6 +18,7 @@
       <a href="{{ url_for('painel.inicio') }}" class="{{ 'on' if ep == 'painel.inicio' }}">Painel</a>
       {% if u.pode("os_ver") or u.pode("almoxarifado") %}<span>Produção</span>{% endif %}
       {% if u.pode("os_ver") %}<a href="{{ url_for('almox.lista') }}" class="{{ 'on' if ep in ('almox.lista','almox.ver','almox.imprimir','orc.ver') }}">Ordens de serviço</a>{% endif %}
+      {% if u.pode("os") or (u.pode("os_ver") and u.pode("financeiro")) %}<a href="{{ url_for('orc.margem') }}" class="{{ 'on' if ep == 'orc.margem' }}">Margem por OS</a>{% endif %}
       {% if u.pode("almoxarifado") %}<a href="{{ url_for('almox.saida') }}" class="{{ 'on' if ep == 'almox.saida' }}">Saída de material</a>{% endif %}
       {% if u.pode("vendas_ver") or u.pode("pdv") %}<span>Vendas</span>
         <a href="{{ url_for('vendas.lista') }}" class="{{ 'on' if ep in ('vendas.lista','vendas.ver') }}">Vendas e orçamentos</a>
