@@ -139,6 +139,8 @@ def alertas(dias=7, projecao=60):
             if acumulado < 0:
                 r["negativo_em"] = (linha["data"], acumulado)
                 break
+    from erp.services import faturamento
+    r["os_a_faturar"] = faturamento.a_faturar()
     r["quantos"] = (len(r["receber"]["vencidos"]) + len(r["pagar"]["vencidos"]) + len(r["pagar"]["hoje"])
-                    + r["notas_entrada"] + (1 if r["negativo_em"] else 0))
+                    + r["notas_entrada"] + (1 if r["negativo_em"] else 0) + len(r["os_a_faturar"]))
     return r

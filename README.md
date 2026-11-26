@@ -50,6 +50,14 @@ e editável em cada OS.
 - **Comparação** por grupo (orçado, realizado, diferença e % do orçado), as mesmas taxas aplicadas ao realizado e o
   resultado (venda − custos − taxas) com a margem orçada e a real.
 
+## Faturamento da OS
+Na OS, bloco **Faturamento** (dono, gerente e financeiro; o financeiro passa a ver as OS). Gera as contas a receber
+do cliente, ligadas à OS, de uma vez ou em partes (sinal, medições, saldo): valor, prazos (`30/60/90`; vazio = à
+vista), data, forma e nº da nota. O total faturado não passa do valor de venda do orçamento e respeita o limite de
+crédito do cliente. Parcela em aberto pode ser cancelada; a recebida, só depois de estornar a baixa. No orçado ×
+realizado, a receita realizada é o valor faturado. Os **alertas do financeiro** listam as OS encerradas sem faturar.
+A nota de serviço (NFS-e) ainda não é emitida pelo sistema: registre o número no campo NF.
+
 ## Compras, cotação e notas de fornecedor
 - **Toda compra é de uma OS** (para estoque, use a OS interna). Lista de orçamento colada → **cotação** com vários
   fornecedores → matriz com o menor preço de cada item, total por fornecedor, frete, prazo → **pedidos de compra**

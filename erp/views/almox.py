@@ -6,7 +6,7 @@ from flask import Blueprint, flash, g, redirect, render_template, request, url_f
 from erp.models import Cliente, Colaborador, OrdemServico, Produto, Retalho, db
 from erp.seguranca import login_obrigatorio
 from erp.services import almox
-from erp.util import MILESIMO, data, numero
+from erp.util import MILESIMO, data, hoje, numero
 from erp.views import achar, autor
 
 bp = Blueprint("almox", __name__)
@@ -72,7 +72,9 @@ def ver(oid):
             try:
                 almox.encerrar(o, autor())
                 db.session.commit()
-                flash(f"OS {o.numero} encerrada. O resumo de materiais está abaixo e pode ser impresso.", "ok")
+                flash(f"OS {o.numero} encerrada. O resumo de materiais está abaixo e pode ser impresso."
+                      + (" Falta faturar: veja o bloco Faturamento." if not o.interna and o.cliente_id
+                         and not o.faturas else ""), "ok")
             except almox.ErroAlmox as e:
                 flash(str(e), "erro")
         elif acao == "reabrir":
@@ -87,7 +89,13 @@ def ver(oid):
                 almox.registrar(o, "cancelamento", "OS cancelada", autor())
                 db.session.commit()
         return redirect(url_for("almox.ver", oid=o.id))
-    return render_template("os/ver.html", o=o, r=almox.resumo_os(o), diario=almox.diario(o), nomes=almox.STATUS_OS)
+    fat = None
+    if g.usuario.pode("financeiro"):
+        from erp.services import faturamento
+        from erp.services.financeiro import FORMAS
+        fat = {**faturamento.resumo(o), "formas": FORMAS, "hoje": hoje()}
+    return render_template("os/ver.html", o=o, r=almox.resumo_os(o), diario=almox.diario(o), nomes=almox.STATUS_OS,
+                           fat=fat)
 
 
 @bp.get("/os/<int:oid>/imprimir")

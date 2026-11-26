@@ -25,6 +25,9 @@
 <div class="card"><h2>Pendências</h2>
   <ul class="alerta-lista">
     <li>{% if a.notas_entrada %}<a href="{{ url_for('entrada.lista') }}"><b>{{ a.notas_entrada }}</b> nota(s) de fornecedor sem lançar</a> (o contas a pagar delas ainda não existe){% else %}Nenhuma nota de fornecedor esperando lançamento.{% endif %}</li>
+    <li>{% if a.os_a_faturar %}<b>{{ a.os_a_faturar|length }}</b> OS encerrada(s) sem faturar:
+      {% for x in a.os_a_faturar[:10] %}<a href="{{ url_for('almox.ver', oid=x.os.id) }}#faturamento">OS {{ x.os.numero }}</a> ({{ x.a_faturar|brl }}){{ ", " if not loop.last }}{% endfor %}{% if a.os_a_faturar|length > 10 %} e mais {{ a.os_a_faturar|length - 10 }}{% endif %}
+      {% else %}Nenhuma OS encerrada esperando faturamento.{% endif %}</li>
     <li>{% if a.extrato_pendente %}<a href="{{ url_for('banco.inicio') }}"><b>{{ a.extrato_pendente }}</b> movimento(s) do extrato sem conciliar</a>{% else %}Extrato conciliado.{% endif %}</li>
   </ul>
 </div>

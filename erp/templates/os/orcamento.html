@@ -31,7 +31,8 @@
     {% for x in r.orcado.taxas %}{% set real = r.realizado.taxas[loop.index0] %}
     <tr><td>{{ x.t.nome }} <small class="mute">{{ x.t.percentual|campo }}% {{ bases[x.t.base] }}</small></td>
       <td class="num">{{ x.valor|brl }}</td><td class="num">{{ real.valor|brl }}</td><td class="num">{{ (real.valor - x.valor)|brl }}</td><td></td></tr>{% endfor %}
-    <tr><td>Valor de venda</td><td class="num">{{ r.venda|brl }}</td><td class="num">{{ r.venda|brl }}</td><td></td><td></td></tr>
+    <tr><td>{{ 'Valor de venda · faturado' if r.faturado else 'Valor de venda' }}</td><td class="num">{{ r.venda|brl }}</td><td class="num">{{ r.realizado.receita|brl }}</td>
+      <td class="num">{{ (r.realizado.receita - r.venda)|brl if r.faturado else '' }}</td><td></td></tr>
     <tfoot><tr><td>Resultado (venda − custos − taxas)</td><td class="num">{{ r.orcado.resultado|brl }}</td><td class="num">{{ r.realizado.resultado|brl }}</td>
       <td class="num">{{ (r.realizado.resultado - r.orcado.resultado)|brl }}</td>
       <td class="num">{% if r.realizado.margem is not none %}margem {{ r.realizado.margem|pct }}{% endif %}</td></tr></tfoot>

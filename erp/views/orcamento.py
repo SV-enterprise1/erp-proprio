@@ -65,3 +65,23 @@ def ver(oid):
     return render_template("os/orcamento.html", o=o, r=svc.calcular(o), grupos=svc.GRUPOS, bases=svc.BASES,
                            copiar_de=None if o.taxas else svc.ultima_com_taxas(o), hoje=hoje(),
                            edita=g.usuario.pode("os"), nomes=almox.STATUS_OS)
+
+
+@bp.post("/os/<int:oid>/faturamento")
+@login_obrigatorio("financeiro")
+def faturamento(oid):
+    from erp.models import Lancamento
+    from erp.services import faturamento as fat
+    o = achar(OrdemServico, oid)
+    try:
+        if request.form.get("acao") == "cancelar":
+            fat.cancelar(o, achar(Lancamento, request.form.get("lancamento", type=int) or 0), autor())
+            flash("Parcela cancelada.", "ok")
+        else:
+            criadas = fat.faturar(o, request.form, autor())
+            flash(f"OS faturada: {len(criadas)} parcela(s) no contas a receber.", "ok")
+        db.session.commit()
+    except fat.ErroFaturamento as e:
+        db.session.rollback()
+        flash(str(e), "erro")
+    return redirect(url_for("almox.ver", oid=o.id) + "#faturamento")

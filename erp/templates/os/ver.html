@@ -38,6 +38,38 @@
   </table></div>
 </div>
 
+{% if fat %}
+<div class="card" id="faturamento"><h2>Faturamento</h2>
+  <div class="grade g4 mb">
+    <div class="kpi"><small>Valor de venda</small><b>{{ fat.valor|brl if fat.valor is not none else '—' }}</b></div>
+    <div class="kpi"><small>Faturado</small><b>{{ fat.faturado|brl }}</b></div>
+    <div class="kpi"><small>Recebido</small><b>{{ fat.recebido|brl }}</b></div>
+    <div class="kpi"><small>A faturar</small><b class="{{ 'alerta' if fat.a_faturar and o.status == 'encerrada' }}">{{ fat.a_faturar|brl if fat.a_faturar is not none else '—' }}</b></div>
+  </div>
+  {% if fat.faturas %}<div class="tabela mb"><table>
+    <thead><tr><th>Vencimento</th><th>Parcela</th><th>NF / documento</th><th class="num">Valor</th><th>Situação</th><th></th></tr></thead>
+    {% for l in fat.faturas %}<tr><td>{{ l.vencimento|dt }}</td><td>{{ l.parcela or 'única' }}</td><td>{{ l.documento }}</td><td class="num">{{ l.valor|brl }}</td>
+      <td>{% if l.pago_em %}<span class="tag verde">recebida {{ l.pago_em|dt }}</span>{% else %}<span class="tag {{ 'verm' if l.vencimento < fat.hoje else 'amarela' }}">em aberto</span>{% endif %}</td>
+      <td>{% if not l.pago_em %}<form method="post" action="{{ url_for('orc.faturamento', oid=o.id) }}">{{ csrf() }}<input type="hidden" name="lancamento" value="{{ l.id }}">
+        <button class="btn perigo peq" name="acao" value="cancelar" data-confirma="Cancelar a parcela de {{ l.valor|brl }}?">Cancelar</button></form>{% endif %}</td></tr>{% endfor %}
+  </table></div>{% endif %}
+  {% if o.interna or not o.cliente %}<p class="mute">OS interna ou sem cliente: não é faturada.</p>
+  {% elif o.status == 'cancelada' %}<p class="mute">OS cancelada.</p>
+  {% elif fat.valor is none %}<p class="mute">Defina o valor de venda em <a href="{{ url_for('orc.ver', oid=o.id) }}#orcamento">Orçado × realizado</a> para faturar.</p>
+  {% elif fat.a_faturar %}
+  <form method="post" action="{{ url_for('orc.faturamento', oid=o.id) }}" class="linha-form">{{ csrf() }}
+    <label>Valor (R$) <input name="valor" value="{{ fat.a_faturar|campo }}" size="11" required></label>
+    <label>Prazos (dias) <input name="prazos" size="10" placeholder="30/60/90" title="Vazio = à vista, na data. 30/60 = duas parcelas"></label>
+    <label>Data <input type="date" name="data" value="{{ fat.hoje.isoformat() }}"></label>
+    <label>Forma <select name="forma">{% for k, v in fat.formas.items() %}<option value="{{ k }}" {{ 'selected' if k == 'boleto' }}>{{ v }}</option>{% endfor %}</select></label>
+    <label>NF / documento <input name="documento" size="10" maxlength="60" placeholder="opcional"></label>
+    <button class="btn" data-confirma="Faturar esta OS para {{ o.cliente.nome }}?">Faturar</button>
+  </form>
+  <p class="mute mt">Dá para faturar em partes (sinal, medições, saldo): mude o valor. Os vencimentos contam a partir da data; as parcelas entram no contas a receber do cliente.</p>
+  {% else %}<p class="mute">OS faturada por inteiro.</p>{% endif %}
+</div>
+{% endif %}
+
 <div class="card" id="diario"><h2>Diário de bordo</h2>
   <form method="post" class="linha-form mb">{{ csrf() }}<input type="hidden" name="acao" value="anotar">
     <label class="cresce">Anotar <input name="texto" maxlength="500" placeholder="ex.: Soldagem da base concluída; faltou 1 chapa 3/16"></label><button class="btn sec">Anotar</button></form>

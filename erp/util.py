@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
@@ -36,6 +37,17 @@ def numero(texto, casas=None, padrao=None):
     if not v.is_finite():
         raise ValueError(texto)
     return v.quantize(casas, ROUND_HALF_UP) if casas else v
+
+
+_MILHAR = re.compile(r"^\s*(R\$)?\s*-?\d{1,3}(\.\d{3})+\s*$")
+
+
+def dinheiro(texto, casas=None, padrao=None):
+    """Valor digitado em reais: como numero(), mas "3.800" é três mil e oitocentos (ponto de milhar, como se
+    escreve no Brasil). "3,8" e "3.8" continuam três vírgula oito. Não use em quantidades ou fatores."""
+    if isinstance(texto, str) and _MILHAR.match(texto):
+        texto = texto.replace(".", "")
+    return numero(texto, casas, padrao)
 
 
 def data(texto, padrao=None):
