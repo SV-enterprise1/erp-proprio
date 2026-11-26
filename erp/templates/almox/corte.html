@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block titulo %}Plano de corte{% endblock %}
+{% block conteudo %}
+<form method="get" class="card nao-imprime">
+  <p class="mute mb">Para aço longo (perfil, cantoneira, barra, tubo): usa primeiro os retalhos da prateleira e depois barras inteiras, encaixando as peças para sobrar menos.</p>
+  <div class="campos">
+    <label class="largo">Material <input name="produto" list="longos" required autocomplete="off" value="{{ a.get('produto', '') }}" placeholder="nome ou código"></label>
+    <label>OS (opcional) <select name="os"><option value="">—</option>{% for x in abertas %}<option value="{{ x.id }}" {{ 'selected' if o and o.id == x.id }}>{{ x.numero }} · {{ x.descricao[:40] }}</option>{% endfor %}</select></label>
+    <label>Espessura do corte (mm) <input name="serra" value="{{ serra }}" inputmode="decimal" size="5"></label>
+    <label>Guardar sobra a partir de (mm) <input name="sobra" value="{{ sobra }}" inputmode="decimal" size="6"></label>
+  </div>
+  <datalist id="longos">{% for x in longos %}<option value="{{ rotulo_produto(x) }}">{% endfor %}</datalist>
+  <label class="bloco">Peças (uma por linha: comprimento x quantidade)
+    <textarea name="pecas" rows="6" required placeholder="1,20 x 4&#10;850mm x 6&#10;2,35 x 2">{{ a.get('pecas', '') }}</textarea></label>
+  <div class="barra-acoes mt">
+    <label class="check"><input type="checkbox" name="retalhos" value="1" {{ 'checked' if a.get('retalhos', '1') == '1' or not a.get('pecas') }}> usar os retalhos da prateleira</label>
+    <span class="esp"></span><button class="btn">Calcular</button>
+  </div>
+</form>
+{% if erro %}<div class="flash erro">{{ erro }}</div>{% endif %}
+{% if plano %}
+<div class="card">
+  <div class="barra-acoes mb"><h2>{{ p.nome_tecnico }}{% if o %} · OS {{ o.numero }}{% endif %}</h2><span class="esp"></span>
+    <button class="btn sec nao-imprime" data-imprimir>Imprimir</button></div>
+  <div class="grade g4 mb">
+    <div class="kpi"><small>Barras novas de {{ (plano.barra_mm / 1000)|round(3)|campo }} m</small><b>{{ plano.novas }}</b>
+      {% if plano.inteiras_estoque is not none %}<span class="{{ 'alerta-txt' if plano.falta_comprar else 'mute' }}">{{ plano.inteiras_estoque|campo }} inteiras no estoque{% if plano.falta_comprar %} · comprar {{ plano.falta_comprar }}{% endif %}</span>{% endif %}</div>
+    <div class="kpi"><small>Retalhos usados</small><b>{{ plano.retalhos_usados }}</b></div>
+    <div class="kpi"><small>Aproveitamento</small><b>{{ plano.aproveitamento|campo }}%</b><span class="mute">{{ plano.pecas }} peça(s) · {{ (plano.pecas_mm / 1000)|round(3)|campo }} m</span></div>
+    <div class="kpi"><small>Sobras</small><b>{{ (plano.retalho_novo_mm / 1000)|round(3)|campo }} m</b><span class="mute">viram retalho · perda {{ (plano.perda_mm / 1000)|round(3)|campo }} m</span></div>
+  </div>
+  <div class="tabela"><table>
+    <thead><tr><th>#</th><th>Cortar de</th><th>Peças (mm)</th><th class="num">Sobra</th></tr></thead>
+    {% for b in plano.barras %}<tr>
+      <td>{{ loop.index }}</td>
+      <td>{% if b.tipo == 'retalho' %}<span class="tag verde">retalho</span> {{ b.retalho.medida }}{% if b.retalho.localizacao %} · {{ b.retalho.localizacao }}{% endif %}{% else %}<span class="tag">barra nova</span> {{ (b.inicio / 1000)|round(3)|campo }} m{% endif %}</td>
+      <td><svg class="cortes" viewBox="0 0 {{ plano.barra_mm }} 100" preserveAspectRatio="none" role="img" aria-label="Peças: {{ b.cortes|join(', ') }} mm">
+          {% for x, w in b.segmentos %}<rect class="peca" x="{{ x }}" y="0" width="{{ w }}" height="100"><title>{{ w }} mm</title></rect>{% endfor %}
+          {% if b.sobra %}<rect class="sobra {{ 'guarda' if b.aproveita }}" x="{{ b.sobra_x }}" y="0" width="{{ b.sobra }}" height="100"><title>sobra {{ b.sobra }} mm</title></rect>{% endif %}
+        </svg>
+        <small class="mute">{{ b.cortes|join(' + ') }}</small></td>
+      <td class="num">{{ b.sobra }} mm<br><small class="{{ 'mute' if not b.aproveita }}">{{ 'guardar como retalho' if b.aproveita else 'perda' }}</small></td></tr>{% endfor %}
+  </table></div>
+  <p class="mute mt">Espessura do corte {{ plano.serra_mm }} mm por peça; sobras a partir de {{ plano.sobra_minima_mm }} mm viram retalho. Na saída de material, informe a sobra para ela entrar como retalho.</p>
+</div>
+{% endif %}
+{% endblock %}

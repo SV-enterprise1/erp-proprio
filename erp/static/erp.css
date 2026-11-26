@@ -172,3 +172,6 @@ label.bloco{display:flex;flex-direction:column;gap:4px;font-weight:600}label.blo
 .anexo .arquivo{display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--navy)}
 .anexo div{min-width:0;overflow-wrap:anywhere}
 .anexo form{margin-top:6px}
+.cortes{display:block;width:100%;min-width:220px;height:22px;margin-bottom:4px}
+.cortes .peca{fill:var(--blue);stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke}
+.cortes .sobra{fill:var(--line)}.cortes .sobra.guarda{fill:var(--verde-bg);stroke:var(--verde);stroke-dasharray:4 3;vector-effect:non-scaling-stroke}

@@ -21,6 +21,7 @@
       {% if u.pode("os") or (u.pode("os_ver") and u.pode("financeiro")) %}<a href="{{ url_for('orc.margem') }}" class="{{ 'on' if ep == 'orc.margem' }}">Margem por OS</a>{% endif %}
       {% if u.pode("os") or u.pode("almoxarifado") %}<a href="{{ url_for('apont.inicio') }}" class="{{ 'on' if ep == 'apont.inicio' }}">Apontar horas</a>{% endif %}
       {% if u.pode("almoxarifado") %}<a href="{{ url_for('almox.saida') }}" class="{{ 'on' if ep == 'almox.saida' }}">Saída de material</a>{% endif %}
+      {% if u.pode("almoxarifado") or u.pode("os_ver") %}<a href="{{ url_for('almox.corte') }}" class="{{ 'on' if ep == 'almox.corte' }}">Plano de corte</a>{% endif %}
       {% if u.pode("vendas_ver") or u.pode("pdv") %}<span>Vendas</span>
         <a href="{{ url_for('vendas.lista') }}" class="{{ 'on' if ep in ('vendas.lista','vendas.ver') }}">Vendas e orçamentos</a>
         {% if u.pode("pdv") %}<a href="{{ url_for('vendas.caixa') }}" class="{{ 'on' if ep.startswith('vendas.caixa') }}">Caixa</a>{% endif %}

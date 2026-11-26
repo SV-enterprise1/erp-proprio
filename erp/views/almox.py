@@ -238,6 +238,40 @@ def saida():
                            colaboradores=Colaborador.query.filter_by(ativo=True).order_by(Colaborador.nome).all())
 
 
+@bp.get("/almoxarifado/corte")
+@login_obrigatorio()
+def corte():
+    from erp.services import corte as svc
+    from erp.services.orcamento import achar_produto
+    if not (g.usuario.pode("almoxarifado") or g.usuario.pode("os_ver")):
+        flash("Seu usuário não tem acesso a esta área.", "erro")
+        return redirect(url_for("painel.inicio"))
+    longos = (Produto.query.filter(Produto.ativo.is_(True), Produto.formato == "longo")
+              .order_by(Produto.nome).all())
+    a = request.args
+    plano, erro, p = None, None, None
+    serra = a.get("serra", "3")
+    sobra = a.get("sobra", "300")
+    if a.get("pecas"):
+        p = achar_produto(a.get("produto"))
+        try:
+            if p is None:
+                raise svc.ErroCorte("Escolha o material da lista (aço longo).")
+            try:
+                serra_mm, sobra_mm = int(Decimal(serra.replace(",", "."))), int(Decimal(sobra.replace(",", ".")))
+            except Exception:
+                raise svc.ErroCorte("Espessura do corte e sobra mínima em milímetros (ex.: 3 e 300).")
+            plano = svc.planejar(p, svc.ler_pecas(a.get("pecas")), serra_mm, sobra_mm,
+                                 usar_retalhos=a.get("retalhos", "1") == "1")
+        except svc.ErroCorte as e:
+            erro = str(e)
+    o = OrdemServico.query.filter_by(id=a.get("os", type=int)).first() if a.get("os", type=int) else None
+    return render_template("almox/corte.html", longos=longos, plano=plano, erro=erro, p=p, a=a, serra=serra,
+                           sobra=sobra, o=o, rotulo_produto=_rotulo,
+                           abertas=OrdemServico.query.filter_by(status="aberta").order_by(OrdemServico.numero.desc())
+                           .all())
+
+
 @bp.get("/almoxarifado/retalhos")
 @login_obrigatorio("estoque_ver")
 def retalhos():
