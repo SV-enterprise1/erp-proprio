@@ -69,7 +69,8 @@ class TestCronograma(BaseAlmox):
             self.assertIn("Previsão de entrega:", " ".join(e.texto for e in o.eventos))
         a = self.cliente_http("almox@x.com")  # vê, mas não muda
         html = a.get("/os/cronograma").get_data(as_text=True)
-        self.assertIn("Atrasadas", html)
+        self.assertIn("Esta semana", html)  # a atrasada mudou de data acima: não está mais atrasada
+        self.assertNotIn("Atrasadas", html)
         self.assertNotIn('name="previsao"', html)  # sem o campo de mudar a data
         a.post("/os/cronograma", data={"os": oid, "previsao": "", "_csrf": a.token})
         with usar_empresa(self.e1):
