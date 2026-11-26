@@ -158,3 +158,4 @@ details summary{cursor:pointer}
 code{background:#F2F4F8;padding:1px 5px;border-radius:4px;font-size:.85em}
 .alerta-txt{color:var(--verm)}
 label.bloco{display:flex;flex-direction:column;gap:4px;font-weight:600}label.bloco textarea{width:100%;font-weight:400}
+.secao{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:18px 0 8px}.secao small{text-transform:none;letter-spacing:0}

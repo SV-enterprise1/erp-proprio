@@ -5,7 +5,7 @@ from flask import Blueprint, g, redirect, render_template, url_for
 
 from erp.models import Compra, Venda
 from erp.seguranca import login_obrigatorio
-from erp.services import estoque, financeiro, relatorios
+from erp.services import estoque, indicadores, relatorios
 from erp.util import ZERO, hoje
 
 bp = Blueprint("painel", __name__)
@@ -29,8 +29,14 @@ def inicio():
         dados["mes"] = sum((d["total"] for d in dias if d["data"].month == hoje().month), ZERO)
         dados["semana"] = sum((d["total"] for d in dias if d["data"] > hoje() - timedelta(days=7)), ZERO)
         dados["orcamentos"] = Venda.query.filter_by(status="orcamento", origem="pedido").count()
+    if u.pode("os_ver"):
+        dados["prod"] = indicadores.producao()
+    if u.pode("os") or u.pode("financeiro"):
+        dados["res"] = indicadores.resultado_os()
     if u.pode("financeiro"):
-        dados["fin"] = financeiro.resumo()
+        dados["cx"] = indicadores.caixa()
+    if u.pode("compras_ver"):
+        dados["cp"] = indicadores.compras()
     if u.pode("estoque"):
         dados["minimo"] = estoque.abaixo_do_minimo()[:10]
         dados["valor_estoque"] = estoque.valor_em_estoque()
