@@ -72,9 +72,9 @@ def create_app(config=None):
     seguranca.ligar(app)
 
     from erp.views import (almox, auth, banco, cadastros, compras, config as cfg, cotacoes, entradas, estoque,
-                           financeiro, fiscal, importacao, painel, relatorios, vendas)
+                           financeiro, fiscal, importacao, orcamento, painel, relatorios, vendas)
     for bp in (auth.bp, painel.bp, cadastros.bp, estoque.bp, compras.bp, vendas.bp, financeiro.bp, relatorios.bp,
-               cfg.bp, fiscal.bp, almox.bp, cotacoes.bp, entradas.bp, banco.bp, importacao.bp):
+               cfg.bp, fiscal.bp, almox.bp, cotacoes.bp, entradas.bp, banco.bp, importacao.bp, orcamento.bp):
         app.register_blueprint(bp)
     from erp import rotinas
     app.register_blueprint(rotinas.bp)

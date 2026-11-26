@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block titulo %}Orçado × realizado · OS {{ o.numero }}{% endblock %}
+{% block conteudo %}
+{% set dis = '' if edita else 'disabled' %}
+<div class="barra-acoes mb">
+  <a class="btn sec" href="{{ url_for('almox.ver', oid=o.id) }}">← OS {{ o.numero }}</a>
+  <b>{{ o.descricao }}</b>
+  <span class="mute">{{ o.cliente.nome if o.cliente else 'interna' }} · {{ nomes[o.status] }}</span>
+</div>
+
+<div class="grade g4 mb">
+  <div class="kpi"><small>Valor de venda</small><b>{{ r.venda|brl }}</b>
+    <span class="mute">{{ 'combinado' if r.venda_definida else ('preço sugerido' if r.sugerido else 'não definido') }}</span></div>
+  <div class="kpi"><small>Custo orçado</small><b>{{ r.orcado.custo|brl }}</b></div>
+  <div class="kpi"><small>Custo realizado</small><b class="{{ 'alerta' if r.consumido_pct and r.consumido_pct > 100 }}">{{ r.realizado.custo|brl }}</b>
+    <span class="mute">{% if r.consumido_pct is not none %}{{ r.consumido_pct|pct }} do orçado{% else %}sem orçamento{% endif %}</span></div>
+  <div class="kpi"><small>Resultado realizado</small><b class="{{ 'alerta' if r.realizado.resultado < 0 }}">{{ r.realizado.resultado|brl }}</b>
+    <span class="mute">{% if r.realizado.margem is not none %}margem {{ r.realizado.margem|pct }} · orçada {{ r.orcado.margem|pct }}{% endif %}</span></div>
+</div>
+
+<div class="card">
+  <h2>Orçado × realizado</h2>
+  <div class="tabela"><table>
+    <thead><tr><th></th><th class="num">Orçado</th><th class="num">Realizado</th><th class="num">Diferença</th><th class="num">% do orçado</th></tr></thead>
+    {% for l in r.grupos %}<tr><td>{{ l.nome }}{% if l.grupo == 'mao_de_obra' and (r.horas.orcado or r.horas.realizado) %} <small class="mute">({{ r.horas.orcado|qtd }} h orçadas · {{ r.horas.realizado|qtd }} h feitas)</small>{% endif %}</td>
+      <td class="num">{{ l.orcado|brl }}</td><td class="num">{{ l.realizado|brl }}</td>
+      <td class="num {{ 'alerta-txt' if l.diferenca > 0 }}">{{ l.diferenca|brl }}</td>
+      <td class="num">{{ l.pct|pct if l.pct is not none else '—' }}</td></tr>{% endfor %}
+    <tr><td><b>Custo direto</b></td><td class="num"><b>{{ r.orcado.custo|brl }}</b></td><td class="num"><b>{{ r.realizado.custo|brl }}</b></td>
+      <td class="num"><b>{{ (r.realizado.custo - r.orcado.custo)|brl }}</b></td><td class="num">{{ r.consumido_pct|pct if r.consumido_pct is not none else '—' }}</td></tr>
+    {% for x in r.orcado.taxas %}{% set real = r.realizado.taxas[loop.index0] %}
+    <tr><td>{{ x.t.nome }} <small class="mute">{{ x.t.percentual|campo }}% {{ bases[x.t.base] }}</small></td>
+      <td class="num">{{ x.valor|brl }}</td><td class="num">{{ real.valor|brl }}</td><td class="num">{{ (real.valor - x.valor)|brl }}</td><td></td></tr>{% endfor %}
+    <tr><td>Valor de venda</td><td class="num">{{ r.venda|brl }}</td><td class="num">{{ r.venda|brl }}</td><td></td><td></td></tr>
+    <tfoot><tr><td>Resultado (venda − custos − taxas)</td><td class="num">{{ r.orcado.resultado|brl }}</td><td class="num">{{ r.realizado.resultado|brl }}</td>
+      <td class="num">{{ (r.realizado.resultado - r.orcado.resultado)|brl }}</td>
+      <td class="num">{% if r.realizado.margem is not none %}margem {{ r.realizado.margem|pct }}{% endif %}</td></tr></tfoot>
+  </table></div>
+  {% if r.material_estoque %}<p class="mute mt">O material realizado inclui {{ r.material_estoque|brl }} retirados do almoxarifado para esta OS (retiradas menos devoluções, pelo custo da saída).</p>{% endif %}
+</div>
+
+<form method="post" class="card" id="orcamento">{{ csrf() }}
+  <h2>Orçamento</h2>
+  <p class="mute mb">Tudo aqui é editável. Para apagar uma linha ou uma taxa, deixe a descrição ou o nome em branco e salve.</p>
+  <div class="tabela"><table>
+    <thead><tr><th>Grupo</th><th>Descrição</th><th>Un.</th><th class="num">Qtd / horas</th><th class="num">Valor unitário / hora</th><th class="num">Total</th></tr></thead>
+    {% for i in o.orcamento %}<tr>
+      <td><select name="item_{{ i.id }}_grupo" {{ dis }}>{% for k, v in grupos.items() %}<option value="{{ k }}" {{ 'selected' if k == i.grupo }}>{{ v }}</option>{% endfor %}</select></td>
+      <td><input name="item_{{ i.id }}_descricao" value="{{ i.descricao }}" maxlength="200" {{ dis }}></td>
+      <td><input name="item_{{ i.id }}_unidade" value="{{ i.unidade }}" maxlength="6" size="4" {{ dis }}></td>
+      <td><input name="item_{{ i.id }}_qtd" value="{{ i.quantidade|campo }}" size="7" {{ dis }}></td>
+      <td><input name="item_{{ i.id }}_valor" value="{{ i.valor_unitario|campo }}" size="9" {{ dis }}></td>
+      <td class="num">{{ (i.quantidade * i.valor_unitario)|brl }}</td></tr>{% endfor %}
+    {% if edita %}{% for n in range(4) %}<tr>
+      <td><select name="novo_{{ n }}_grupo">{% for k, v in grupos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></td>
+      <td><input name="novo_{{ n }}_descricao" maxlength="200" placeholder="{{ ['ex.: Chapa 3/16 e perfis', 'ex.: Soldador (horas)', 'ex.: Pintura terceirizada', 'ex.: Frete e içamento'][n] }}"></td>
+      <td><input name="novo_{{ n }}_unidade" maxlength="6" size="4"></td>
+      <td><input name="novo_{{ n }}_qtd" size="7" placeholder="1"></td>
+      <td><input name="novo_{{ n }}_valor" size="9" placeholder="0,00"></td><td></td></tr>{% endfor %}{% endif %}
+  </table></div>
+  <input type="hidden" name="novos" value="{{ 4 if edita else 0 }}">
+
+  <h3 class="mt">Taxas</h3>
+  <p class="mute mb">Sobre o custo (ex.: despesas administrativas) somam ao custo; sobre a venda (ex.: impostos, comissão) saem do valor de venda.</p>
+  <div class="tabela"><table>
+    <thead><tr><th>Nome</th><th class="num">%</th><th>Incide</th><th class="num">Orçado</th></tr></thead>
+    {% for t in o.taxas %}{% set x = r.orcado.taxas[loop.index0] %}<tr>
+      <td><input name="taxa_{{ t.id }}_nome" value="{{ t.nome }}" maxlength="80" {{ dis }}></td>
+      <td><input name="taxa_{{ t.id }}_pct" value="{{ t.percentual|campo }}" size="6" {{ dis }}></td>
+      <td><select name="taxa_{{ t.id }}_base" {{ dis }}>{% for k, v in bases.items() %}<option value="{{ k }}" {{ 'selected' if k == t.base }}>{{ v }}</option>{% endfor %}</select></td>
+      <td class="num">{{ x.valor|brl }}</td></tr>{% endfor %}
+    {% if edita %}{% for n in range(3) %}<tr>
+      <td><input name="taxa_nova_{{ n }}_nome" maxlength="80" placeholder="{{ ['ex.: Impostos (Simples)', 'ex.: Comissão', 'ex.: Despesas administrativas'][n] }}"></td>
+      <td><input name="taxa_nova_{{ n }}_pct" size="6" placeholder="0"></td>
+      <td><select name="taxa_nova_{{ n }}_base">{% for k, v in bases.items() %}<option value="{{ k }}" {{ 'selected' if k == ('custo' if n == 2 else 'venda') }}>{{ v }}</option>{% endfor %}</select></td><td></td></tr>{% endfor %}{% endif %}
+  </table></div>
+  <input type="hidden" name="taxas_novas" value="{{ 3 if edita else 0 }}">
+
+  <div class="linha-form mt">
+    <label>Margem desejada (% sobre a venda) <input name="margem_desejada" value="{{ o.margem_desejada|campo if o.margem_desejada is not none else '' }}" size="6" placeholder="ex.: 15" {{ dis }}></label>
+    <label>Valor de venda combinado (R$) <input name="valor_venda" value="{{ o.valor_venda|campo if o.valor_venda is not none else '' }}" size="12" placeholder="{{ r.sugerido|campo if r.sugerido else '' }}" {{ dis }}></label>
+    {% if edita %}<button class="btn" name="acao" value="salvar">Salvar orçamento</button>{% endif %}
+  </div>
+  <p class="mute mt">
+    {% if r.divisor_invalido %}As taxas sobre a venda mais a margem chegam a 100% ou mais: não há preço que cubra.
+    {% elif r.sugerido %}Preço sugerido: <b>{{ r.sugerido|brl }}</b> = custo {{ r.orcado.custo|brl }}{% if r.pct_custo %} + {{ r.pct_custo|campo }}% sobre o custo{% endif %} ÷ (1 − {{ (r.pct_venda + (o.margem_desejada or 0))|campo }}% de taxas sobre a venda e margem).
+    {% else %}Preencha o orçamento para ver o preço sugerido.{% endif %}
+    Valor de venda vazio = usa o preço sugerido.</p>
+</form>
+{% if edita %}
+<div class="barra-acoes mb">
+  {% if r.sugerido and r.sugerido != o.valor_venda %}<form method="post">{{ csrf() }}<button class="btn sec" name="acao" value="usar_sugerido">Usar o preço sugerido ({{ r.sugerido|brl }}) como valor de venda</button></form>{% endif %}
+  {% if copiar_de %}<form method="post">{{ csrf() }}<input type="hidden" name="origem" value="{{ copiar_de.id }}">
+    <button class="btn sec" name="acao" value="copiar_taxas">Copiar as taxas da OS {{ copiar_de.numero }} ({{ copiar_de.taxas|length }})</button></form>{% endif %}
+</div>
+{% endif %}
+
+<div class="card" id="realizado">
+  <h2>Custos realizados</h2>
+  <p class="mute mb">O material retirado do almoxarifado entra sozinho. Aqui ficam horas trabalhadas, serviços de terceiros, material comprado fora do estoque e outros custos.</p>
+  <div class="tabela"><table>
+    <thead><tr><th>Data</th><th>Grupo</th><th>Descrição</th><th>Quem</th><th class="num">Qtd / horas</th><th class="num">Valor unitário</th><th class="num">Total</th>{% if edita %}<th></th>{% endif %}</tr></thead>
+    {% if r.material_estoque %}<tr><td class="mute">—</td><td>Material</td><td><a href="{{ url_for('almox.ver', oid=o.id) }}">Retiradas do almoxarifado</a></td><td></td><td></td><td></td><td class="num">{{ r.material_estoque|brl }}</td>{% if edita %}<td></td>{% endif %}</tr>{% endif %}
+    {% for c in o.custos %}<tr><td>{{ c.data|dt }}</td><td>{{ grupos[c.grupo] }}</td><td>{{ c.descricao }}</td><td class="mute">{{ c.colaborador }}</td>
+      <td class="num">{{ c.quantidade|qtd }}</td><td class="num">{{ c.valor_unitario|brl }}</td><td class="num">{{ (c.quantidade * c.valor_unitario)|brl }}</td>
+      {% if edita %}<td><form method="post">{{ csrf() }}<input type="hidden" name="custo" value="{{ c.id }}"><button class="btn perigo peq" name="acao" value="excluir_custo" data-confirma="Excluir o custo {{ c.descricao }}?">Excluir</button></form></td>{% endif %}</tr>
+    {% else %}{% if not r.material_estoque %}<tr><td colspan="8" class="mute">Nenhum custo realizado ainda.</td></tr>{% endif %}{% endfor %}
+  </table></div>
+  {% if edita and o.status != 'cancelada' %}
+  <form method="post" class="linha-form mt">{{ csrf() }}<input type="hidden" name="acao" value="lancar">
+    <label>Data <input type="date" name="data" value="{{ hoje.isoformat() }}"></label>
+    <label>Grupo <select name="grupo">{% for k, v in grupos.items() %}<option value="{{ k }}" {{ 'selected' if k == 'mao_de_obra' }}>{{ v }}</option>{% endfor %}</select></label>
+    <label class="cresce">Descrição <input name="descricao" maxlength="200" required placeholder="ex.: Soldagem da base"></label>
+    <label>Quem <input name="colaborador" maxlength="120" size="12" placeholder="opcional"></label>
+    <label>Qtd / horas <input name="qtd" size="6" value="1"></label>
+    <label>Valor unitário / hora <input name="valor" size="9" required placeholder="0,00"></label>
+    <button class="btn">Lançar</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

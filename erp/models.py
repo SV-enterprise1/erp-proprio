@@ -514,8 +514,15 @@ class OrdemServico(DaEmpresa, db.Model):
     aberta_em = db.Column(db.DateTime, default=agora_utc, nullable=False)
     encerrada_em = db.Column(db.DateTime)
     autor = db.Column(db.String(120), default="")
+    # orçamento: o preço combinado com o cliente e a margem desejada (vazios = ainda não definidos)
+    valor_venda = db.Column(db.Numeric(14, 2))
+    margem_desejada = db.Column(db.Numeric(6, 2))  # % sobre a venda, só para o preço sugerido
     cliente = db.relationship("Cliente")
     eventos = db.relationship("OSEvento", cascade="all, delete-orphan", order_by="OSEvento.id")
+    orcamento = db.relationship("OSOrcamentoItem", cascade="all, delete-orphan",
+                                order_by="(OSOrcamentoItem.grupo, OSOrcamentoItem.id)")
+    taxas = db.relationship("OSTaxa", cascade="all, delete-orphan", order_by="OSTaxa.id")
+    custos = db.relationship("OSCusto", cascade="all, delete-orphan", order_by="(OSCusto.data, OSCusto.id)")
     __table_args__ = (db.UniqueConstraint("empresa_id", "numero"),)
 
     @property
@@ -531,6 +538,40 @@ class OSEvento(DaEmpresa, db.Model):
     tipo = db.Column(db.String(15), nullable=False)
     texto = db.Column(db.String(500), default="")
     autor = db.Column(db.String(120), default="")
+
+
+class OSOrcamentoItem(DaEmpresa, db.Model):
+    """Linha do orçamento da OS: quanto se espera gastar (material, mão de obra, terceiros, outros)."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    grupo = db.Column(db.String(12), nullable=False)  # material | mao_de_obra | terceiros | outros
+    descricao = db.Column(db.String(200), nullable=False)
+    unidade = db.Column(db.String(6), default="")
+    quantidade = db.Column(db.Numeric(14, 3), nullable=False)  # horas, na mão de obra
+    valor_unitario = db.Column(db.Numeric(14, 4), nullable=False)  # valor da hora, na mão de obra
+
+
+class OSTaxa(DaEmpresa, db.Model):
+    """Taxa do orçamento, toda editável: nome, % e se incide sobre o custo ou sobre o valor de venda."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    nome = db.Column(db.String(80), nullable=False)
+    percentual = db.Column(db.Numeric(7, 3), nullable=False)
+    base = db.Column(db.String(5), default="venda", nullable=False)  # custo | venda
+
+
+class OSCusto(DaEmpresa, db.Model):
+    """Custo realizado lançado na OS: horas trabalhadas, serviço de terceiro, outros (o material vem do estoque)."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    grupo = db.Column(db.String(12), nullable=False)  # mao_de_obra | terceiros | outros | material (fora do estoque)
+    data = db.Column(db.Date, nullable=False)
+    descricao = db.Column(db.String(200), nullable=False)
+    colaborador = db.Column(db.String(120), default="")
+    quantidade = db.Column(db.Numeric(14, 3), nullable=False)  # horas, na mão de obra
+    valor_unitario = db.Column(db.Numeric(14, 4), nullable=False)
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
 
 
 class Colaborador(DaEmpresa, db.Model):

@@ -156,3 +156,4 @@ details summary{cursor:pointer}
 .passos{padding-left:20px}
 .passos li{margin:6px 0}
 code{background:#F2F4F8;padding:1px 5px;border-radius:4px;font-size:.85em}
+.alerta-txt{color:var(--verm)}
