@@ -238,6 +238,36 @@ def saida():
                            colaboradores=Colaborador.query.filter_by(ativo=True).order_by(Colaborador.nome).all())
 
 
+@bp.route("/os/cronograma", methods=["GET", "POST"])
+@login_obrigatorio("os_ver")
+def cronograma():
+    from erp.services import cronograma as svc
+    if request.method == "POST":
+        if not g.usuario.pode("os"):
+            flash("Só o supervisor ou o gerente mudam a previsão.", "erro")
+        else:
+            o = achar(OrdemServico, request.form.get("os", type=int) or 0)
+            try:
+                svc.mudar_previsao(o, data(request.form.get("previsao")), autor())
+                db.session.commit()
+                flash(f"Previsão da OS {o.numero} atualizada.", "ok")
+            except (almox.ErroAlmox, ValueError) as e:
+                db.session.rollback()
+                flash(str(e) if isinstance(e, almox.ErroAlmox) else "Data inválida.", "erro")
+        return redirect(url_for("almox.cronograma", **{k: v for k, v in request.args.items()}))
+    semanas = min(max(request.args.get("semanas", 8, type=int), 1), 26)
+    capacidade = None
+    if (request.args.get("capacidade") or "").strip():
+        try:
+            capacidade = numero(request.args.get("capacidade"), MILESIMO)
+            capacidade = capacidade if capacidade > 0 else None
+        except ValueError:
+            capacidade = None
+    r = svc.montar(semanas, capacidade, (request.args.get("responsavel") or "").strip())
+    return render_template("os/cronograma.html", r=r, semanas=semanas, args=request.args,
+                           edita=g.usuario.pode("os"))
+
+
 @bp.get("/almoxarifado/corte")
 @login_obrigatorio()
 def corte():

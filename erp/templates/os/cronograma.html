@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block titulo %}Cronograma das OS{% endblock %}
+{% macro linha(x) %}{% set o = x.os %}
+<div class="cron-os">
+  <div class="cron-desc"><a href="{{ url_for('almox.ver', oid=o.id) }}"><b>{{ o.numero }}</b> {{ o.descricao }}</a>
+    <br><small class="mute">{{ o.cliente.nome if o.cliente else 'interna' }}{% if o.responsavel %} · {{ o.responsavel }}{% endif %}{% if o.previsao %} · entrega {{ o.previsao|dt }}{% endif %}</small>
+    {% if x.atraso %} <span class="tag verm">{{ x.atraso }} dia(s) de atraso</span>{% endif %}</div>
+  <div class="cron-horas">
+    {% if x.progresso is not none %}<div class="progresso {{ 'estourou' if x.estourou }}" role="img" aria-label="{{ x.progresso }}% das horas"><svg viewBox="0 0 100 8" preserveAspectRatio="none"><rect class="fundo" width="100" height="8"/><rect class="feito" width="{{ x.progresso }}" height="8"/></svg></div>
+    <small class="{{ 'alerta-txt' if x.estourou else 'mute' }}">{{ x.feitas|qtd }} de {{ x.orcadas|qtd }} h{% if x.estourou %} (passou){% endif %}</small>
+    {% else %}<small class="mute">{{ x.feitas|qtd }} h feitas · sem horas orçadas</small>{% endif %}
+  </div>
+  {% if edita %}<form method="post" class="cron-data">{{ csrf() }}<input type="hidden" name="os" value="{{ o.id }}">
+    <input type="date" name="previsao" value="{{ o.previsao.isoformat() if o.previsao else '' }}" aria-label="Previsão de entrega da OS {{ o.numero }}"><button class="btn sec peq">Mudar</button></form>{% endif %}
+</div>{% endmacro %}
+{% block conteudo %}
+<form method="get" class="card linha-form">
+  <label>Semanas <input name="semanas" value="{{ semanas }}" size="3" inputmode="numeric"></label>
+  <label>Capacidade (horas por semana) <input name="capacidade" value="{{ args.get('capacidade', '') }}" size="6" inputmode="decimal" placeholder="opcional"></label>
+  <label>Responsável <select name="responsavel"><option value="">Todos</option>{% for x in r.responsaveis %}<option {{ 'selected' if args.get('responsavel') == x }}>{{ x }}</option>{% endfor %}</select></label>
+  <button class="btn">Ver</button>
+  <span class="mute">{{ r.total }} OS aberta(s). Carga = horas orçadas que ainda faltam.</span>
+</form>
+
+{% if r.atrasadas %}
+<div class="card cron-semana atrasada">
+  <div class="cron-cab"><h2>Atrasadas</h2><span class="tag verm">{{ r.atrasadas|length }} OS · faltam {{ r.carga_atrasadas|qtd }} h</span></div>
+  {% for x in r.atrasadas %}{{ linha(x) }}{% endfor %}
+</div>
+{% endif %}
+
+{% for s in r.semanas %}
+<div class="card cron-semana {{ 'atual' if s.atual }}">
+  <div class="cron-cab"><h2>{{ 'Esta semana' if s.atual else 'Semana' }} · {{ s.rotulo }}</h2>
+    <span class="{{ 'tag verm' if s.passou else 'mute' }}">{{ s.itens|length }} OS · carga {{ s.carga|qtd }} h{% if r.capacidade %} de {{ r.capacidade|qtd }} h ({{ s.uso }}%){% endif %}</span></div>
+  {% for x in s.itens %}{{ linha(x) }}{% else %}<p class="mute">Nenhuma entrega prevista.</p>{% endfor %}
+</div>
+{% endfor %}
+
+{% if r.depois %}<div class="card cron-semana"><div class="cron-cab"><h2>Depois</h2><span class="mute">{{ r.depois|length }} OS</span></div>
+  {% for x in r.depois %}{{ linha(x) }}{% endfor %}</div>{% endif %}
+{% if r.sem_previsao %}<div class="card cron-semana"><div class="cron-cab"><h2>Sem previsão de entrega</h2><span class="mute">{{ r.sem_previsao|length }} OS</span></div>
+  {% for x in r.sem_previsao %}{{ linha(x) }}{% endfor %}</div>{% endif %}
+{% endblock %}

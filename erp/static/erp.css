@@ -175,3 +175,12 @@ label.bloco{display:flex;flex-direction:column;gap:4px;font-weight:600}label.blo
 .cortes{display:block;width:100%;min-width:220px;height:22px;margin-bottom:4px}
 .cortes .peca{fill:var(--blue);stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke}
 .cortes .sobra{fill:var(--line)}.cortes .sobra.guarda{fill:var(--verde-bg);stroke:var(--verde);stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
+.cron-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.cron-cab h2{margin:0}
+.cron-semana.atual{border-left:4px solid var(--blue)}.cron-semana.atrasada{border-left:4px solid var(--verm)}
+.cron-os{display:grid;grid-template-columns:minmax(0,1fr) 200px auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.cron-desc{min-width:0;overflow-wrap:anywhere}
+.progresso svg{display:block;width:100%;height:8px;border-radius:4px}
+.progresso .fundo{fill:var(--line)}.progresso .feito{fill:var(--verde)}.progresso.estourou .feito{fill:var(--verm)}
+.cron-data{display:flex;gap:6px;align-items:center}.cron-data input{width:auto}
+@media (max-width:700px){.cron-os{grid-template-columns:1fr}}
