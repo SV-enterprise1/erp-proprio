@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block titulo %}Lojas perto · cotação #{{ c.numero }}{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb">
+  <a href="{{ url_for('cot.ver', cid=c.id) }}">← Cotação #{{ c.numero }}</a>
+  <span class="mute">OS {{ c.os.numero }} · {{ c.os.descricao }}</span>
+</div>
+
+<div class="grade g2">
+  <form method="get" class="card">
+    <h2>Procurar lojas e fornecedores perto</h2>
+    <div class="campos">
+      <label>Perto de <select name="origem">
+        <option value="empresa" {{ 'selected' if origem != 'obra' }}>da empresa{% if not end_empresa %} (sem endereço){% endif %}</option>
+        <option value="obra" {{ 'selected' if origem == 'obra' }}>da obra</option></select></label>
+      <label>O quê <select name="tipo">{% for k, t in tipos.items() %}<option value="{{ k }}" {{ 'selected' if tipo == k }}>{{ t[0] }}</option>{% endfor %}</select></label>
+      <label>Raio <select name="raio">{% for r in raios %}<option value="{{ r }}" {{ 'selected' if raio == r }}>{{ r }} km</option>{% endfor %}</select></label>
+      <label class="largo">Outro endereço (opcional) <input name="endereco" value="{{ endereco if origem and endereco not in (end_empresa, end_obra) else '' }}" placeholder="rua, número, cidade, UF"></label>
+    </div>
+    <button class="btn mt">Procurar</button>
+    <p class="mute mt">Empresa: {{ end_empresa or 'sem endereço (Configurações)' }}<br>Obra: {{ end_obra or 'sem endereço' }}</p>
+  </form>
+  <form method="post" action="{{ url_for('cot.local_obra', cid=c.id) }}" class="card">{{ csrf() }}
+    <h2>Local da obra <small class="mute">(OS {{ c.os.numero }})</small></h2>
+    <label class="largo">Endereço da obra <input name="local_obra" value="{{ c.os.local_obra or '' }}" maxlength="300" placeholder="vazio = endereço do cliente{{ ' (' ~ c.os.cliente.nome ~ ')' if c.os.cliente else '' }}"></label>
+    <input type="hidden" name="tipo" value="{{ tipo }}">
+    <button class="btn sec mt">Salvar e procurar perto da obra</button>
+    <p class="mute mt">Fonte: {{ 'Google Places' if google else 'OpenStreetMap (grátis, sem chave)' }}. Lojas pequenas podem não estar no mapa; os links abrem o Google Maps para ver fotos, horário e rota.</p>
+  </form>
+</div>
+
+{% if erro %}<div class="card aviso-erro"><p>{{ erro }}</p></div>{% endif %}
+
+{% if res %}
+<div class="card">
+  <h2>{{ res.rotulo }} até {{ res.raio }} km {{ 'da obra' if origem == 'obra' else ('da empresa' if origem == 'empresa' else '') }} <small class="mute">({{ res.lojas|length }} achada(s), fonte {{ res.fonte }})</small></h2>
+  <p class="mute mb">Ponto de partida: {{ res.origem }}{% if res.aproximado %} <span class="tag amarela">aproximado: achei só a cidade/bairro</span>{% endif %}</p>
+  {% if res.lojas %}
+  <div class="grade g2">
+    <div>
+      {% set d = res.desenho %}
+      <svg class="mapa-lojas" viewBox="0 0 {{ d.tamanho }} {{ d.tamanho }}" role="img" aria-label="Posição das lojas em volta do ponto de partida">
+        {% for a in d.aneis %}<circle class="anel" cx="{{ d.meio }}" cy="{{ d.meio }}" r="{{ a.r }}"></circle><text class="anel-km" x="{{ d.meio + 3 }}" y="{{ d.meio - a.r - 2 }}">{{ a.km }} km</text>{% endfor %}
+        <circle class="origem" cx="{{ d.meio }}" cy="{{ d.meio }}" r="6"><title>{{ 'Obra' if origem == 'obra' else 'Empresa' }}</title></circle>
+        {% for p in d.pontos|reverse %}{% set l = res.lojas[p.n - 1] %}<a href="{{ l.mapa }}" target="_blank" rel="noopener noreferrer"><circle class="loja {{ 'cadastrada' if l.nome.lower() in nomes_forn }}" cx="{{ p.x }}" cy="{{ p.y }}" r="8"><title>{{ p.n }}. {{ l.nome }} ({{ l.km }} km)</title></circle><text class="rotulo" x="{{ p.x }}" y="{{ p.y }}">{{ p.n }}</text></a>{% endfor %}
+      </svg>
+      <p class="mute mt">Vermelho: {{ 'a obra' if origem == 'obra' else 'a empresa' }}. Azul: lojas (verde: já é fornecedor). Norte para cima. Clique num ponto para abrir no mapa.</p>
+    </div>
+    <div class="tabela"><table>
+      <thead><tr><th>#</th><th>Loja</th><th class="num">Distância</th><th></th></tr></thead>
+      {% for l in res.lojas %}
+      <tr><td>{{ l.n }}</td>
+        <td><b>{{ l.nome }}</b>{% if l.nota %} <small class="mute">★ {{ l.nota }}</small>{% endif %}
+          {% if l.endereco %}<br><small class="mute">{{ l.endereco }}</small>{% endif %}
+          {% if l.telefone %}<br><small>{{ l.telefone }}</small>{% endif %}
+          {% if l.site %} <small><a href="{{ l.site if l.site.startswith('http') else 'https://' ~ l.site }}" target="_blank" rel="noopener noreferrer nofollow">site</a></small>{% endif %}
+          {% if l.horario %}<br><small class="mute">{{ l.horario }}</small>{% endif %}
+          <br><small><a href="{{ l.mapa }}" target="_blank" rel="noopener noreferrer">ver no mapa</a> · <a href="{{ l.rota }}" target="_blank" rel="noopener noreferrer">rota</a></small></td>
+        <td class="num">{{ '%.1f'|format(l.km)|replace('.', ',') }} km</td>
+        <td>{% if l.nome.lower() in nomes_forn %}<span class="tag verde">fornecedor</span>{% endif %}
+          {% if c.status == 'aberta' %}
+          <form method="post" action="{{ url_for('cot.loja_fornecedor', cid=c.id) }}">{{ csrf() }}
+            {% for k in ('nome', 'endereco', 'telefone', 'site', 'cidade', 'uf', 'fonte', 'km') %}<input type="hidden" name="{{ k }}" value="{{ l[k] if l[k] is not none else '' }}">{% endfor %}
+            <input type="hidden" name="origem" value="{{ 'obra' if origem == 'obra' else 'empresa' }}">
+            <input type="hidden" name="v_origem" value="{{ origem }}"><input type="hidden" name="v_tipo" value="{{ tipo }}"><input type="hidden" name="v_raio" value="{{ raio }}"><input type="hidden" name="v_endereco" value="{{ request.args.get('endereco', '') }}">
+            <button class="btn sec peq">Pôr na cotação</button></form>{% endif %}</td></tr>
+      {% endfor %}
+    </table></div>
+  </div>
+  {% else %}<p class="mute">Nenhuma loja deste tipo no mapa até 40 km. Tente outro tipo ou procure no <a href="https://www.google.com/maps/search/?api=1&query={{ (tipos[tipo][2] ~ ' perto de ' ~ res.origem)|urlencode }}" target="_blank" rel="noopener noreferrer">Google Maps</a>.</p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

@@ -220,9 +220,36 @@ def ia_ligada():
     return bool(current_app.config.get("IA_LIGADA"))
 
 
-def _cliente():
+def _cliente(timeout=90.0):
     import anthropic
-    return anthropic.Anthropic(max_retries=2, timeout=90.0)
+    return anthropic.Anthropic(max_retries=2, timeout=timeout)
+
+
+def chamar(sistema, mensagens, max_tokens=16000, timeout=90.0, **extra):
+    """Uma chamada ao Claude com o conteúdo que for (texto, PDF, imagem, ferramentas). Devolve a resposta inteira.
+    Levanta ErroIA com uma mensagem para o usuário."""
+    import anthropic
+    if not ia_ligada():
+        raise ErroIA("IA desligada: configure ANTHROPIC_API_KEY no .env.")
+    pedido = {"model": current_app.config["IA_MODELO"], "max_tokens": max_tokens, "system": sistema,
+              "messages": mensagens,
+              # se o modelo principal recusar, a própria API tenta outro modelo na mesma chamada
+              "betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default", **extra}
+    try:
+        r = _cliente(timeout).beta.messages.create(**pedido)
+    except anthropic.AuthenticationError:
+        raise ErroIA("Chave da Anthropic recusada: confira ANTHROPIC_API_KEY.")
+    except anthropic.RateLimitError:
+        raise ErroIA("Limite de uso da IA atingido agora; tente de novo em alguns minutos.")
+    except anthropic.BadRequestError as e:
+        raise ErroIA(f"A IA não aceitou o pedido ({e.message[:160]}).")
+    except anthropic.APIStatusError as e:
+        raise ErroIA(f"A IA respondeu com erro {e.status_code}; tente de novo.")
+    except anthropic.APIConnectionError:
+        raise ErroIA("Sem conexão com a IA.")
+    if r.stop_reason == "refusal":
+        raise ErroIA("A IA não respondeu este pedido.")
+    return r
 
 
 def _pedir(sistema, texto, formato=None, max_tokens=16000):

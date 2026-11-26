@@ -1,15 +1,21 @@
 {% extends "base.html" %}
 {% block titulo %}Cotações de compra{% endblock %}
 {% block conteudo %}
-<form method="post" action="{{ url_for('cot.nova') }}" class="card">{{ csrf() }}
+<form method="post" action="{{ url_for('cot.nova') }}" class="card" enctype="multipart/form-data">{{ csrf() }}
   <h2>Nova cotação</h2>
   <div class="campos">
     <label>OS <select name="os_id" required><option value="">— escolha —</option>
       {% for o in abertas %}<option value="{{ o.id }}" {{ 'selected' if o.id == oid }}>OS {{ o.numero }} · {{ o.descricao[:50] }}</option>{% endfor %}</select></label>
+    {% if ia %}<label class="largo">Lista do cliente para a IA ler (PDF, foto, planilha .xlsx, CSV ou texto)
+      <input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.csv,.txt"></label>{% endif %}
     <label class="largo">Lista de orçamento (opcional: cole da planilha, uma linha por item)
       <textarea name="lista" rows="5" placeholder="12 cantoneira 1 x 1/8 a36&#10;4 chapa 3/16 1200x3000&#10;disco de corte 7&quot; ; 20"></textarea></label>
   </div>
-  <p class="mute mb">Cada linha é ligada ao produto pela descrição técnica. A quantidade vai na unidade do estoque (metros para aço longo, m² ou kg para chapa).</p>
+  {% if ia %}<div class="campos">
+    <label class="check"><input type="checkbox" name="com_ia" value="1" checked> Usar a IA para ler o texto colado (entende qualquer formato)</label>
+    <label class="check"><input type="checkbox" name="descontar" value="1"> Cotar só o que falta (descontar o estoque livre)</label>
+  </div>{% endif %}
+  <p class="mute mb">Cada linha é ligada ao produto pela descrição técnica. A quantidade vai na unidade do estoque (metros para aço longo, m² ou kg para chapa).{% if ia %} Com arquivo, a IA lê a lista do cliente, traduz para a descrição técnica e converte as unidades (barra → metros, kg → metros); o arquivo fica nos anexos da OS.{% endif %}</p>
   <button class="btn">Criar cotação</button>
 </form>
 <div class="card">

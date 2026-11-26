@@ -1,12 +1,13 @@
 """Cotações de compra: orçamento da OS → matriz de preços → pedidos de compra."""
 from decimal import Decimal
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 
-from erp.models import Cotacao, CotacaoItem, CotacaoPreco, Fornecedor, OrdemServico, Produto, db
+from erp.models import (Cotacao, CotacaoItem, CotacaoLinha, CotacaoPreco, CotacaoReferencia, Empresa, Fornecedor,
+                        OrdemServico, Produto, db)
 from erp.seguranca import login_obrigatorio
-from erp.services import almox, cotacao as svc
-from erp.services.correspondencia import ErroIA, analisar_cotacao, ia_ligada
+from erp.services import almox, anexos, cotacao as svc, cotacao_ia as ia_svc, lojas as svc_lojas
+from erp.services.correspondencia import ErroIA, analisar_cotacao, candidatos, ia_ligada
 from erp.util import MILESIMO, numero
 from erp.views import achar, autor
 from erp.views.almox import buscar_produtos
@@ -22,7 +23,7 @@ def lista():
     if oid:
         q = q.filter_by(os_id=oid)
     return render_template("cotacoes/lista.html", lista=q.order_by(Cotacao.id.desc()).limit(200).all(),
-                           abertas=almox.abertas(), oid=oid, nomes=svc.STATUS)
+                           abertas=almox.abertas(), oid=oid, nomes=svc.STATUS, ia=ia_ligada())
 
 
 @bp.post("/nova")
@@ -35,6 +36,18 @@ def nova():
         flash(str(e), "erro")
         return redirect(url_for("cot.lista"))
     texto = request.form.get("lista") or ""
+    arquivo = request.files.get("arquivo")
+    conteudo = arquivo.read() if arquivo and arquivo.filename else b""
+    if conteudo or (texto.strip() and request.form.get("com_ia") and ia_ligada()):
+        try:
+            ia_svc.importar(o, arquivo.filename if conteudo else "", conteudo, texto, autor(),
+                            descontar_estoque=bool(request.form.get("descontar")), c=c)
+        except (ErroIA, ia_svc.ErroLista, anexos.ErroAnexo, svc.ErroCotacao) as e:
+            db.session.rollback()
+            flash(str(e), "erro")
+            return redirect(url_for("cot.lista", os=o.id))
+        db.session.commit()
+        return redirect(url_for("cot.ver", cid=c.id))
     if texto.strip():
         n, faltando = svc.ler_lista(c, texto)
         if faltando:
@@ -54,7 +67,18 @@ def ver(cid):
         if c.status != "aberta":
             flash("Cotação fechada.", "erro")
             return redirect(url_for("cot.ver", cid=c.id))
-        if acao in ("salvar", "gerar", "ia"):
+        if ia_svc.ocupada(c):
+            flash(f"A IA está {c.ia_situacao}; aguarde terminar para mexer na cotação.", "erro")
+            return redirect(url_for("cot.ver", cid=c.id))
+        if acao == "limpar-aviso":
+            c.ia_situacao = ""
+            db.session.commit()
+            return redirect(url_for("cot.ver", cid=c.id))
+        if acao in ("salvar", "gerar", "ia", "precos-web"):
+            for i in c.itens:
+                if f"etapa_{i.id}" in f:
+                    i.etapa = f.get(f"etapa_{i.id}") if f.get(f"etapa_{i.id}") in ia_svc.ETAPAS else ""
+                    i.urgente = bool(f.get(f"urgente_{i.id}"))
             erro = svc.salvar(c, f)
             if erro:
                 db.session.rollback()
@@ -110,6 +134,56 @@ def ver(cid):
                 c.analise = analisar_cotacao(svc.texto_para_ia(c))
             except ErroIA as e:
                 flash(str(e), "erro")
+        elif acao == "lista-ia":
+            arquivo = request.files.get("arquivo")
+            conteudo = arquivo.read() if arquivo and arquivo.filename else b""
+            try:
+                ia_svc.importar(c.os, arquivo.filename if conteudo else "", conteudo, f.get("lista") or "", autor(),
+                                descontar_estoque=bool(f.get("descontar")), c=c)
+            except (ErroIA, ia_svc.ErroLista, anexos.ErroAnexo, svc.ErroCotacao) as e:
+                db.session.rollback()
+                flash(str(e), "erro")
+                return redirect(url_for("cot.ver", cid=c.id))
+        elif acao and acao.startswith("ligar-"):
+            linha = _linha(c, acao)
+            p = Produto.query.filter_by(id=f.get(f"produto_{linha.id}", type=int) or 0).first()
+            try:
+                q = numero(f.get(f"qtd_linha_{linha.id}"), MILESIMO)
+            except ValueError:
+                q = None
+            if p is None:
+                flash("Escolha o produto da linha (ou cadastre o material).", "erro")
+            else:
+                try:
+                    ia_svc.ligar_linha(c, linha, p, q, autor())
+                except svc.ErroCotacao as e:
+                    db.session.rollback()
+                    flash(str(e), "erro")
+                    return redirect(url_for("cot.ver", cid=c.id, _anchor="lista"))
+        elif acao and acao.startswith("ignorar-"):
+            linha = _linha(c, acao)
+            if linha.item_id:
+                ia_svc.desfazer_linha(c, linha)
+            linha.status = "ignorado"
+        elif acao and acao.startswith("voltar-"):
+            linha = _linha(c, acao)
+            linha.status = "pendente"
+        elif acao == "precos-web":
+            ids = {int(x) for x in f.getlist("pesquisar") if x.isdigit()}
+            try:
+                ia_svc.pesquisar_precos(c, ids, autor())
+            except (ErroIA, svc.ErroCotacao) as e:
+                db.session.rollback()
+                flash(str(e), "erro")
+                return redirect(url_for("cot.ver", cid=c.id))
+        elif acao and acao.startswith("usar-ref-"):
+            r = achar(CotacaoReferencia, int(acao.rsplit("-", 1)[1]))
+            try:
+                forn = ia_svc.usar_referencia(c, r, autor())
+            except svc.ErroCotacao as e:
+                flash(str(e), "erro")
+                return redirect(url_for("cot.ver", cid=c.id))
+            flash(f"Preço de {forn.nome} levado para a matriz (confira IPI e frete).", "ok")
         elif acao == "cancelar":
             c.status = "cancelada"
         elif acao == "salvar":
@@ -118,7 +192,20 @@ def ver(cid):
         return redirect(url_for("cot.ver", cid=c.id))
     termo = request.args.get("q", "")
     usados = {x.fornecedor_id for x in c.fornecedores}
-    return render_template("cotacoes/ver.html", c=c, m=svc.matriz(c), nomes=svc.STATUS, termo=termo,
+    m = svc.matriz(c)
+    pendentes = [l for l in c.linhas if l.status == "pendente"]
+    sugestoes = {}
+    if pendentes:
+        produtos = Produto.query.filter(Produto.ativo.is_(True)).all()
+        for l in pendentes:
+            cands = [p for p, _, _ in candidatos(l.descricao, limite=6, produtos=produtos)]
+            if l.produto and l.produto not in cands:
+                cands.insert(0, l.produto)
+            sugestoes[l.id] = cands
+    return render_template("cotacoes/ver.html", c=c, m=m, nomes=svc.STATUS, termo=termo,
+                           situacao=ia_svc.situacao(c), ocupada=ia_svc.ocupada(c), etapas=ia_svc.ETAPAS,
+                           prioridades=ia_svc.prioridades(c), baratos=ia_svc.mais_baratos(c, m),
+                           pendentes=pendentes, sugestoes=sugestoes, limite_web=ia_svc.LIMITE_PESQUISA,
                            achados=buscar_produtos(termo) if termo else [], ia=ia_ligada(),
                            fornecedores=[f for f in Fornecedor.query.filter_by(ativo=True).order_by(Fornecedor.nome)
                                          if f.id not in usados],
@@ -136,3 +223,77 @@ def svc_link_precos(c):
             if link:
                 i.precos.append(CotacaoPreco(fornecedor_id=x.fornecedor_id, preco=link.preco_compra,
                                              ipi_pct=link.ipi_pct))
+
+
+def _linha(c, acao):
+    linha = achar(CotacaoLinha, int(acao.rsplit("-", 1)[1]))
+    if linha.cotacao_id != c.id:
+        abort(404)
+    return linha
+
+
+# ---------- lojas perto da empresa ou da obra ----------
+@bp.get("/<int:cid>/lojas")
+@login_obrigatorio("compras")
+def lojas(cid):
+    c = achar(Cotacao, cid)
+    e = db.session.get(Empresa, c.empresa_id)
+    end_empresa, end_obra = svc_lojas.endereco_empresa(e), svc_lojas.endereco_obra(c.os)
+    origem = request.args.get("origem", "")
+    tipo = request.args.get("tipo", "aco")
+    raio = request.args.get("raio", type=int) or 10
+    endereco = (request.args.get("endereco") or "").strip()
+    if not endereco:
+        endereco = end_obra if origem == "obra" else (end_empresa if origem == "empresa" else "")
+    res, erro = None, None
+    if origem and endereco:
+        try:
+            res = svc_lojas.procurar(endereco, tipo, raio)
+        except svc_lojas.ErroLojas as ex:
+            erro = str(ex)
+    elif origem:
+        erro = ("Cadastre o endereço da empresa (Configurações)." if origem == "empresa"
+                else "Informe o endereço da obra (ou cadastre o endereço do cliente da OS).")
+    nomes_forn = {f.nome.lower() for f in Fornecedor.query.all()}
+    return render_template("cotacoes/lojas.html", c=c, res=res, erro=erro, origem=origem, tipo=tipo, raio=raio,
+                           endereco=endereco, end_empresa=end_empresa, end_obra=end_obra, tipos=svc_lojas.TIPOS,
+                           raios=svc_lojas.RAIOS, nomes_forn=nomes_forn,
+                           google=bool(current_app.config.get("GOOGLE_MAPS_API_KEY")))
+
+
+@bp.post("/<int:cid>/local-obra")
+@login_obrigatorio("compras")
+def local_obra(cid):
+    c = achar(Cotacao, cid)
+    c.os.local_obra = " ".join((request.form.get("local_obra") or "").split())[:300]
+    almox.registrar(c.os, "obra", f"Local da obra: {c.os.local_obra or 'o endereço do cliente'}", autor())
+    db.session.commit()
+    return redirect(url_for("cot.lojas", cid=c.id, origem="obra", tipo=request.form.get("tipo") or "aco"))
+
+
+@bp.post("/<int:cid>/lojas/fornecedor")
+@login_obrigatorio("compras")
+def loja_fornecedor(cid):
+    """Cadastra a loja do mapa como fornecedor (se ainda não for) e a põe na cotação."""
+    c = achar(Cotacao, cid)
+    f = request.form
+    nome = " ".join((f.get("nome") or "").split())[:160]
+    if not nome:
+        abort(400)
+    forn = Fornecedor.query.filter(db.func.lower(Fornecedor.nome) == nome.lower()).first()
+    novo = forn is None
+    if novo:
+        forn = Fornecedor(nome=nome, telefone=(f.get("telefone") or "")[:30], endereco=(f.get("endereco") or "")[:300],
+                          cidade=(f.get("cidade") or "")[:60], uf=(f.get("uf") or "")[:2].upper(),
+                          site=(f.get("site") or "")[:200],
+                          observacoes=f"Achado no mapa ({f.get('fonte') or 'OpenStreetMap'}), "
+                                      f"a {f.get('km') or '?'} km da {f.get('origem') or 'origem'}.")
+        db.session.add(forn)
+        db.session.flush()
+    if c.status == "aberta" and not ia_svc.ocupada(c):
+        svc.adicionar_fornecedor(c, forn)
+    db.session.commit()
+    flash(f"{forn.nome} {'cadastrado como fornecedor e ' if novo else ''}incluído na cotação #{c.numero}. "
+          "Use \"Pedir preço aos fornecedores\" para mandar a lista.", "ok")
+    return redirect(url_for("cot.lojas", cid=c.id, origem=f.get("v_origem") or "", tipo=f.get("v_tipo") or "aco",
+                            raio=f.get("v_raio", type=int) or 10, endereco=f.get("v_endereco") or ""))

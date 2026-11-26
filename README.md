@@ -122,6 +122,30 @@ A nota de serviço (NFS-e) ainda não é emitida pelo sistema: registre o númer
   com a correspondência por regras. O modelo é `claude-opus-5-5` (troque com `IA_MODELO`). Só a descrição dos itens
   e da cotação vai para a Anthropic.
 
+### IA de cotação (lista do cliente, prioridade, mais baratos, preços na internet e lojas perto)
+- **Lista do cliente em PDF, foto, planilha (.xlsx), CSV ou texto**: em Compras → Cotações (ou dentro de uma
+  cotação, "Lista do cliente com IA"). A IA transcreve cada material na descrição técnica (traduz apelidos como
+  "L 1x1/8", "metalon", "ferro chato"), separa por etapa (estrutura, fixação, acabamento, consumível), marca o que a
+  lista pede como urgente e guarda as observações gerais. Cada linha é ligada ao cadastro pelas mesmas regras da
+  nota fiscal; o que ficar em dúvida a IA escolhe entre os candidatos; a unidade é convertida (12 barras = 72 m).
+  O que não tiver produto seguro ou conversão fica **pendente** para você escolher; dá para tirar ou ignorar linhas.
+  Opção "só o que falta" desconta o estoque livre. O arquivo fica nos anexos da OS.
+- A leitura e a pesquisa rodam **em segundo plano** (levam de 1 a 5 minutos); a página se atualiza sozinha.
+- **Prioridade de compra** de cada item, com o motivo: etapa (estrutura 3, fixação 2, outras 1), +2 sem estoque
+  livre (+1 se cobre só parte), +1 entrega da OS em até 14 dias (+2 atrasada), +1 urgente. Alta ≥ 5, Média 3–4.
+  Etapa e urgente são editáveis na matriz.
+- **Onde cada item sai mais barato**: compara os fornecedores da matriz (com IPI) e os preços da internet, com a
+  economia sobre a oferta mais cara.
+- **Preços na internet (sob demanda)**: botão "Pesquisar preços na internet" (itens marcados ou os 15 de maior
+  prioridade). A IA pesquisa em lojas brasileiras perto da região da empresa e converte para a unidade do estoque;
+  cada preço tem o link da loja e é só referência. "Usar na matriz" cadastra a loja como fornecedor com aquele preço.
+  Cada pesquisa usa créditos da Anthropic (busca na web + IA).
+- **Lojas perto da empresa ou da obra** (botão "Lojas perto (mapa)"): aço e metais, ferragens e parafusos,
+  materiais de construção, tintas, ferramentas e solda, num raio de 5 a 40 km, com desenho das posições, distância,
+  telefone, link para o mapa e rota. "Pôr na cotação" cadastra a loja como fornecedor. O endereço da obra fica na OS
+  (vazio = endereço do cliente). Grátis pelo **OpenStreetMap** (sem chave); com `GOOGLE_MAPS_API_KEY` (Places API
+  New) usa o Google, que tem mais lojas, telefone e nota. Só o endereço procurado vai para o serviço de mapa.
+
 ## Financeiro: conciliação, saneamento e alertas
 - **Conciliação bancária** pelo extrato **OFX** (C6, Itaú, qualquer banco): recebimento ou pagamento com um título
   só de mesmo valor e data próxima (ou com o nome do cliente no histórico) é baixado sozinho; o resto você concilia,
