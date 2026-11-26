@@ -37,6 +37,16 @@ ZIP com repetida, OFX do Itaú com vírgula e do C6 em XML), que também rodam n
   negativo, saldo que não bate com o kardex (com acerto pelo kardex), custo médio fora do normal (unidade errada)
   e itens parados há 6 meses.
 
+## Painel inicial
+Indicadores por área; cada pessoa vê só os blocos do seu papel.
+- **Produção** (quem vê OS): OS abertas, atrasadas (previsão vencida) e com entrega em 7 dias, encerradas no mês.
+- **Resultado das OS** (supervisor, gerente, dono, financeiro): faturado no mês, margem real das OS encerradas no
+  mês, quanto falta faturar e as OS abertas com custo acima do orçado.
+- **Caixa** (financeiro): saldo nos bancos, caixa previsto em 30 dias, recebido e pago no mês, a receber e a pagar
+  (em aberto, vencido, próximos 7 dias) e o aviso de caixa negativo.
+- **Compras**: pedidos em aberto, notas de fornecedor a lançar e cotações abertas. Mais o estoque abaixo do mínimo
+  e, com o módulo ligado, as vendas.
+
 ## Orçado × realizado por OS
 Na OS, botão **Orçado × realizado** (supervisor, gerente, dono e financeiro). Nada é fixo no sistema: tudo é digitado
 e editável em cada OS.

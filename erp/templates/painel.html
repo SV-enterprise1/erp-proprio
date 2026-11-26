@@ -1,7 +1,73 @@
 {% extends "base.html" %}
 {% block titulo %}Painel{% endblock %}
 {% block conteudo %}
+{% if cx is defined and cx.negativo_em %}<div class="flash erro">Pelo previsto, o caixa fica negativo em <b>{{ cx.negativo_em[0]|dt }}</b> ({{ cx.negativo_em[1]|brl }}). <a href="{{ url_for('fin.fluxo') }}">Ver fluxo de caixa</a></div>{% endif %}
+
+{% if prod is defined %}
+<h2 class="secao">Produção</h2>
+<div class="grade g4 mb">
+  <div class="kpi"><small>OS abertas</small><b><a href="{{ url_for('almox.lista', status='aberta') }}">{{ prod.abertas }}</a></b></div>
+  <div class="kpi"><small>Atrasadas</small><b class="{{ 'alerta' if prod.atrasadas }}">{{ prod.atrasadas|length }}</b><span class="mute">previsão de entrega vencida</span></div>
+  <div class="kpi"><small>Entregas em 7 dias</small><b>{{ prod.proximas|length }}</b></div>
+  <div class="kpi"><small>Encerradas no mês</small><b>{{ prod.encerradas_mes }}</b></div>
+</div>
+{% if prod.atrasadas or prod.proximas %}
+<div class="card">
+  <div class="tabela"><table>
+    <thead><tr><th>OS</th><th>Cliente</th><th>Responsável</th><th>Previsão</th><th></th></tr></thead>
+    {% for o in prod.atrasadas[:8] %}<tr><td><a href="{{ url_for('almox.ver', oid=o.id) }}"><b>{{ o.numero }}</b></a> {{ o.descricao }}</td><td>{{ o.cliente.nome if o.cliente else 'interna' }}</td>
+      <td>{{ o.responsavel }}</td><td>{{ o.previsao|dt }}</td><td><span class="tag verm">{{ (prod.hoje - o.previsao).days }} dia(s) de atraso</span></td></tr>{% endfor %}
+    {% for o in prod.proximas[:8] %}<tr><td><a href="{{ url_for('almox.ver', oid=o.id) }}"><b>{{ o.numero }}</b></a> {{ o.descricao }}</td><td>{{ o.cliente.nome if o.cliente else 'interna' }}</td>
+      <td>{{ o.responsavel }}</td><td>{{ o.previsao|dt }}</td><td><span class="tag amarela">{{ 'hoje' if o.previsao == prod.hoje else 'em ' ~ (o.previsao - prod.hoje).days ~ ' dia(s)' }}</span></td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endif %}
+{% endif %}
+
+{% if res is defined %}
+<h2 class="secao">Resultado das OS <small class="mute">· mês atual</small></h2>
+<div class="grade g4 mb">
+  <div class="kpi"><small>Faturado no mês</small><b>{{ res.faturado_mes|brl }}</b></div>
+  <div class="kpi"><small>Margem das encerradas</small><b class="{{ 'alerta' if res.margem_encerradas is not none and res.margem_encerradas < 0 }}">{{ res.margem_encerradas|pct if res.margem_encerradas is not none else '—' }}</b>
+    <span class="mute">{{ res.encerradas }} OS · resultado {{ res.resultado_encerradas|brl }}</span></div>
+  <div class="kpi"><small>A faturar</small><b class="{{ 'alerta' if res.os_a_faturar }}">{{ res.a_faturar|brl }}</b><span class="mute">{{ res.os_a_faturar }} OS encerrada(s)</span></div>
+  <div class="kpi"><small>Abertas com custo estourado</small><b class="{{ 'alerta' if res.qtd_estouradas }}">{{ res.qtd_estouradas }}</b>
+    <span class="mute"><a href="{{ url_for('orc.margem', situacao='aberta', estouro=1, ordem='estouro') }}">ver no painel de margem</a></span></div>
+</div>
+{% if res.estouradas %}
+<div class="card">
+  <div class="tabela"><table>
+    <thead><tr><th>OS com custo acima do orçado</th><th class="num">Orçado</th><th class="num">Realizado</th><th class="num">Estouro</th></tr></thead>
+    {% for x in res.estouradas %}<tr><td><a href="{{ url_for('orc.ver', oid=x.os.id) }}"><b>{{ x.os.numero }}</b></a> {{ x.os.descricao }}</td>
+      <td class="num">{{ x.custo_orcado|brl }}</td><td class="num">{{ x.custo_real|brl }}</td><td class="num alerta-txt">{{ x.estouro|brl }} ({{ x.consumido|pct }})</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endif %}
+{% endif %}
+
+{% if cx is defined %}
+<h2 class="secao">Caixa</h2>
+<div class="grade g4 mb">
+  <div class="kpi"><small>Saldo nos bancos</small><b>{{ cx.saldo|brl if cx.saldo is not none else '—' }}</b>
+    {% if cx.saldo is none %}<span class="mute"><a href="{{ url_for('banco.inicio') }}">importe o extrato</a></span>{% endif %}</div>
+  <div class="kpi"><small>Caixa previsto em {{ cx.dias }} dias</small><b class="{{ 'alerta' if cx.previsto is not none and cx.previsto < 0 }}">{{ cx.previsto|brl if cx.previsto is not none else '—' }}</b>
+    <span class="mute">+ {{ cx.a_receber|brl }} − {{ cx.a_pagar|brl }}</span></div>
+  <div class="kpi"><small>Recebido no mês</small><b>{{ cx.recebido_mes|brl }}</b></div>
+  <div class="kpi"><small>Pago no mês</small><b>{{ cx.pago_mes|brl }}</b></div>
+</div>
+<div class="card">
+  <table>
+    <tr><th></th><th class="num">Em aberto</th><th class="num">Vencido</th><th class="num">Próx. 7 dias</th></tr>
+    <tr><td><a href="{{ url_for('fin.inicio', tipo='receber') }}">A receber</a></td><td class="num">{{ cx.resumo.receber.aberto|brl }}</td>
+      <td class="num {{ 'alerta-txt' if cx.resumo.receber.vencido else 'mute' }}">{{ cx.resumo.receber.vencido|brl }}</td><td class="num">{{ cx.resumo.receber.semana|brl }}</td></tr>
+    <tr><td><a href="{{ url_for('fin.inicio', tipo='pagar') }}">A pagar</a></td><td class="num">{{ cx.resumo.pagar.aberto|brl }}</td>
+      <td class="num {{ 'alerta-txt' if cx.resumo.pagar.vencido else 'mute' }}">{{ cx.resumo.pagar.vencido|brl }}</td><td class="num">{{ cx.resumo.pagar.semana|brl }}</td></tr>
+  </table>
+</div>
+{% endif %}
+
 {% if dias is defined %}
+<h2 class="secao">Vendas</h2>
 <div class="grade g4 mb">
   <div class="kpi"><small>Vendas hoje</small><b>{{ hoje|brl }}</b></div>
   <div class="kpi"><small>Últimos 7 dias</small><b>{{ semana|brl }}</b></div>
@@ -16,16 +82,15 @@
   <div class="grafico-legenda"><span>{{ dias[0].data|dt }}</span><span>hoje</span></div>
 </div>
 {% endif %}
+
 <div class="grade g2">
-{% if fin is defined %}
+{% if cp is defined %}
   <div class="card">
-    <h2>Financeiro</h2>
+    <h2>Compras</h2>
     <table>
-      <tr><th></th><th class="num">Em aberto</th><th class="num">Vencido</th><th class="num">Próx. 7 dias</th></tr>
-      <tr><td><a href="{{ url_for('fin.inicio', tipo='receber') }}">A receber</a></td><td class="num">{{ fin.receber.aberto|brl }}</td>
-        <td class="num {{ 'mute' if not fin.receber.vencido }}">{{ fin.receber.vencido|brl }}</td><td class="num">{{ fin.receber.semana|brl }}</td></tr>
-      <tr><td><a href="{{ url_for('fin.inicio', tipo='pagar') }}">A pagar</a></td><td class="num">{{ fin.pagar.aberto|brl }}</td>
-        <td class="num">{{ fin.pagar.vencido|brl }}</td><td class="num">{{ fin.pagar.semana|brl }}</td></tr>
+      <tr><td><a href="{{ url_for('compras.lista') }}">Pedidos em aberto</a></td><td class="num"><b>{{ cp.pedidos }}</b></td></tr>
+      <tr><td>{% if g.usuario.pode("compras") %}<a href="{{ url_for('entrada.lista') }}">Notas de fornecedor a lançar</a>{% else %}Notas de fornecedor a lançar{% endif %}</td><td class="num"><b class="{{ 'alerta-txt' if cp.notas }}">{{ cp.notas }}</b></td></tr>
+      <tr><td>{% if g.usuario.pode("compras") %}<a href="{{ url_for('cot.lista') }}">Cotações abertas</a>{% else %}Cotações abertas{% endif %}</td><td class="num"><b>{{ cp.cotacoes }}</b></td></tr>
     </table>
   </div>
 {% endif %}
