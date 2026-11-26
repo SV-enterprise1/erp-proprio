@@ -9,14 +9,15 @@
 <div class="card">
   <p class="mb">Valor total em estoque (pelo custo): <b>{{ valor|brl }}</b></p>
   <div class="tabela"><table>
-    <thead><tr><th>Produto</th><th class="num">Estoque</th><th class="num">Mínimo</th><th class="num">Custo</th><th class="num">Valor</th><th></th></tr></thead>
+    <thead><tr><th>Produto</th><th class="num">Estoque</th><th class="num">Reservado</th><th class="num">Mínimo</th><th class="num">Custo</th><th class="num">Valor</th><th></th></tr></thead>
     {% for p in produtos %}{% set c = custo(p) %}
     <tr><td><a href="{{ url_for('cad.produto', pid=p.id) }}">{{ p.nome }}</a></td>
       <td class="num">{% if p.estoque <= 0 or (p.estoque_minimo and p.estoque <= p.estoque_minimo) %}<span class="tag verm">{{ p.estoque|qtd }}</span>{% else %}{{ p.estoque|qtd }}{% endif %} {{ p.unidade }}</td>
+      <td class="num">{% if reservas.get(p.id) %}{{ reservas[p.id]|qtd }} <small class="mute">livre {{ (p.estoque - reservas[p.id])|qtd }}</small>{% else %}<span class="mute">—</span>{% endif %}</td>
       <td class="num mute">{{ p.estoque_minimo|qtd }}</td><td class="num">{{ c|brl if c else '—' }}</td>
       <td class="num">{{ (c * p.estoque)|brl if c and p.estoque > 0 else '—' }}</td>
       <td><a class="btn sec peq" href="{{ url_for('estoque.ajuste', pid=p.id) }}">Ajustar</a></td></tr>
-    {% else %}<tr><td colspan="6" class="mute">Nada aqui.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="7" class="mute">Nada aqui.</td></tr>{% endfor %}
   </table></div>
 </div>
 {% endblock %}

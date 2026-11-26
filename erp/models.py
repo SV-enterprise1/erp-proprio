@@ -616,6 +616,20 @@ class Colaborador(DaEmpresa, db.Model):
     __table_args__ = (db.UniqueConstraint("empresa_id", "nome"),)
 
 
+class ReservaMaterial(DaEmpresa, db.Model):
+    """Saldo de um produto separado para uma OS: as outras OS não conseguem retirar. Uma linha por OS e produto,
+    com o que ainda está reservado (a retirada para a própria OS vai consumindo)."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"), nullable=False, index=True)
+    quantidade = db.Column(db.Numeric(14, 3), nullable=False)
+    criada_em = db.Column(db.DateTime, default=agora_utc)
+    autor = db.Column(db.String(120), default="")
+    produto = db.relationship("Produto")
+    os = db.relationship("OrdemServico")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "os_id", "produto_id"),)
+
+
 class Retalho(DaEmpresa, db.Model):
     """Sobra de barra ou chapa que voltou para a prateleira (já faz parte do saldo do produto)."""
     id = db.Column(db.Integer, primary_key=True)

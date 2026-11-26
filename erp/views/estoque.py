@@ -19,7 +19,10 @@ def inicio():
     elif filtro == "zerado":
         q = q.filter(Produto.estoque <= 0)
     produtos = q.order_by(Produto.nome).all()
-    return render_template("estoque/inicio.html", produtos=produtos, filtro=filtro,
+    from erp.models import ReservaMaterial, db
+    reservas = dict(db.session.query(ReservaMaterial.produto_id, db.func.sum(ReservaMaterial.quantidade))
+                    .group_by(ReservaMaterial.produto_id).all())
+    return render_template("estoque/inicio.html", produtos=produtos, filtro=filtro, reservas=reservas,
                            valor=estoque.valor_em_estoque(), custo=estoque.custo_atual)
 
 

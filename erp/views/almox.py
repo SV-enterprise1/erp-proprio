@@ -86,6 +86,7 @@ def ver(oid):
                 flash("A OS já tem material lançado: encerre em vez de cancelar.", "erro")
             else:
                 o.status = "cancelada"
+                almox.liberar_reservas(o, autor())
                 almox.registrar(o, "cancelamento", "OS cancelada", autor())
                 db.session.commit()
         return redirect(url_for("almox.ver", oid=o.id))
@@ -96,7 +97,42 @@ def ver(oid):
         fat = {**faturamento.resumo(o), "formas": FORMAS, "hoje": hoje()}
     from erp.services import anexos
     return render_template("os/ver.html", o=o, r=almox.resumo_os(o), diario=almox.diario(o), nomes=almox.STATUS_OS,
-                           fat=fat, tamanho=anexos.tamanho_legivel, pode_excluir_anexo=anexos.pode_excluir)
+                           fat=fat, tamanho=anexos.tamanho_legivel, pode_excluir_anexo=anexos.pode_excluir,
+                           reservas=almox.reservas_da_os(o), rotulo_produto=_rotulo,
+                           produtos=Produto.query.filter(Produto.ativo.is_(True)).order_by(Produto.nome).limit(2000).all()
+                           if o.status == "aberta" and (g.usuario.pode("os") or g.usuario.pode("almoxarifado")) else [],
+                           tem_material_orcado=any(i.grupo == "material" and i.produto_id for i in o.orcamento))
+
+
+@bp.post("/os/<int:oid>/reservas")
+@login_obrigatorio("os_ver")
+def reservas(oid):
+    from erp.services import orcamento
+    o = achar(OrdemServico, oid)
+    if not (g.usuario.pode("os") or g.usuario.pode("almoxarifado")):
+        flash("Seu usuário só consulta a OS.", "erro")
+        return redirect(url_for("almox.ver", oid=o.id))
+    acao = request.form.get("acao")
+    try:
+        if acao == "orcamento":
+            feitos, avisos = almox.reservar_do_orcamento(o, autor())
+            flash(f"{feitos} produto(s) reservado(s) do orçamento." + (" " + " ".join(avisos) if avisos else ""),
+                  "ok")
+        else:
+            p = orcamento.achar_produto(request.form.get("produto"))
+            if p is None:
+                raise almox.ErroAlmox("Escolha o produto da lista.")
+            q = Decimal(0) if acao == "liberar" else numero(request.form.get("quantidade"), MILESIMO)
+            almox.reservar(o, p, q, autor())
+            flash("Reserva liberada." if not q else "Material reservado.", "ok")
+        db.session.commit()
+    except almox.ErroAlmox as e:
+        db.session.rollback()
+        flash(str(e), "erro")
+    except ValueError:
+        db.session.rollback()
+        flash("Quantidade inválida.", "erro")
+    return redirect(url_for("almox.ver", oid=o.id) + "#reservas")
 
 
 @bp.post("/os/<int:oid>/anexos")
@@ -140,6 +176,11 @@ def anexo(aid):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Cache-Control"] = "private, max-age=3600"
     return resp
+
+
+def _rotulo(p):
+    from erp.services.orcamento import rotulo_produto
+    return rotulo_produto(p)
 
 
 @bp.get("/os/<int:oid>/imprimir")

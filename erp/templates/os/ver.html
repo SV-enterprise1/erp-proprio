@@ -30,6 +30,27 @@
 
 <div class="card"><h2>Materiais (saldo da OS)</h2>{% include "os/_materiais.html" %}</div>
 
+<div class="card" id="reservas"><h2>Material reservado</h2>
+  <p class="mute mb">O que está reservado fica separado para esta OS: as outras não conseguem retirar. A retirada para esta OS consome a reserva; encerrar ou cancelar a OS libera o resto.</p>
+  {% if reservas %}<div class="tabela mb"><table>
+    <thead><tr><th>Material</th><th class="num">Reservado</th><th class="num">Em estoque</th><th></th></tr></thead>
+    {% for x in reservas %}<tr><td>{{ x.produto.nome_tecnico }}</td><td class="num"><b>{{ x.quantidade|qtd }} {{ x.produto.unidade }}</b></td>
+      <td class="num mute">{{ x.produto.estoque|qtd }}</td>
+      <td>{% if produtos %}<form method="post" action="{{ url_for('almox.reservas', oid=o.id) }}">{{ csrf() }}<input type="hidden" name="produto" value="#{{ x.produto_id }}">
+        <button class="btn sec peq" name="acao" value="liberar">Liberar</button></form>{% endif %}</td></tr>{% endfor %}
+  </table></div>{% else %}<p class="mute mb">Nada reservado.</p>{% endif %}
+  {% if produtos %}
+  <form method="post" action="{{ url_for('almox.reservas', oid=o.id) }}" class="linha-form">{{ csrf() }}<input type="hidden" name="acao" value="reservar">
+    <label class="cresce">Material <input name="produto" list="produtos-reserva" required autocomplete="off" placeholder="nome ou código"></label>
+    <label>Quantidade <input name="quantidade" required size="7" inputmode="decimal"></label>
+    <button class="btn sec">Reservar</button>
+  </form>
+  <datalist id="produtos-reserva">{% for p in produtos %}<option value="{{ rotulo_produto(p) }}">{% endfor %}</datalist>
+  {% if tem_material_orcado %}<form method="post" action="{{ url_for('almox.reservas', oid=o.id) }}" class="mt">{{ csrf() }}
+    <button class="btn sec" name="acao" value="orcamento">Reservar o material do orçamento</button></form>{% endif %}
+  {% endif %}
+</div>
+
 <div class="card"><h2>Compras ligadas à OS</h2>
   <div class="tabela"><table>
     <thead><tr><th>Pedido</th><th>Fornecedor</th><th>Situação</th><th>NF</th></tr></thead>
