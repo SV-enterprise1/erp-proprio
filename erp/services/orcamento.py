@@ -8,14 +8,13 @@ outros custos são lançados na OS. As mesmas taxas são aplicadas ao realizado:
 as sobre a venda, ao valor de venda.
 
 Preço sugerido = custo com as taxas sobre o custo ÷ (1 − (taxas sobre a venda + margem desejada) / 100).
-Resultado = valor de venda − custo − taxas."""
-import re
+Resultado = valor de venda − custo − taxas. No realizado, a receita é o valor faturado da OS, quando houver."""
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from erp.models import OrdemServico, OSCusto, OSOrcamentoItem, OSTaxa, db
 from erp.services import almox
-from erp.util import CEM, CENTAVO, MILESIMO, QUATRO, ZERO, brl, hoje, numero
+from erp.util import CEM, CENTAVO, MILESIMO, QUATRO, ZERO, brl, dinheiro, hoje
 
 GRUPOS = {"material": "Material", "mao_de_obra": "Mão de obra", "terceiros": "Serviços de terceiros",
           "outros": "Outros custos"}
@@ -30,16 +29,10 @@ def _q(v):
     return Decimal(v).quantize(CENTAVO, ROUND_HALF_UP)
 
 
-MILHAR = re.compile(r"^\s*(R\$)?\s*\d{1,3}(\.\d{3})+\s*$")
-
-
 def _num(texto, casas, nome, padrao=None):
-    """Número digitado no orçamento. "3.800" é três mil e oitocentos (ponto de milhar, como se escreve no Brasil);
-    "3,8" e "3.8" são três vírgula oito."""
-    if isinstance(texto, str) and MILHAR.match(texto):
-        texto = texto.replace(".", "")
+    """Número digitado no orçamento: "3.800" é três mil e oitocentos (util.dinheiro)."""
     try:
-        return numero(texto, casas, padrao)
+        return dinheiro(texto, casas, padrao)
     except (ValueError, ArithmeticError):
         raise ErroOrcamento(f"{nome}: \"{texto}\" não é um número (use 12,50).")
 
@@ -202,19 +195,23 @@ def calcular(o):
     sugerido = _q(custo_com_taxas / divisor) if divisor > 0 and custo_orc else None
     venda = Decimal(o.valor_venda) if o.valor_venda is not None else (sugerido or ZERO)
 
-    def lado(custo):
-        taxas = _taxas(o, custo, venda)
+    faturado = sum((Decimal(l.valor) for l in o.faturas), ZERO)
+    venda_real = faturado if faturado else venda  # receita realizada: o faturado, quando houver
+
+    def lado(custo, receita):
+        taxas = _taxas(o, custo, receita)
         total_taxas = sum((x["valor"] for x in taxas), ZERO)
-        resultado = venda - custo - total_taxas
+        resultado = receita - custo - total_taxas
         return {"custo": custo, "taxas": taxas, "total_taxas": total_taxas, "resultado": resultado,
-                "margem": (resultado * CEM / venda).quantize(CENTAVO) if venda else None}
+                "receita": receita, "margem": (resultado * CEM / receita).quantize(CENTAVO) if receita else None}
 
     grupos = []
     for g, nome in GRUPOS.items():
         dif = realizado[g] - orcado[g]
         grupos.append({"grupo": g, "nome": nome, "orcado": orcado[g], "realizado": realizado[g], "diferenca": dif,
                        "pct": (realizado[g] * CEM / orcado[g]).quantize(CENTAVO) if orcado[g] else None})
-    return {"grupos": grupos, "orcado": lado(custo_orc), "realizado": lado(custo_real), "venda": venda,
+    return {"grupos": grupos, "orcado": lado(custo_orc, venda), "realizado": lado(custo_real, venda_real),
+            "venda": venda, "faturado": faturado,
             "venda_definida": o.valor_venda is not None, "sugerido": sugerido, "divisor_invalido": divisor <= 0,
             "material_estoque": material_estoque, "horas": horas, "pct_custo": pct_custo, "pct_venda": pct_venda,
             "consumido_pct": (custo_real * CEM / custo_orc).quantize(CENTAVO) if custo_orc else None}

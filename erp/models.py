@@ -83,7 +83,7 @@ ACESSOS = {"dono": {"*"},
            "estoquista": {"produtos", "fornecedores", "compras", "estoque_ver", "os_ver"},
            "vendedor": {"pdv", "vendas", "clientes", "produtos_ver"},
            "financeiro": {"financeiro", "relatorios", "clientes", "fornecedores", "vendas_ver", "fiscal",
-                          "compras_ver"}}
+                          "compras_ver", "os_ver"}}
 # módulos que a empresa pode desligar (fica só o que usa) e as áreas que dependem de cada um
 MODULOS = {"vendas": "Vendas e orçamentos", "pdv": "PDV de loja (frente de caixa e cupom NFC-e)",
            "nfe": "Emissão de NF-e de venda", "relatorios": "Relatórios de lucro, curva ABC e DRE"}
@@ -365,6 +365,7 @@ class Lancamento(DaEmpresa, db.Model):
     compra_id = db.Column(db.Integer, db.ForeignKey("compra.id"), index=True)
     cliente_id = db.Column(db.Integer, db.ForeignKey("cliente.id"), index=True)
     fornecedor_id = db.Column(db.Integer, db.ForeignKey("fornecedor.id"), index=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), index=True)  # faturamento da OS
     observacao = db.Column(db.String(300), default="")
     documento = db.Column(db.String(60), default="")  # nº da nota ou do boleto
     data_emissao = db.Column(db.Date)  # emissão da nota fiscal
@@ -373,6 +374,7 @@ class Lancamento(DaEmpresa, db.Model):
     compra = db.relationship("Compra")
     cliente = db.relationship("Cliente")
     fornecedor = db.relationship("Fornecedor")
+    os = db.relationship("OrdemServico", back_populates="faturas")
 
 
 class ConfigFiscal(DaEmpresa, db.Model):
@@ -523,6 +525,8 @@ class OrdemServico(DaEmpresa, db.Model):
                                 order_by="(OSOrcamentoItem.grupo, OSOrcamentoItem.id)")
     taxas = db.relationship("OSTaxa", cascade="all, delete-orphan", order_by="OSTaxa.id")
     custos = db.relationship("OSCusto", cascade="all, delete-orphan", order_by="(OSCusto.data, OSCusto.id)")
+    faturas = db.relationship("Lancamento", back_populates="os",
+                              order_by="(Lancamento.vencimento, Lancamento.id)")
     __table_args__ = (db.UniqueConstraint("empresa_id", "numero"),)
 
     @property
