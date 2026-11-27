@@ -547,6 +547,16 @@ class OrdemServico(DaEmpresa, db.Model):
     proposta_resposta_obs = db.Column(db.Text, default="")
     proposta_resposta_ip = db.Column(db.String(45), default="")
     local_obra = db.Column(db.String(300), default="")  # endereço da obra (vazio = o do cliente)
+    # acompanhamento pelo cliente (link sem login) e entrega assinada na tela
+    acomp_token = db.Column(db.String(48), unique=True)
+    acomp_etapa = db.Column(db.String(20), default="")  # etapa mostrada ao cliente (ver services/portal.py)
+    acomp_aberto_em = db.Column(db.DateTime)  # última vez que o cliente abriu o link
+    entrega_em = db.Column(db.DateTime)
+    entrega_nome = db.Column(db.String(120), default="")
+    entrega_doc = db.Column(db.String(40), default="")
+    entrega_obs = db.Column(db.Text, default="")
+    entrega_ip = db.Column(db.String(45), default="")
+    entrega_assinatura = db.deferred(db.Column(db.LargeBinary))  # PNG da assinatura
     cliente = db.relationship("Cliente")
     eventos = db.relationship("OSEvento", cascade="all, delete-orphan", order_by="OSEvento.id")
     orcamento = db.relationship("OSOrcamentoItem", cascade="all, delete-orphan",
@@ -570,6 +580,7 @@ class OSEvento(DaEmpresa, db.Model):
     quando = db.Column(db.DateTime, default=agora_utc, nullable=False)
     tipo = db.Column(db.String(15), nullable=False)
     texto = db.Column(db.String(500), default="")
+    visivel_cliente = db.Column(db.Boolean, default=False, nullable=False)  # aparece no acompanhamento do cliente
     autor = db.Column(db.String(120), default="")
 
 
@@ -584,6 +595,7 @@ class OSAnexo(DaEmpresa, db.Model):
     conteudo = db.deferred(db.Column(db.LargeBinary, nullable=False))  # só carrega quando baixa
     autor = db.Column(db.String(120), default="")
     criado_em = db.Column(db.DateTime, default=agora_utc)
+    visivel_cliente = db.Column(db.Boolean, default=False, nullable=False)  # aparece no acompanhamento do cliente
 
     @property
     def imagem(self):

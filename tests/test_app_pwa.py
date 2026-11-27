@@ -39,8 +39,9 @@ class TestAppPWA(BaseAlmox):
         h = self.cliente_http("um@x.com")
         html = h.get("/painel").get_data(as_text=True)
         for texto in ('rel="manifest"', 'name="theme-color"', 'class="barra-app so-celular"', ">Horas</a>",
-                      "Instalar o app"):
+                      "/secao/app"):
             self.assertIn(texto, html)
+        self.assertIn("Instalar o app", h.get("/secao/app").get_data(as_text=True))
         self.assertNotIn("style=", html)
         # financeiro: sem atalhos de produção, mas o botão Menu continua na barra
         self.usuario("financeiro", "fin@x.com")

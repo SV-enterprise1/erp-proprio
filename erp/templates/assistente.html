@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}Pergunte ao ERP{% endblock %}
+{% block conteudo %}
+{% if not ia %}
+<div class="card aviso-erro"><p>O assistente usa a IA: configure <b>ANTHROPIC_API_KEY</b> nas variáveis do servidor (Render → Environment).</p></div>
+{% else %}
+<div class="assistente">
+  <div id="conversa" class="conversa" aria-live="polite">
+    <div class="msg ia"><p>Oi, {{ g.usuario.nome.split()[0] }}! Pergunte sobre OS, margem, estoque, compras, propostas{% if g.usuario.pode('financeiro') %} ou financeiro{% endif %}. Eu consulto o sistema e respondo com os números e os links. Não altero nada.</p></div>
+  </div>
+  {% if sugestoes %}<div class="sugestoes" id="sugestoes">{% for s in sugestoes %}<button type="button" class="btn sec peq" data-sugestao="{{ s }}">{{ s }}</button>{% endfor %}</div>{% endif %}
+  <form id="form-pergunta" class="card pergunta">{{ csrf() }}
+    <textarea name="pergunta" rows="2" maxlength="2000" required placeholder="Ex.: quanto gastei de material na OS 12?"></textarea>
+    <button class="btn">Perguntar</button>
+  </form>
+  <p class="mute">As respostas vêm dos dados do sistema, mas confira nos links antes de decidir. Você só vê o que sua permissão permite.</p>
+</div>
+<script src="{{ url_for('static', filename='assistente.js') }}"></script>
+{% endif %}
+{% endblock %}

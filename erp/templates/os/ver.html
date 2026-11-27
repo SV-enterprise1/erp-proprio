@@ -60,6 +60,28 @@
   </table></div>
 </div>
 
+{% if o.cliente and not o.interna and o.status != 'cancelada' and g.usuario.pode('os_ver') %}
+<div class="card" id="acompanhamento">
+  <h2>Acompanhamento do cliente <small class="mute">· link sem login com etapa, previsão, fotos e entrega assinada</small></h2>
+  {% if not acomp.url %}
+    <p class="mute mb">O cliente acompanha a obra pelo celular: a etapa, a previsão de entrega, as fotos e documentos que você marcar "Mostrar ao cliente" e as anotações do diário para ele. Na entrega, ele assina na tela e sai o termo em PDF.</p>
+    {% if g.usuario.pode('os') %}<form method="post">{{ csrf() }}<button class="btn" name="acao" value="acomp_link">Criar link para o cliente</button></form>{% endif %}
+  {% else %}
+    <div class="etapas-cliente mb">{% for k, n in acomp.etapas %}<span class="etapa {{ 'atual' if o.acomp_etapa == k }}">{{ n }}</span>{% endfor %}</div>
+    {% if o.entrega_em %}<p class="mb"><span class="tag verde">Entregue</span> assinado por <b>{{ o.entrega_nome }}</b>{% if o.entrega_doc %} ({{ o.entrega_doc }}){% endif %} em {{ o.entrega_em|dt('%d/%m/%Y %H:%M') }}{% if o.entrega_obs %} · "{{ o.entrega_obs }}"{% endif %}</p>
+    {% else %}{% if g.usuario.pode('os') %}<form method="post" class="linha-form mb">{{ csrf() }}<input type="hidden" name="acao" value="acomp_etapa">
+      <label>Etapa que o cliente vê <select name="etapa">{% for k, n in acomp.etapas if k != 'entregue' %}<option value="{{ k }}" {{ 'selected' if o.acomp_etapa == k }}>{{ n }}</option>{% endfor %}</select></label>
+      <button class="btn sec">Atualizar etapa</button></form>{% endif %}{% endif %}
+    <div class="barra-acoes"><a class="btn sec peq" href="{{ acomp.whatsapp }}" target="_blank" rel="noopener">WhatsApp</a>
+      <button type="button" class="btn sec peq" data-copiar="link-acomp">Copiar link</button>
+      <a class="btn sec peq" href="{{ acomp.url }}" target="_blank" rel="noopener">Ver como o cliente</a>
+      {% if o.acomp_aberto_em %}<small class="mute">o cliente abriu em {{ o.acomp_aberto_em|dt('%d/%m %H:%M') }}</small>{% endif %}</div>
+    <input id="link-acomp" class="mt" value="{{ acomp.url }}" readonly>
+    <p class="mute mt">Marque fotos e documentos com "Mostrar ao cliente" nos anexos abaixo; no diário, "mostrar ao cliente". Custos e materiais nunca aparecem.</p>
+  {% endif %}
+</div>
+{% endif %}
+
 <div class="card" id="anexos">
   <h2>Anexos <small class="mute">· fotos, desenhos e documentos</small></h2>
   {% if (g.usuario.pode("os") or g.usuario.pode("almoxarifado")) and o.status != 'cancelada' %}
@@ -81,8 +103,10 @@
       <div><a href="{{ url_for('almox.anexo', aid=a.id, baixar=1) }}"><b>{{ a.nome }}</b></a>
         {% if a.descricao %}<br>{{ a.descricao }}{% endif %}
         <br><small class="mute">{{ a.criado_em|dt }} · {{ a.autor }} · {{ tamanho(a.tamanho) }}</small>
-        {% if pode_excluir_anexo(a, g.usuario) %}<form method="post" action="{{ url_for('almox.anexos', oid=o.id) }}">{{ csrf() }}<input type="hidden" name="anexo" value="{{ a.id }}">
-          <button class="btn perigo peq" name="acao" value="excluir" data-confirma="Apagar {{ a.nome }}?">Apagar</button></form>{% endif %}</div>
+        {% if a.visivel_cliente %}<br><span class="tag verde">cliente vê</span>{% endif %}
+        <form method="post" action="{{ url_for('almox.anexos', oid=o.id) }}" class="barra-acoes">{{ csrf() }}<input type="hidden" name="anexo" value="{{ a.id }}">
+          {% if g.usuario.pode('os') and o.cliente and not o.interna %}<button class="btn sec peq" name="acao" value="cliente">{{ 'Esconder do cliente' if a.visivel_cliente else 'Mostrar ao cliente' }}</button>{% endif %}
+          {% if pode_excluir_anexo(a, g.usuario) %}<button class="btn perigo peq" name="acao" value="excluir" data-confirma="Apagar {{ a.nome }}?">Apagar</button>{% endif %}</form></div>
     </div>{% endfor %}
   </div>
   {% else %}<p class="mute">Nenhum anexo ainda. Pelo celular, dá para tirar a foto na hora.</p>{% endif %}
@@ -122,10 +146,12 @@
 
 <div class="card" id="diario"><h2>Diário de bordo</h2>
   <form method="post" class="linha-form mb">{{ csrf() }}<input type="hidden" name="acao" value="anotar">
-    <label class="cresce">Anotar <input name="texto" maxlength="500" placeholder="ex.: Soldagem da base concluída; faltou 1 chapa 3/16"></label><button class="btn sec">Anotar</button></form>
+    <label class="cresce">Anotar <input name="texto" maxlength="500" placeholder="ex.: Soldagem da base concluída; faltou 1 chapa 3/16"></label>
+    {% if g.usuario.pode('os') and o.acomp_token %}<label class="check"><input type="checkbox" name="cliente" value="1"> mostrar ao cliente</label>{% endif %}
+    <button class="btn sec">Anotar</button></form>
   <div class="tabela"><table>
     <thead><tr><th>Quando</th><th>O quê</th><th>Por</th></tr></thead>
-    {% for e in diario %}<tr><td>{{ e.quando|dt }}</td><td>{{ e.texto }}</td><td class="mute">{{ e.autor }}</td></tr>{% endfor %}
+    {% for e in diario %}<tr><td>{{ e.quando|dt }}</td><td>{{ e.texto }}{% if e.visivel_cliente %} <span class="tag" title="aparece no acompanhamento do cliente">cliente vê</span>{% endif %}</td><td class="mute">{{ e.autor }}</td></tr>{% endfor %}
   </table></div>
 </div>
 {% endblock %}

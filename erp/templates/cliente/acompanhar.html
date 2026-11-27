@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block titulo %}OS {{ o.numero }} · acompanhamento{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block corpo %}
+<div class="pagina-fornecedor">
+  <div class="card">
+    <h1>{{ e.nome }}</h1>
+    <p class="mute">Acompanhamento da obra · <b>{{ o.cliente.nome }}</b>{% if e.telefone %} · dúvidas: {{ e.telefone }}{% endif %}</p>
+    {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="flash {{ cat }} mt">{{ m }}</div>{% endfor %}{% endwith %}
+  </div>
+  <div class="card">
+    <h2>{{ o.descricao }} <small class="mute">· OS {{ o.numero }}</small></h2>
+    <p class="mb">Etapa atual: <b>{{ p.atual }}</b>{% if o.previsao and not o.entrega_em %} · previsão de entrega: <b>{{ o.previsao|dt }}</b>{% endif %}
+      {% if o.entrega_em %} · <span class="tag verde">entregue em {{ o.entrega_em|dt }}</span>{% endif %}</p>
+    <svg class="progresso-obra" viewBox="0 0 100 4" preserveAspectRatio="none" role="img" aria-label="Andamento {{ p.pct }}%"><rect class="fundo" width="100" height="4" rx="2"></rect><rect class="feito" width="{{ [p.pct, 2]|max }}" height="4" rx="2"></rect></svg>
+    <ol class="etapas-cliente lista mt">{% for x in p.etapas %}<li class="etapa {{ 'feita' if x.feita }} {{ 'atual' if x.atual }}">{{ '✓ ' if x.feita }}{{ x.nome }}</li>{% endfor %}</ol>
+  </div>
+
+  {% if p.fotos %}
+  <div class="card"><h2>Fotos</h2>
+    <div class="fotos-cliente">{% for a in p.fotos %}<a href="{{ url_for('cliente.acompanhar_arquivo', token=token, aid=a.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('cliente.acompanhar_arquivo', token=token, aid=a.id) }}" alt="{{ a.descricao or 'foto da obra' }}" loading="lazy"><small>{{ a.descricao or '' }} {{ a.criado_em|dt }}</small></a>{% endfor %}</div>
+  </div>
+  {% endif %}
+
+  {% if p.documentos %}
+  <div class="card"><h2>Documentos</h2>
+    <ul class="passos">{% for a in p.documentos %}<li><a href="{{ url_for('cliente.acompanhar_arquivo', token=token, aid=a.id) }}" target="_blank" rel="noopener">{{ a.descricao or a.nome }}</a> <small class="mute">{{ a.criado_em|dt }}</small></li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  {% if p.diario %}
+  <div class="card"><h2>Novidades</h2>
+    <ul class="passos">{% for ev in p.diario %}<li><small class="mute">{{ ev.quando|dt('%d/%m/%Y %H:%M') }}</small> · {{ ev.texto }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  {% if not o.entrega_em and o.status != 'cancelada' %}
+  <form method="post" class="card" id="entrega" data-assinatura>{{ csrf() }}
+    <h2>Recebimento da obra</h2>
+    <p class="mute mb">Quando a obra for entregue, confirme aqui: quem está recebendo assina no quadro abaixo, com o dedo.</p>
+    <div class="campos">
+      <label>Nome de quem recebe <input name="nome" required maxlength="120" autocomplete="name"></label>
+      <label>CPF ou cargo (opcional) <input name="doc" maxlength="40"></label>
+      <label class="largo">Observação (opcional) <textarea name="obs" rows="2" maxlength="2000" placeholder="ex.: recebido sem pendências; ou o que ficou faltando"></textarea></label>
+    </div>
+    <p class="mb"><b>Assinatura</b> <button type="button" class="btn sec peq" data-limpar-assinatura>Limpar</button></p>
+    <canvas class="quadro-assinatura" width="900" height="300" aria-label="Quadro para assinar com o dedo"></canvas>
+    <input type="hidden" name="assinatura" value="">
+    <button class="btn ok mt">Confirmar o recebimento</button>
+    <p class="mute mt">Ficam registrados o nome, a assinatura, a data, a hora e o endereço de internet. O termo de entrega em PDF aparece nos documentos.</p>
+  </form>
+  <script src="{{ url_for('static', filename='assinatura.js') }}"></script>
+  {% endif %}
+  <p class="mute centro">Link exclusivo desta obra. Não compartilhe.</p>
+</div>
+{% endblock %}

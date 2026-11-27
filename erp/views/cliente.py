@@ -49,3 +49,47 @@ def proposta_pdf(token):
         abort(404)
     return Response(conteudo, mimetype="application/pdf",
                     headers={**CABECALHOS, "Content-Disposition": f"inline; filename=proposta_{o.numero}.pdf"})
+
+
+# ---------- acompanhamento da obra ----------
+@bp.route("/acompanhar/<token>", methods=["GET", "POST"])
+def acompanhar(token):
+    from erp.services import anexos, portal
+    o = portal.achar(token)
+    if o is None:
+        abort(404)
+    if request.method == "POST":
+        try:
+            portal.assinar(o, request.form.get("nome"), request.form.get("doc"), request.form.get("obs"),
+                           request.form.get("assinatura"), request.remote_addr or "")
+        except (portal.ErroPortal, anexos.ErroAnexo) as e:
+            db.session.rollback()
+            flash(str(e), "erro")
+            return redirect(url_for("cliente.acompanhar", token=token) + "#entrega")
+        db.session.commit()
+        flash("Entrega confirmada. Obrigado! O termo de entrega está nos documentos abaixo.", "ok")
+        return redirect(url_for("cliente.acompanhar", token=token))
+    o.acomp_aberto_em = agora_utc()
+    db.session.commit()
+    e = db.session.get(Empresa, o.empresa_id)
+    return render_template("cliente/acompanhar.html", o=o, e=e, p=portal.publico(o), token=token), 200, CABECALHOS
+
+
+@bp.get("/acompanhar/<token>/arquivo/<int:aid>")
+def acompanhar_arquivo(token, aid):
+    from urllib.parse import quote
+
+    from erp.models import OSAnexo
+    from erp.services import portal
+    from erp.services.anexos import EXIBIR
+    o = portal.achar(token)
+    if o is None:
+        abort(404)
+    a = OSAnexo.query.filter_by(id=aid, os_id=o.id, visivel_cliente=True).first()
+    if a is None:
+        abort(404)
+    resp = Response(a.conteudo, mimetype=a.mime if a.mime in EXIBIR else "application/octet-stream",
+                    headers=CABECALHOS)
+    modo = "inline" if a.mime in EXIBIR else "attachment"
+    resp.headers["Content-Disposition"] = f"{modo}; filename*=UTF-8''{quote(a.nome)}"
+    return resp
