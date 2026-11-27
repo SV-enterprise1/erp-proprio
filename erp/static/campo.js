@@ -94,9 +94,14 @@
     var partes = termo.split(/\s+/).filter(Boolean);
     sel.innerHTML = "";
     var n = 0;
+    var exato = dados.produtos.filter(function (p) { return termo && (p.ean === termo || (p.codigo || "").toLowerCase() === termo); });
+    if (exato.length === 1) {  // código de barras ou código exato: escolhe direto
+      sel.appendChild(new Option(exato[0].nome + " (" + exato[0].unidade + ")", exato[0].id));
+      sel.selectedIndex = 0; escolheuMaterial(); return;
+    }
     dados.produtos.forEach(function (p) {
       if (n >= 60) return;
-      var texto = (p.nome + " " + p.codigo).toLowerCase();
+      var texto = (p.nome + " " + p.codigo + " " + (p.ean || "")).toLowerCase();
       if (partes.every(function (t) { return texto.indexOf(t) >= 0; })) {
         sel.appendChild(new Option(p.nome + " (" + p.unidade + ")", p.id)); n++;
       }

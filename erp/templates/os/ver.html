@@ -63,6 +63,10 @@
 <div class="card" id="anexos">
   <h2>Anexos <small class="mute">· fotos, desenhos e documentos</small></h2>
   {% if (g.usuario.pode("os") or g.usuario.pode("almoxarifado")) and o.status != 'cancelada' %}
+  <form method="post" action="{{ url_for('almox.anexos', oid=o.id) }}" enctype="multipart/form-data" class="barra-acoes mb">{{ csrf() }}
+    <label class="btn btn-arquivo">📷 Tirar foto<input type="file" name="arquivos" accept="image/*" capture="environment" data-enviar-ao-escolher></label>
+    <input name="descricao" maxlength="200" placeholder="legenda da foto (opcional)" class="cresce">
+  </form>
   <form method="post" action="{{ url_for('almox.anexos', oid=o.id) }}" enctype="multipart/form-data" class="linha-form mb">{{ csrf() }}
     <label class="cresce">Arquivos <input type="file" name="arquivos" multiple required accept="image/*,.pdf,.dwg,.dxf,.xlsx,.docx,.txt,.zip,.heic"></label>
     <label class="cresce">Descrição <input name="descricao" maxlength="200" placeholder="opcional (ex.: medidas no local)"></label>

@@ -232,6 +232,11 @@ def saida():
         flash(msg, "ok")
         return redirect(url_for("almox.saida", os=o.id))
     termo = request.args.get("q", "")
+    if termo.strip() and request.args.get("lido"):  # veio do leitor: código exato abre o material direto
+        exato = Produto.query.filter(Produto.ativo.is_(True),
+                                     db.or_(Produto.ean == termo.strip(), Produto.codigo == termo.strip())).all()
+        if len(exato) == 1:
+            return redirect(url_for("almox.saida", produto=exato[0].id, os=oid))
     return render_template("almox/saida.html", p=p, oid=oid, termo=termo, achados=buscar_produtos(termo),
                            abertas=almox.abertas(), retalhos=almox.retalhos(p) if p else [],
                            frac=almox.situacao_fracionada(p) if p else None,
