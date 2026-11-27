@@ -122,6 +122,19 @@ A nota de serviço (NFS-e) ainda não é emitida pelo sistema: registre o númer
   com a correspondência por regras. O modelo é `claude-opus-5-5` (troque com `IA_MODELO`). Só a descrição dos itens
   e da cotação vai para a Anthropic.
 
+### Pedido de preço automático (link para o fornecedor)
+- Na cotação, card **Pedir preço aos fornecedores**: cada fornecedor tem um **link próprio**. Botão **WhatsApp** abre a
+  conversa com a mensagem e o link prontos (pelo celular do cadastro); **E-mail** abre o e-mail pronto, ou envia sozinho
+  se o SMTP estiver configurado (`SMTP_HOST`, `SMTP_USUARIO`, `SMTP_SENHA`; Gmail com "senha de app"), com
+  "Enviar por e-mail a todos". Também dá para copiar o link.
+- O fornecedor abre o link **sem login** e vê só os itens (nada do cliente, da OS ou do preço dos outros). Ele **digita**
+  preço por unidade, IPI, frete, pagamento, entrega e validade, ou **envia o orçamento dele** (PDF, foto, planilha) e a
+  IA lê, converte para a unidade do estoque e preenche. Pode corrigir enquanto a cotação estiver aberta.
+- Os preços caem direto na matriz, marcados **fornecedor** ou **IA** (com "como cotou", ex.: R$ 90,00 a barra). A
+  situação de cada um aparece na cotação (enviado, abriu o link, respondeu) e na lista de cotações (respostas 2/3).
+- Resposta que chegou **por fora** (WhatsApp, e-mail): envie o arquivo ou cole o texto na linha do fornecedor e a IA lê.
+- O link deixa de aceitar resposta quando a cotação é fechada. O orçamento enviado fica nos anexos da OS.
+
 ### Projeto do cliente lido pela IA (levantamento de material)
 - Na OS, botão **Projeto (IA)**: envie o desenho em PDF ou foto (ou escolha um que já está nos anexos). A IA faz o
   levantamento: posição (P1, V2, CH-3), peças, comprimento, largura e peso de cada material, usando a lista de

@@ -105,6 +105,8 @@ def salvar(c, f):
                 if not (0 < preco < 100_000_000 and 0 <= ipi <= 100):
                     raise ValueError
                 if atual:
+                    if (Decimal(atual.preco), Decimal(atual.ipi_pct)) != (preco, ipi):
+                        atual.origem = ""  # mudou aqui: deixa de ser o que o fornecedor/IA mandou
                     atual.preco, atual.ipi_pct = preco, ipi
                 else:
                     i.precos.append(CotacaoPreco(fornecedor_id=x.fornecedor_id, preco=preco, ipi_pct=ipi))
@@ -131,7 +133,8 @@ def matriz(c):
         precos = {}
         for pr in i.precos:
             total = (Decimal(pr.preco) * q * (CEM + Decimal(pr.ipi_pct)) / CEM).quantize(CENTAVO, ROUND_HALF_UP)
-            precos[pr.fornecedor_id] = {"preco": Decimal(pr.preco), "ipi": Decimal(pr.ipi_pct), "total": total}
+            precos[pr.fornecedor_id] = {"preco": Decimal(pr.preco), "ipi": Decimal(pr.ipi_pct), "total": total,
+                                        "origem": pr.origem or "", "obs": pr.obs or ""}
             if pr.fornecedor_id in tot:
                 tot[pr.fornecedor_id]["itens"] += total
                 tot[pr.fornecedor_id]["cotados"] += 1

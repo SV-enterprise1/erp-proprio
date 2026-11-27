@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block titulo %}Cotação #{{ c.numero }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block corpo %}
+<div class="pagina-fornecedor">
+  <div class="card">
+    <h1>{{ e.nome }}</h1>
+    <p class="mute">Pedido de cotação #{{ c.numero }} para <b>{{ x.fornecedor.nome }}</b>{% if e.telefone %} · dúvidas: {{ e.telefone }}{% endif %}</p>
+    {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="flash {{ cat }} mt">{{ m }}</div>{% endfor %}{% endwith %}
+    {% if c.status != 'aberta' %}
+    <p class="mt"><b>Esta cotação já foi encerrada.</b> Obrigado pela atenção.</p>
+    {% elif x.respondido_em %}
+    <p class="mt"><span class="tag verde">Resposta recebida em {{ x.respondido_em|dt }}</span> Pode corrigir abaixo enquanto a cotação estiver aberta.</p>
+    {% endif %}
+  </div>
+
+  {% if c.status == 'aberta' %}
+  <form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="precos">
+    <h2>Opção 1: digite os preços</h2>
+    <p class="mute mb">Preço <b>por unidade indicada</b> (sem IPI). Deixe em branco o que não tiver.</p>
+    <div class="tabela"><table>
+      <thead><tr><th>Material</th><th class="num">Quantidade</th><th>Preço (R$) por unidade</th><th>IPI %</th><th>Observação</th></tr></thead>
+      {% for i in c.itens %}{% set p = i.produto %}{% set pr = precos[i.id] %}
+      <tr><td><b>{{ p.nome_tecnico }}</b>{% if p.norma and p.norma not in p.nome_tecnico %} <small class="mute">{{ p.norma }}</small>{% endif %}
+          {% if p.comprimento_padrao %}<br><small class="mute">{{ 'chapa' if p.formato == 'plano' else 'barra' }} de {{ p.comprimento_padrao|qtd }} m{% if p.largura_padrao %} × {{ p.largura_padrao|qtd }} m{% endif %}{% if p.peso_unitario %} · {{ p.peso_unitario|qtd }} kg/{{ 'm²' if p.formato == 'plano' else 'm' }}{% endif %}</small>{% endif %}</td>
+        <td class="num">{{ i.quantidade|qtd }} {{ p.unidade }}</td>
+        <td><div class="linha-form sem-quebra"><input class="curto" name="preco_{{ i.id }}" value="{{ pr.preco|campo if pr else '' }}" inputmode="decimal" placeholder="0,00"> <small class="mute">/ {{ p.unidade }}</small></div></td>
+        <td><input class="mini" name="ipi_{{ i.id }}" value="{{ pr.ipi_pct|campo if pr and pr.ipi_pct else '' }}" inputmode="decimal"></td>
+        <td><input name="obs_{{ i.id }}" value="{{ pr.obs if pr and pr.origem == 'fornecedor' else '' }}" maxlength="300" placeholder="marca, similar, prazo deste item"></td></tr>
+      {% endfor %}
+    </table></div>
+    <div class="campos mt">
+      <label>Frete (R$, 0 se grátis) <input name="frete" value="{{ x.frete|campo if x.frete else '' }}" inputmode="decimal"></label>
+      <label>Pagamento (dias) <input name="condicao" value="{{ x.condicao or '' }}" placeholder="28 ou 30/60/90"></label>
+      <label>Entrega (dias) <input name="prazo" value="{{ x.prazo_entrega if x.prazo_entrega is not none else '' }}" inputmode="numeric"></label>
+      <label>Validade da proposta (dias) <input name="validade" value="{{ x.validade if x.validade is not none else '' }}" inputmode="numeric"></label>
+      <label class="largo">Observações <textarea name="observacoes" rows="2">{{ x.resposta_obs or '' }}</textarea></label>
+    </div>
+    <button class="btn">Enviar preços</button>
+  </form>
+
+  <form method="post" class="card" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="acao" value="arquivo">
+    <h2>Opção 2: envie o seu orçamento</h2>
+    <p class="mute mb">PDF, foto, planilha (.xlsx) ou CSV, no formato que você já usa. Nós conferimos os itens e as unidades.</p>
+    <label class="largo">Arquivo <input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.csv,.txt"></label>
+    <label class="largo mt">ou escreva aqui <textarea name="texto" rows="3" placeholder="Ex.: cantoneira 1x1/8 R$ 89,90 a barra; frete grátis; 28 dias; entrega 3 dias"></textarea></label>
+    <button class="btn sec mt">Enviar orçamento</button>
+  </form>
+  {% endif %}
+  <p class="mute centro">Link exclusivo para {{ x.fornecedor.nome }}. Não compartilhe.</p>
+</div>
+{% endblock %}

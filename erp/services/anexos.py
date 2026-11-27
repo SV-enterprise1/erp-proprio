@@ -91,6 +91,9 @@ def excluir(o, a, usuario):
     from erp.models import OSProjeto
     for p in OSProjeto.query.filter_by(anexo_id=a.id).all():  # a leitura do projeto continua, sem o arquivo
         p.anexo_id = None
+    from erp.models import CotacaoFornecedor
+    for x in CotacaoFornecedor.query.filter_by(resposta_anexo_id=a.id).all():  # os preços lidos ficam
+        x.resposta_anexo_id = None
     o.anexos.remove(a)
     db.session.delete(a)
 

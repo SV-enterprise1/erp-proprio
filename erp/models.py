@@ -786,8 +786,17 @@ class CotacaoFornecedor(DaEmpresa, db.Model):
     condicao = db.Column(db.String(60), default="")
     prazo_entrega = db.Column(db.Integer)  # dias
     compra_id = db.Column(db.Integer, db.ForeignKey("compra.id"))  # pedido gerado
+    # pedido de preço pelo link: o fornecedor abre, digita os preços ou envia o orçamento dele (a IA lê)
+    token = db.Column(db.String(48), unique=True)  # parte secreta do link (vazio = link ainda não gerado)
+    pedido_em = db.Column(db.DateTime)  # quando o link foi enviado (WhatsApp/e-mail)
+    aberto_em = db.Column(db.DateTime)  # primeira vez que o fornecedor abriu o link
+    respondido_em = db.Column(db.DateTime)
+    validade = db.Column(db.Integer)  # dias de validade da proposta do fornecedor
+    resposta_obs = db.Column(db.Text, default="")  # observações do fornecedor
+    resposta_anexo_id = db.Column(db.Integer, db.ForeignKey("os_anexo.id"))  # orçamento enviado pelo fornecedor
     fornecedor = db.relationship("Fornecedor")
     compra = db.relationship("Compra")
+    resposta_anexo = db.relationship("OSAnexo")
 
 
 class CotacaoPreco(DaEmpresa, db.Model):
@@ -796,6 +805,8 @@ class CotacaoPreco(DaEmpresa, db.Model):
     fornecedor_id = db.Column(db.Integer, db.ForeignKey("fornecedor.id"), nullable=False)
     preco = db.Column(db.Numeric(14, 4), nullable=False)  # por unidade do nosso estoque
     ipi_pct = db.Column(db.Numeric(5, 2), default=0, nullable=False)
+    origem = db.Column(db.String(12), default="")  # "" digitado aqui | fornecedor (pelo link) | ia (lido do orçamento)
+    obs = db.Column(db.String(300), default="")  # como o fornecedor cotou (ex.: R$ 90,00 a barra de 6 m)
 
 
 # ---------- notas de fornecedores (XML) ----------

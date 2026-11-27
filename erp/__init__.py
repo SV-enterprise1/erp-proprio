@@ -45,6 +45,10 @@ def create_app(config=None):
         IA_SINCRONO=False,  # testes: a leitura da lista e a pesquisa de preços rodam na hora (sem thread)
         # opcional: lojas perto pelo Google Places; sem ela, o mapa usa o OpenStreetMap (grátis, sem chave)
         GOOGLE_MAPS_API_KEY=os.getenv("GOOGLE_MAPS_API_KEY", ""),
+        # opcional: e-mail automático do pedido de preço (sem ele, o botão abre o e-mail pronto no computador)
+        SMTP_HOST=os.getenv("SMTP_HOST", ""), SMTP_PORTA=os.getenv("SMTP_PORTA", "587"),
+        SMTP_USUARIO=os.getenv("SMTP_USUARIO", ""), SMTP_SENHA=os.getenv("SMTP_SENHA", ""),
+        SMTP_REMETENTE=os.getenv("SMTP_REMETENTE", ""),
     )
     if config:
         app.config.update(config)
@@ -75,10 +79,10 @@ def create_app(config=None):
     seguranca.ligar(app)
 
     from erp.views import (almox, apontamento, auth, banco, cadastros, compras, config as cfg, cotacoes, entradas, estoque,
-                           financeiro, fiscal, importacao, orcamento, painel, projeto, relatorios, vendas)
+                           financeiro, fiscal, fornecedor, importacao, orcamento, painel, projeto, relatorios, vendas)
     for bp in (auth.bp, painel.bp, cadastros.bp, estoque.bp, compras.bp, vendas.bp, financeiro.bp, relatorios.bp,
                cfg.bp, fiscal.bp, almox.bp, cotacoes.bp, entradas.bp, banco.bp, importacao.bp, orcamento.bp, apontamento.bp,
-               projeto.bp):
+               projeto.bp, fornecedor.bp):
         app.register_blueprint(bp)
     from erp import rotinas
     app.register_blueprint(rotinas.bp)

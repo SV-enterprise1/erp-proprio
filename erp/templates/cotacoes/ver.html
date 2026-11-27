@@ -103,7 +103,8 @@
         {% if aberta %}
         <div class="linha-form"><input name="preco_{{ i.id }}_{{ f.id }}" value="{{ pr.preco|campo if pr else '' }}" size="7" placeholder="R$" inputmode="decimal" title="Preço por {{ i.produto.unidade }}">
           <input name="ipi_{{ i.id }}_{{ f.id }}" value="{{ pr.ipi|campo if pr else '' }}" size="3" placeholder="IPI%" inputmode="decimal"></div>
-        {% if pr %}<label class="check"><input type="radio" name="escolha_{{ i.id }}" value="{{ f.id }}" {{ 'checked' if l.escolhido == f.id }}> {{ pr.total|brl }}</label>{% endif %}
+        {% if pr %}<label class="check"><input type="radio" name="escolha_{{ i.id }}" value="{{ f.id }}" {{ 'checked' if l.escolhido == f.id }}> {{ pr.total|brl }}</label>
+          {% if pr.origem %}<span class="tag {{ 'amarela' if pr.origem == 'ia' else '' }}" title="{{ pr.obs }}">{{ 'IA' if pr.origem == 'ia' else 'fornecedor' }}</span>{% endif %}{% endif %}
         {% elif pr %}{{ pr.preco|brl }}{% if pr.ipi %} + {{ pr.ipi|pct }}{% endif %}<br><b>{{ pr.total|brl }}</b>{% if l.escolhido == f.id %} <span class="tag verde">comprado</span>{% endif %}
         {% else %}<span class="mute">—</span>{% endif %}
       </td>{% endfor %}
@@ -189,11 +190,43 @@
 
 {% if c.analise %}<div class="card"><h2>Análise da IA</h2><p class="pre">{{ c.analise }}</p><p class="mute mt">Sugestão automática: confira os números antes de decidir.</p></div>{% endif %}
 
-{% if aberta and textos %}
-<div class="card"><h2>Pedir preço aos fornecedores</h2>
-  <div class="grade g2">{% for x in c.fornecedores %}<div><b>{{ x.fornecedor.nome }}</b>{% if x.fornecedor.telefone %} <span class="mute">{{ x.fornecedor.telefone }}</span>{% endif %}
-    <textarea id="pedir-{{ x.fornecedor_id }}" rows="6" readonly>{{ textos[x.fornecedor_id] }}</textarea>
-    <button type="button" class="btn sec peq mt" data-copiar="pedir-{{ x.fornecedor_id }}">Copiar</button></div>{% endfor %}</div>
+{% if c.status == 'aberta' and pedidos %}
+<div class="card" id="pedir">
+  <h2>Pedir preço aos fornecedores <small class="mute">(cada um recebe um link: digita os preços ou manda o orçamento dele, e os preços caem na matriz)</small></h2>
+  {% if email_ligado and not ocupada %}<form method="post" class="mb">{{ csrf() }}<button class="btn" name="acao" value="email-todos" data-confirma="Mandar o pedido por e-mail a todos os fornecedores com e-mail e sem resposta?">Enviar por e-mail a todos</button></form>{% endif %}
+  <div class="tabela"><table>
+    <thead><tr><th>Fornecedor</th><th>Situação</th><th>Enviar o link</th><th>Resposta que chegou por fora</th></tr></thead>
+    {% for x in c.fornecedores %}{% set pd = pedidos[x.fornecedor_id] %}
+    <tr>
+      <td><b>{{ x.fornecedor.nome }}</b>{% if x.fornecedor.telefone %}<br><small class="mute">{{ x.fornecedor.telefone }}</small>{% endif %}{% if x.fornecedor.email %}<br><small class="mute">{{ x.fornecedor.email }}</small>{% endif %}</td>
+      <td>{% if pd.situacao == 'respondeu' %}<span class="tag verde">respondeu</span> <small class="mute">{{ x.respondido_em|dt }}</small>
+          {% elif pd.situacao == 'abriu' %}<span class="tag amarela">abriu o link</span> <small class="mute">{{ x.aberto_em|dt }}</small>
+          {% elif pd.situacao == 'enviado' %}<span class="tag">enviado</span> <small class="mute">{{ x.pedido_em|dt }}</small>
+          {% else %}<span class="mute">não enviado</span>{% endif %}
+        {% if x.validade %}<br><small class="mute">proposta válida {{ x.validade }} dia(s)</small>{% endif %}
+        {% if x.resposta_obs %}<br><small class="pre">{{ x.resposta_obs }}</small>{% endif %}
+        {% if x.resposta_anexo_id %}<br><small><a href="{{ url_for('almox.anexo', aid=x.resposta_anexo_id) }}" target="_blank" rel="noopener">orçamento enviado</a></small>{% endif %}</td>
+      <td><div class="barra-acoes">
+          <a class="btn sec peq" href="{{ url_for('cot.pedir', cid=c.id, fid=x.fornecedor_id, canal='whatsapp') }}" target="_blank" rel="noopener" title="{{ 'Abre a conversa com ' ~ x.fornecedor.telefone if pd.tem_whatsapp else 'Sem celular no cadastro: escolha o contato no WhatsApp' }}">WhatsApp</a>
+          {% if email_ligado %}{% if not ocupada %}<form method="post">{{ csrf() }}<button class="btn sec peq" name="acao" value="email-{{ x.fornecedor_id }}">E-mail</button></form>{% endif %}
+          {% else %}<a class="btn sec peq" href="{{ url_for('cot.pedir', cid=c.id, fid=x.fornecedor_id, canal='email') }}">E-mail</a>{% endif %}
+          <button type="button" class="btn sec peq" data-copiar="link-{{ x.fornecedor_id }}">Copiar link</button></div>
+        <input id="link-{{ x.fornecedor_id }}" class="mt" value="{{ pd.link }}" readonly>
+        <details class="mt"><summary><small>mensagem e lista de itens</small></summary>
+          <textarea id="pedir-{{ x.fornecedor_id }}" rows="6" readonly>{{ pd.texto }}
+
+{{ pd.itens }}</textarea>
+          <button type="button" class="btn sec peq mt" data-copiar="pedir-{{ x.fornecedor_id }}">Copiar mensagem</button></details></td>
+      <td>{% if not ocupada %}
+        <form method="post" enctype="multipart/form-data">{{ csrf() }}
+          <input type="file" name="arquivo_{{ x.fornecedor_id }}" accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.csv,.txt">
+          <textarea name="texto_{{ x.fornecedor_id }}" rows="2" class="mt" placeholder="ou cole a resposta do WhatsApp/e-mail"></textarea>
+          <div class="barra-acoes mt">{% if ia %}<button class="btn sec peq" name="acao" value="resposta-{{ x.fornecedor_id }}">Ler com IA</button>{% endif %}
+            {% if ia and x.resposta_anexo_id %}<button class="btn sec peq" name="acao" value="ler-{{ x.fornecedor_id }}" title="Ler de novo o orçamento que ele mandou">Ler de novo</button>{% endif %}</div>
+        </form>{% endif %}</td>
+    </tr>{% endfor %}
+  </table></div>
+  <p class="mute mt">Na matriz, os preços que vieram do fornecedor aparecem com <span class="tag">fornecedor</span> e os lidos pela IA com <span class="tag amarela">IA</span>: confira a unidade antes de gerar o pedido. O link vale enquanto a cotação estiver aberta.</p>
 </div>
 {% endif %}
 {% endblock %}

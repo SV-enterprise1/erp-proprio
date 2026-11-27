@@ -196,3 +196,6 @@ label.bloco{display:flex;flex-direction:column;gap:4px;font-weight:600}label.blo
 .mapa-lojas .rotulo{fill:#fff;font-size:8px;font-weight:700;text-anchor:middle;dominant-baseline:central}
 .numero-grande{font-size:1.4rem;font-variant-numeric:tabular-nums}
 td input.curto{width:5.5em;min-width:0}td input.mini{width:3.5em;min-width:0}.linha-form.sem-quebra{flex-wrap:nowrap}td select{max-width:280px}
+.pagina-fornecedor{max-width:980px;margin:0 auto;padding:16px}
+.pagina-fornecedor h1{margin-bottom:4px}
+.centro{text-align:center}

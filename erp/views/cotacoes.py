@@ -7,6 +7,7 @@ from erp.models import (Cotacao, CotacaoItem, CotacaoLinha, CotacaoPreco, Cotaca
                         OrdemServico, Produto, db)
 from erp.seguranca import login_obrigatorio
 from erp.services import almox, anexos, cotacao as svc, cotacao_ia as ia_svc, lojas as svc_lojas
+from erp.services import pedido_preco
 from erp.services.correspondencia import ErroIA, analisar_cotacao, candidatos, ia_ligada
 from erp.util import MILESIMO, numero
 from erp.views import achar, autor
@@ -63,7 +64,7 @@ def ver(cid):
     c = achar(Cotacao, cid)
     if request.method == "POST":
         f = request.form
-        acao = f.get("acao")
+        acao = f.get("acao") or ""
         if c.status != "aberta":
             flash("Cotação fechada.", "erro")
             return redirect(url_for("cot.ver", cid=c.id))
@@ -184,6 +185,36 @@ def ver(cid):
                 flash(str(e), "erro")
                 return redirect(url_for("cot.ver", cid=c.id))
             flash(f"Preço de {forn.nome} levado para a matriz (confira IPI e frete).", "ok")
+        elif acao == "email-todos" or acao.startswith("email-"):
+            alvos = c.fornecedores if acao == "email-todos" else [_forn(c, acao)]
+            enviados, erros = [], []
+            for x in alvos:
+                if acao == "email-todos" and (x.respondido_em or not x.fornecedor.email):
+                    continue
+                try:
+                    pedido_preco.enviar_email(c, x, autor())
+                    enviados.append(x.fornecedor.nome)
+                except pedido_preco.ErroPedido as e:
+                    erros.append(str(e))
+            if enviados:
+                flash("Pedido de preço enviado por e-mail: " + ", ".join(enviados) + ".", "ok")
+            if erros or not enviados:
+                flash(" ".join(erros) or "Nenhum fornecedor com e-mail cadastrado e sem resposta.", "erro")
+        elif acao.startswith("resposta-") or acao.startswith("ler-"):
+            x = _forn(c, acao)
+            try:
+                if acao.startswith("ler-"):
+                    pedido_preco.ler_de_novo(c, x, autor())
+                else:
+                    arq = request.files.get(f"arquivo_{x.fornecedor_id}")
+                    conteudo = arq.read() if arq and arq.filename else b""
+                    if not pedido_preco.receber_orcamento(c, x, arq.filename if conteudo else "", conteudo,
+                                                          f.get(f"texto_{x.fornecedor_id}") or "", autor()):
+                        flash("Orçamento guardado. A IA está ocupada ou desligada: use \"Ler com IA\" depois.", "erro")
+            except (pedido_preco.ErroPedido, ErroIA, anexos.ErroAnexo, ia_svc.ErroLista) as e:
+                db.session.rollback()
+                flash(str(e), "erro")
+                return redirect(url_for("cot.ver", cid=c.id, _anchor="pedir"))
         elif acao == "cancelar":
             c.status = "cancelada"
         elif acao == "salvar":
@@ -192,6 +223,19 @@ def ver(cid):
         return redirect(url_for("cot.ver", cid=c.id))
     termo = request.args.get("q", "")
     usados = {x.fornecedor_id for x in c.fornecedores}
+    pedidos = {}
+    if c.status == "aberta":
+        novos = [x for x in c.fornecedores if not x.token]
+        for x in novos:
+            pedido_preco.garantir_token(x)
+        if novos:
+            db.session.commit()
+        for x in c.fornecedores:
+            url = pedido_preco.link(x)
+            texto = pedido_preco.mensagem(c, x, url)
+            pedidos[x.fornecedor_id] = {"link": url, "texto": texto, "situacao": pedido_preco.situacao(x),
+                                        "itens": svc.texto_pedido_de_preco(c, x),
+                                        "tem_whatsapp": bool(pedido_preco.numero_whatsapp(x.fornecedor.telefone))}
     m = svc.matriz(c)
     pendentes = [l for l in c.linhas if l.status == "pendente"]
     sugestoes = {}
@@ -209,7 +253,7 @@ def ver(cid):
                            achados=buscar_produtos(termo) if termo else [], ia=ia_ligada(),
                            fornecedores=[f for f in Fornecedor.query.filter_by(ativo=True).order_by(Fornecedor.nome)
                                          if f.id not in usados],
-                           textos={x.fornecedor_id: svc.texto_pedido_de_preco(c, x) for x in c.fornecedores})
+                           pedidos=pedidos, email_ligado=pedido_preco.email_ligado())
 
 
 def svc_link_precos(c):
@@ -297,3 +341,26 @@ def loja_fornecedor(cid):
           "Use \"Pedir preço aos fornecedores\" para mandar a lista.", "ok")
     return redirect(url_for("cot.lojas", cid=c.id, origem=f.get("v_origem") or "", tipo=f.get("v_tipo") or "aco",
                             raio=f.get("v_raio", type=int) or 10, endereco=f.get("v_endereco") or ""))
+
+
+def _forn(c, acao):
+    fid = int(acao.rsplit("-", 1)[1])
+    x = next((y for y in c.fornecedores if y.fornecedor_id == fid), None)
+    if x is None:
+        abort(404)
+    return x
+
+
+@bp.get("/<int:cid>/pedir/<int:fid>/<canal>")
+@login_obrigatorio("compras")
+def pedir(cid, fid, canal):
+    """Abre o WhatsApp (ou o e-mail do computador) com a mensagem pronta e marca o pedido como enviado."""
+    c = achar(Cotacao, cid)
+    x = _forn(c, f"x-{fid}")
+    if c.status != "aberta" or canal not in ("whatsapp", "email"):
+        abort(404)
+    texto = pedido_preco.mensagem(c, x, pedido_preco.link(x))
+    destino = pedido_preco.whatsapp_url(x, texto) if canal == "whatsapp" else pedido_preco.mailto_url(c, x, texto)
+    pedido_preco.marcar_enviado(c, x, "WhatsApp" if canal == "whatsapp" else "e-mail", autor())
+    db.session.commit()
+    return redirect(destino)
