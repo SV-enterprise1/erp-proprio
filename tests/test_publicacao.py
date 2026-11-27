@@ -50,7 +50,8 @@ class TestRotinas(Base):
         r = c.post("/rotinas/executar", headers={"X-Rotinas-Token": TOKEN})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.get_json()["resultado"], ["Nenhuma conta conectada pela Pluggy.",
-                                                     "Nenhuma empresa com a agenda ligada."])
+                                                     "Nenhuma empresa com a agenda ligada.",
+                                                     "Nenhum aviso de rotina agora."])
 
     def test_comando(self):
         r = self.app.test_cli_runner().invoke(args=["rotinas"])

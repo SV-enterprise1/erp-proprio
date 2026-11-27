@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Notificações{% endblock %}
+{% block conteudo %}
+<div class="grade g2">
+  <div class="card" id="push" data-chave="{{ chave }}">
+    <h2>Este aparelho</h2>
+    <p id="push-situacao" class="mb">Verificando…</p>
+    <div class="barra-acoes">
+      <button type="button" class="btn" id="push-ativar" hidden>Ativar notificações</button>
+      <button type="button" class="btn sec" id="push-desativar" hidden>Desativar neste aparelho</button>
+      <form method="post">{{ csrf() }}<button class="btn sec" name="acao" value="teste">Enviar um teste</button></form>
+    </div>
+    <p class="mute mt" id="push-iphone" hidden>No iPhone, as notificações só funcionam com o app instalado: abra no Safari, toque em Compartilhar → <b>Adicionar à Tela de Início</b> e ative aqui de dentro do app (iOS 16.4 ou mais novo).</p>
+    <p class="mute mt">Cada pessoa ativa no próprio celular ou computador, com o próprio login. Os avisos chegam mesmo com o app fechado.</p>
+  </div>
+  <form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="preferencias">
+    <h2>O que avisar</h2>
+    {% for t, nome in tipos.items() %}
+    <label class="check mb"><input type="checkbox" name="tipo" value="{{ t }}" {{ '' if t in desligados else 'checked' }}> {{ nome }}</label>
+    {% else %}<p class="mute">Seu usuário não tem avisos disponíveis.</p>{% endfor %}
+    {% if tipos %}<button class="btn sec mt">Salvar</button>{% endif %}
+  </form>
+</div>
+<div class="card"><h2>Aparelhos com notificação ativada</h2>
+  {% if aparelhos %}
+  <form method="post">{{ csrf() }}<div class="tabela"><table>
+    <thead><tr><th>Aparelho</th><th>Ativado em</th><th>Último aviso</th><th></th></tr></thead>
+    {% for a in aparelhos %}<tr><td>{{ a.aparelho or 'aparelho' }}</td><td>{{ a.criado_em|dt }}</td><td>{{ a.ultimo_envio|dt if a.ultimo_envio else '—' }}</td>
+      <td><button class="btn sec peq" name="acao" value="remover-{{ a.id }}">Remover</button></td></tr>{% endfor %}
+  </table></div></form>
+  {% else %}<p class="mute">Nenhum ainda.</p>{% endif %}
+</div>
+<script src="{{ url_for('static', filename='avisos.js') }}"></script>
+{% endblock %}

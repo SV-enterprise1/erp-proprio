@@ -312,6 +312,9 @@ def _ler_e_montar(c, anexo_id, texto, descontar):
     pend = sum(1 for l in c.linhas if l.status == "pendente")
     almox.registrar(c.os, "cotacao", f"Cotação #{c.numero}: IA leu a lista {c.lista_nome or ''} "
                                      f"({n} incluído(s), {pend} pendente(s))".replace("  ", " "), "IA")
+    from erp.services import avisos
+    avisos.avisar("ia_pronta", f"Lista lida: cotação #{c.numero}", f"{n} material(is) incluído(s), {pend} pendente(s) "
+                  f"para conferir. OS {c.os.numero}.", f"/compras/cotacoes/{c.id}#lista", f"lista-{c.id}")
 
 
 def importar(o, nome, conteudo, texto="", autor="", descontar_estoque=False, c=None):

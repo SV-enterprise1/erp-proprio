@@ -36,3 +36,24 @@ self.addEventListener("fetch", (e) => {
     })));
   }
 });
+
+// notificações (Web Push): mostra o aviso e, ao tocar, abre a tela certa do ERP
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { texto: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.titulo || "ERP", {
+    body: d.texto || "", icon: "/static/app/icone-192.png", badge: "/static/app/favicon.png",
+    tag: d.tag || undefined, renotify: Boolean(d.tag), data: { url: d.url || "/painel" }
+  }));
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const destino = new URL((e.notification.data && e.notification.data.url) || "/painel", self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((janelas) => {
+    for (const j of janelas) {
+      if (new URL(j.url).origin === self.location.origin && "focus" in j) { j.navigate(destino); return j.focus(); }
+    }
+    return self.clients.openWindow(destino);
+  }));
+});

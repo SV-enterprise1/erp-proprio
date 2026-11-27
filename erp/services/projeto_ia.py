@@ -163,6 +163,9 @@ def _ler(p):
     n = sum(1 for i in p.itens if i.status == "ligado")
     almox.registrar(p.os, "projeto", f"IA leu o projeto {p.nome}: {len(p.itens)} material(is), {n} ligado(s) ao "
                                      f"cadastro, {len(p.itens) - n} pendente(s)", "IA")
+    from erp.services import avisos
+    avisos.avisar("ia_pronta", f"Projeto lido: OS {p.os.numero}", f"{p.nome}: {len(p.itens)} material(is), "
+                  f"{len(p.itens) - n} pendente(s) para conferir.", f"/os/{p.os_id}/projeto?p={p.id}", f"projeto-{p.id}")
 
 
 def _dec(v, casas):

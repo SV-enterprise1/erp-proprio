@@ -38,7 +38,7 @@
 
 {% if projetos|length > 1 %}
 <div class="card"><h2>Leituras desta OS</h2>
-  <p>{% for x in projetos %}<a href="{{ url_for('projeto.ver', oid=o.id, p=x.id) }}" class="{{ 'tag' if p and x.id == p.id }}">{{ x.nome }} · {{ x.criado_em|dt }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p></div>
+  <p>{% for x in projetos %}<a href="{{ url_for('projeto.ver', oid=o.id, p=x.id) }}" class="{{ 'tag' if p and x.id == p.id }}">{{ x.nome }}{% if x.lido_em %} · {{ x.lido_em|dt }}{% endif %}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p></div>
 {% endif %}
 
 {% if p %}

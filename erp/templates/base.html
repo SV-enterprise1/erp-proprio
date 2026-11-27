@@ -87,6 +87,7 @@
       {% endif %}
       <span>Aplicativo</span>
       <a href="{{ url_for('app.instalar') }}" class="{{ 'on' if ep == 'app.instalar' }}">Instalar o app</a>
+      <a href="{{ url_for('avisos.inicio') }}" class="{{ 'on' if ep == 'avisos.inicio' }}">Notificações</a>
       <div class="so-celular conta-menu">{{ u.nome }} · <a href="{{ url_for('cfg.minha_senha') }}">senha</a>
         <form method="post" action="{{ url_for('auth.sair') }}">{{ csrf() }}<button class="btn sec peq">Sair</button></form></div>
     </nav>
