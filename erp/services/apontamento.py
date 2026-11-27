@@ -72,6 +72,9 @@ def apontar(f, usuario):
             raise ErroApontamento("Valor da hora como 45,00.")
         if valor < 0:
             raise ErroApontamento("O valor da hora não pode ser negativo.")
+    if valor is None and colab.valor_hora is None:
+        from erp.services.custo_hora import da_empresa
+        valor = da_empresa(o.empresa_id)  # sem valor próprio: o custo-hora da oficina
     if valor is None:
         if colab.valor_hora is None:
             raise ErroApontamento(f"{colab.nome} ainda não tem valor da hora cadastrado. "

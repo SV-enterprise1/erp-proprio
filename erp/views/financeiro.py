@@ -5,7 +5,7 @@ from flask import Blueprint, flash, g, redirect, render_template, request, url_f
 from erp.models import Cliente, Fornecedor, Lancamento, db
 from erp.seguranca import login_obrigatorio
 from erp.services import financeiro as svc
-from erp.util import data, hoje
+from erp.util import brl, data, hoje
 from erp.views import achar
 
 bp = Blueprint("fin", __name__, url_prefix="/financeiro")
@@ -122,3 +122,30 @@ def alertas():
 def dre():
     de, ate = _periodo()
     return render_template("fin/dre.html", r=svc.dre(de, ate, g.usuario.empresa_id), de=de, ate=ate)
+
+
+@bp.route("/custo-hora", methods=["GET", "POST"])
+@login_obrigatorio("financeiro")
+def custo_hora():
+    from erp.models import Empresa
+    from erp.services import custo_hora as svc_ch
+    e = db.session.get(Empresa, g.usuario.empresa_id)
+    if request.method == "POST":
+        acao = request.form.get("acao")
+        try:
+            if acao == "calcular":
+                svc_ch.salvar_config(e, request.form)
+                flash("Cálculo atualizado.", "ok")
+            elif acao == "aplicar":
+                r = svc_ch.calcular(e)
+                n = svc_ch.aplicar(e, r["custo_hora"], colaboradores=bool(request.form.get("colaboradores")))
+                flash(f"Custo-hora da oficina: {brl(e.custo_hora)}"
+                      + (f"; valor da hora de {n} colaborador(es) atualizado." if n else
+                         ". Vale para quem não tem valor próprio e para as linhas de mão de obra sem valor no "
+                         "orçamento."), "ok")
+            db.session.commit()
+        except svc_ch.ErroCustoHora as ex:
+            db.session.rollback()
+            flash(str(ex), "erro")
+        return redirect(url_for("fin.custo_hora"))
+    return render_template("fin/custo_hora.html", r=svc_ch.calcular(e), e=e)

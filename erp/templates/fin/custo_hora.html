@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block titulo %}Custo-hora da oficina{% endblock %}
+{% block conteudo %}
+<p class="mute mb">Quanto custa de verdade cada hora trabalhada: (folha e encargos + despesas fixas + outros custos) ÷ horas apontadas nas OS, de {{ r.de|dt }} a {{ r.ate|dt }}.</p>
+
+<div class="grade g3 mb">
+  <div class="card"><small class="mute">CUSTO-HORA REAL</small><br><b class="numero-grande">{{ r.custo_hora|brl if r.custo_hora else '—' }}</b>
+    {% if r.custo_hora %}<br><small class="mute">{{ r.so_folha|brl }} de folha + {{ r.rateio|brl }} de despesas por hora</small>{% else %}<br><small class="mute">{{ 'sem horas apontadas no período' if not r.horas else 'sem custos marcados' }}</small>{% endif %}</div>
+  <div class="card"><small class="mute">HORAS APONTADAS</small><br><b class="numero-grande">{{ r.horas|qtd }} h</b>
+    {% if r.ocupacao is not none %}<br><small class="mute">{{ r.ocupacao }}% de {{ r.capacidade|qtd }} h disponíveis ({{ r.pessoas }} pessoa(s))</small>{% endif %}</div>
+  <div class="card"><small class="mute">SE A EQUIPE TODA ESTIVESSE EM OS</small><br><b class="numero-grande">{{ r.custo_cheio|brl if r.custo_cheio else '—' }}</b>
+    <br><small class="mute">custo-hora com 100% de ocupação: a diferença é o custo da hora parada</small></div>
+</div>
+
+<div class="card">
+  <h2>Comparação</h2>
+  <div class="tabela"><table>
+    <tr><td>Custo-hora real (este cálculo)</td><td class="num"><b>{{ r.custo_hora|brl if r.custo_hora else '—' }}</b></td></tr>
+    <tr><td>Custo-hora da empresa em uso</td><td class="num">{{ r.comparar.empresa|brl if r.comparar.empresa else 'não definido' }}{% if e.custo_hora_em %} <small class="mute">desde {{ e.custo_hora_em|dt }}</small>{% endif %}</td></tr>
+    <tr><td>Média do valor da hora dos colaboradores</td><td class="num">{{ r.comparar.colaboradores|brl if r.comparar.colaboradores else '—' }}</td></tr>
+    <tr><td>Média do valor usado nos apontamentos do período</td><td class="num">{{ r.comparar.apontado|brl if r.comparar.apontado else '—' }}</td></tr>
+    <tr><td>Média da mão de obra nos orçamentos das OS abertas</td><td class="num">{{ r.comparar.orcado|brl if r.comparar.orcado else '—' }}</td></tr>
+  </table></div>
+  {% if r.custo_hora and r.comparar.orcado and r.comparar.orcado < r.custo_hora %}<p class="flash erro mt">Os orçamentos abertos estão usando {{ r.comparar.orcado|brl }} por hora, abaixo do custo real de {{ r.custo_hora|brl }}: a mão de obra está saindo com prejuízo.</p>{% endif %}
+  {% if r.custo_hora %}
+  <form method="post" class="barra-acoes mt">{{ csrf() }}
+    <label class="check"><input type="checkbox" name="colaboradores" value="1"> também trocar o valor da hora dos colaboradores por {{ r.custo_hora|brl }}</label>
+    <button class="btn" name="acao" value="aplicar" data-confirma="Usar {{ r.custo_hora|brl }} como custo-hora da oficina?">Usar {{ r.custo_hora|brl }} como custo-hora</button>
+  </form>
+  <p class="mute mt">O custo-hora da empresa é usado no apontamento de quem não tem valor da hora próprio e nas linhas de mão de obra do orçamento deixadas sem valor. Apontamentos já feitos não mudam.</p>
+  {% endif %}
+</div>
+
+<form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="calcular">
+  <h2>O que entra no cálculo</h2>
+  <div class="campos">
+    <label>Período <select name="meses">{% for m in (1, 2, 3, 6, 12) %}<option value="{{ m }}" {{ 'selected' if r.meses == m }}>últimos {{ m }} mês(es) completos</option>{% endfor %}</select></label>
+    <label>Horas por pessoa no mês <input name="horas_pessoa" value="{{ r.config.horas_pessoa }}" inputmode="decimal"></label>
+  </div>
+  <h3 class="mt">Contas a pagar do período, por categoria</h3>
+  {% if r.sugerido %}<p class="mute mb">Marquei pelo nome das categorias; confira e ajuste.</p>{% endif %}
+  <div class="tabela"><table>
+    <thead><tr><th>Categoria</th><th class="num">Lançamentos</th><th class="num">Total</th><th>Folha e encargos</th><th>Despesa fixa</th></tr></thead>
+    {% for cat, total, n in r.categorias %}
+    <tr><td>{{ cat }}</td><td class="num">{{ n }}</td><td class="num">{{ total|brl }}</td>
+      <td><input type="checkbox" name="folha" value="{{ cat }}" {{ 'checked' if cat in r.folha_sel }}></td>
+      <td><input type="checkbox" name="fixas" value="{{ cat }}" {{ 'checked' if cat in r.fixas_sel }}></td></tr>
+    {% else %}<tr><td colspan="5" class="mute">Nenhuma conta a pagar no período (fora as compras de material).</td></tr>{% endfor %}
+    <tfoot><tr><td colspan="2">Folha e encargos</td><td class="num">{{ r.folha|brl }}</td><td colspan="2"></td></tr>
+      <tr><td colspan="2">Despesas fixas</td><td class="num">{{ r.fixas|brl }}</td><td colspan="2"></td></tr></tfoot>
+  </table></div>
+  <h3 class="mt">Outros custos por mês <small class="mute">(o que não passa pelo contas a pagar: pró-labore, depreciação das máquinas, aluguel pago por fora)</small></h3>
+  {% set extras = r.config.extras + [{'nome': '', 'valor': ''}, {'nome': '', 'valor': ''}] %}
+  <input type="hidden" name="n_extras" value="{{ extras|length }}">
+  {% for x in extras %}<div class="linha-form mb"><label class="cresce">Descrição <input name="extra_nome_{{ loop.index0 }}" value="{{ x.nome }}" maxlength="60"></label>
+    <label>Valor por mês (R$) <input name="extra_valor_{{ loop.index0 }}" value="{{ x.valor|replace('.', ',') }}" inputmode="decimal" size="10"></label></div>{% endfor %}
+  <p class="mute">No período ({{ r.meses }} mês(es)): {{ r.extras|brl }}. Total dos custos: <b>{{ r.total|brl }}</b>.</p>
+  <button class="btn mt">Calcular</button>
+</form>
+
+{% if r.por_pessoa %}
+<div class="card"><h2>Horas apontadas por pessoa</h2><div class="tabela"><table>
+  {% for nome, h in r.por_pessoa %}<tr><td>{{ nome }}</td><td class="num">{{ h|qtd }} h</td></tr>{% endfor %}
+</table></div></div>
+{% endif %}
+{% endblock %}

@@ -114,6 +114,9 @@ def _ler_item(o, item, f, prefixo, erros):
         if not valor_texto and produto is not None:
             from erp.services import estoque
             valor = (estoque.custo_atual(produto) or ZERO).quantize(QUATRO)
+        elif not valor_texto and grupo == "mao_de_obra":
+            from erp.services.custo_hora import da_empresa
+            valor = (da_empresa(o.empresa_id) or ZERO).quantize(QUATRO)  # vazio: o custo-hora da oficina
         else:
             valor = _num(valor_texto, QUATRO, f"{descricao}, valor unitário", ZERO)
     except ErroOrcamento as e:
