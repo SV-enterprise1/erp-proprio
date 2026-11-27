@@ -88,6 +88,9 @@ def excluir(o, a, usuario):
     if a.os_id != o.id or not pode_excluir(a, usuario):
         raise ErroAnexo("Só o supervisor apaga anexos (ou quem enviou, no mesmo dia).")
     almox.registrar(o, "anexo", f"Anexo apagado: {a.nome}", usuario.nome)
+    from erp.models import OSProjeto
+    for p in OSProjeto.query.filter_by(anexo_id=a.id).all():  # a leitura do projeto continua, sem o arquivo
+        p.anexo_id = None
     o.anexos.remove(a)
     db.session.delete(a)
 

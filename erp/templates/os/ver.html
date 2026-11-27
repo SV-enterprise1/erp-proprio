@@ -10,6 +10,7 @@
   {% if o.status == 'aberta' and g.usuario.pode("almoxarifado") %}<a class="btn" href="{{ url_for('almox.saida', os=o.id) }}">Saída / devolução de material</a>{% endif %}
   {% if o.status == 'aberta' and g.usuario.pode("compras") %}<a class="btn sec" href="{{ url_for('cot.lista', os=o.id) }}">Cotação de compra</a>{% endif %}
   {% if g.usuario.pode("os") or g.usuario.pode("financeiro") %}<a class="btn sec" href="{{ url_for('orc.ver', oid=o.id) }}">Orçado × realizado</a>{% endif %}
+  {% if g.usuario.pode("os") %}<a class="btn sec" href="{{ url_for('projeto.ver', oid=o.id) }}">Projeto (IA)</a>{% endif %}
   <a class="btn sec" href="{{ url_for('almox.imprimir', oid=o.id) }}">Imprimir resumo</a>
   <span class="esp"></span>
   {% if g.usuario.pode("os") %}
