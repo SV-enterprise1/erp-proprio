@@ -132,6 +132,13 @@ A nota de serviço (NFS-e) ainda não é emitida pelo sistema: registre o númer
 - Sem internet, aparece a tela **"Sem conexão"**. Só estilo, scripts e ícones ficam guardados no aparelho; nenhuma
   página com dados da empresa. A cada publicação o app troca os arquivos sozinho (versão pelo commit do Render).
 - Ícones em `erp/static/app/` (gerados por `scripts/gerar_icones.py`).
+- **Notificações no celular** (menu → Notificações): cada pessoa toca em "Ativar notificações" no próprio aparelho e
+  escolhe o que quer receber: **fornecedor respondeu a cotação**, **a IA terminou de ler** (lista do cliente, projeto),
+  **OS atrasadas** e **contas vencendo hoje / vencidas** (estes dois uma vez por dia, a partir das 7h, pelas rotinas
+  de hora em hora). Cada aviso só vai para quem tem a área (compras, OS, financeiro). Tocar na notificação abre a
+  tela certa. Padrão Web Push, sem serviço pago e sem configurar nada: a chave do servidor vem da `SECRET_KEY` (se
+  ela mudar, é preciso ativar de novo); `VAPID_PRIVATE_KEY` troca por outra. Só o aparelho lê o texto (cifrado).
+  No iPhone, só com o app instalado na Tela de Início (iOS 16.4+). Aparelho que desinstalou some da lista sozinho.
 - **Modo campo (sem internet)** em `/campo` (menu → Modo campo, ou o atalho do ícone): **apontar horas** e **saída /
   devolução de material** funcionam sem sinal. A tela fica guardada no aparelho; a lista de OS abertas, colaboradores e
   materiais é baixada sempre que há internet. Cada lançamento entra numa **fila no aparelho** e sobe sozinho quando a

@@ -106,6 +106,7 @@ class Usuario(DaEmpresa, db.Model):
     senha_hash = db.Column(db.String(255), nullable=False)
     papel = db.Column(db.String(12), default="vendedor", nullable=False)
     acessos = db.Column(db.String(400), default="", nullable=False)  # vazio = o padrão do papel
+    avisos_desligados = db.Column(db.String(200), default="")  # notificações que a pessoa não quer (tipos)
     ativo = db.Column(db.Boolean, default=True, nullable=False)
     criado_em = db.Column(db.DateTime, default=agora_utc)
     empresa = db.relationship("Empresa")
@@ -821,6 +822,29 @@ class LancamentoCampo(DaEmpresa, db.Model):
     recebido_em = db.Column(db.DateTime, default=agora_utc)
     situacao = db.Column(db.String(10), nullable=False)  # ok | recusado
     mensagem = db.Column(db.String(300), default="")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "chave"),)
+
+
+# ---------- notificações no celular (Web Push) ----------
+class PushInscricao(DaEmpresa, db.Model):
+    """Um aparelho (celular, computador) que aceitou receber notificações de um usuário."""
+    id = db.Column(db.Integer, primary_key=True)
+    usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id"), nullable=False, index=True)
+    endpoint = db.Column(db.String(600), nullable=False, unique=True)  # endereço do serviço de push do navegador
+    p256dh = db.Column(db.String(120), nullable=False)  # chave pública do aparelho
+    auth = db.Column(db.String(40), nullable=False)
+    aparelho = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    ultimo_envio = db.Column(db.DateTime)
+    falhas = db.Column(db.Integer, default=0, nullable=False)
+    usuario = db.relationship("Usuario")
+
+
+class AvisoEnviado(DaEmpresa, db.Model):
+    """Aviso de rotina já mandado (ex.: OS atrasadas do dia), para não repetir a cada hora."""
+    id = db.Column(db.Integer, primary_key=True)
+    chave = db.Column(db.String(120), nullable=False)
+    enviado_em = db.Column(db.DateTime, default=agora_utc)
     __table_args__ = (db.UniqueConstraint("empresa_id", "chave"),)
 
 
