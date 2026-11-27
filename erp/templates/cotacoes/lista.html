@@ -20,12 +20,13 @@
 </form>
 <div class="card">
   <div class="tabela"><table>
-    <thead><tr><th>Nº</th><th>OS</th><th>Itens</th><th>Fornecedores</th><th>Criada</th><th>Situação</th></tr></thead>
+    <thead><tr><th>Nº</th><th>OS</th><th>Itens</th><th>Fornecedores</th><th>Respostas</th><th>Criada</th><th>Situação</th></tr></thead>
     {% for c in lista %}<tr><td><a href="{{ url_for('cot.ver', cid=c.id) }}"><b>#{{ c.numero }}</b></a></td>
       <td><a href="{{ url_for('almox.ver', oid=c.os_id) }}">OS {{ c.os.numero }}</a> <small class="mute">{{ c.os.descricao[:40] }}</small></td>
       <td>{{ c.itens|length }}</td><td>{{ c.fornecedores|map(attribute='fornecedor.nome')|join(', ') }}</td>
+      <td>{% set resp = c.fornecedores|selectattr('respondido_em')|list|length %}{% if c.fornecedores %}<span class="tag {{ 'verde' if resp == c.fornecedores|length else ('amarela' if resp else '') }}">{{ resp }}/{{ c.fornecedores|length }}</span>{% endif %}</td>
       <td>{{ c.criada_em|dt('%d/%m/%Y') }}</td><td><span class="tag {{ 'verde' if c.status == 'fechada' else ('verm' if c.status == 'cancelada' else 'amarela') }}">{{ nomes[c.status] }}</span></td></tr>
-    {% else %}<tr><td colspan="6" class="mute">Nenhuma cotação.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="7" class="mute">Nenhuma cotação.</td></tr>{% endfor %}
   </table></div>
 </div>
 {% endblock %}

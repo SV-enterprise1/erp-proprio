@@ -28,3 +28,9 @@ services:
         sync: false
       - key: GOOGLE_MAPS_API_KEY # opcional (lojas perto pelo Google; sem ela usa o OpenStreetMap, grátis)
         sync: false
+      - key: SMTP_HOST         # opcional (e-mail automático do pedido de preço): ex. smtp.gmail.com
+        sync: false
+      - key: SMTP_USUARIO
+        sync: false
+      - key: SMTP_SENHA        # no Gmail, uma "senha de app"
+        sync: false
