@@ -26,3 +26,5 @@ services:
         value: sefaz
       - key: ANTHROPIC_API_KEY # opcional (IA nas notas e cotações)
         sync: false
+      - key: GOOGLE_MAPS_API_KEY # opcional (lojas perto pelo Google; sem ela usa o OpenStreetMap, grátis)
+        sync: false

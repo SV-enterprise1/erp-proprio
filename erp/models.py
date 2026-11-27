@@ -209,6 +209,9 @@ class Fornecedor(DaEmpresa, db.Model):
     telefone = db.Column(db.String(30), default="")
     email = db.Column(db.String(120), default="")
     uf = db.Column(db.String(2), default="")
+    endereco = db.Column(db.String(300), default="")
+    cidade = db.Column(db.String(60), default="")
+    site = db.Column(db.String(200), default="")
     frete_pct = db.Column(db.Numeric(5, 2), default=0, nullable=False)  # % de frete sobre as compras
     observacoes = db.Column(db.Text, default="")
     ativo = db.Column(db.Boolean, default=True, nullable=False)
@@ -527,6 +530,7 @@ class OrdemServico(DaEmpresa, db.Model):
     proposta_garantia = db.Column(db.String(200), default="")
     proposta_obs = db.Column(db.Text, default="")
     proposta_emitida_em = db.Column(db.DateTime)
+    local_obra = db.Column(db.String(300), default="")  # endereço da obra (vazio = o do cliente)
     cliente = db.relationship("Cliente")
     eventos = db.relationship("OSEvento", cascade="all, delete-orphan", order_by="OSEvento.id")
     orcamento = db.relationship("OSOrcamentoItem", cascade="all, delete-orphan",
@@ -676,12 +680,18 @@ class Cotacao(DaEmpresa, db.Model):
     status = db.Column(db.String(10), default="aberta", nullable=False)  # aberta | fechada | cancelada
     observacoes = db.Column(db.Text, default="")
     analise = db.Column(db.Text, default="")  # comentário da IA sobre os preços
+    lista_nome = db.Column(db.String(160), default="")  # arquivo da lista do cliente lido pela IA
+    lista_obs = db.Column(db.Text, default="")  # observações gerais que a IA tirou da lista
+    precos_web_em = db.Column(db.DateTime)  # última pesquisa de preços na internet
+    ia_situacao = db.Column(db.String(300), default="")  # "lendo a lista" / "pesquisando preços" / "erro: ..."
+    ia_inicio = db.Column(db.DateTime)  # quando a IA começou o trabalho em andamento
     criada_em = db.Column(db.DateTime, default=agora_utc)
     autor = db.Column(db.String(120), default="")
     os = db.relationship("OrdemServico")
     itens = db.relationship("CotacaoItem", cascade="all, delete-orphan", order_by="CotacaoItem.id")
     fornecedores = db.relationship("CotacaoFornecedor", cascade="all, delete-orphan",
                                    order_by="CotacaoFornecedor.id")
+    linhas = db.relationship("CotacaoLinha", cascade="all, delete-orphan", order_by="CotacaoLinha.ordem")
     __table_args__ = (db.UniqueConstraint("empresa_id", "numero"),)
 
 
@@ -691,8 +701,43 @@ class CotacaoItem(DaEmpresa, db.Model):
     produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"), nullable=False)
     quantidade = db.Column(db.Numeric(14, 3), nullable=False)
     escolhido_id = db.Column(db.Integer, db.ForeignKey("fornecedor.id"))  # vazio = o menor preço
+    etapa = db.Column(db.String(12), default="", nullable=False)  # estrutura | fixacao | acabamento | consumivel | outro
+    urgente = db.Column(db.Boolean, default=False, nullable=False)  # a lista do cliente marca como urgente
     produto = db.relationship("Produto")
     precos = db.relationship("CotacaoPreco", cascade="all, delete-orphan")
+    referencias = db.relationship("CotacaoReferencia", cascade="all, delete-orphan",
+                                  order_by="CotacaoReferencia.preco")
+
+
+class CotacaoLinha(DaEmpresa, db.Model):
+    """Linha da lista do cliente como a IA leu (PDF, foto, planilha), ligada ou não a um produto do cadastro."""
+    id = db.Column(db.Integer, primary_key=True)
+    cotacao_id = db.Column(db.Integer, db.ForeignKey("cotacao.id"), nullable=False, index=True)
+    ordem = db.Column(db.Integer, nullable=False)
+    descricao = db.Column(db.String(300), nullable=False)
+    quantidade = db.Column(db.Numeric(14, 3))
+    unidade = db.Column(db.String(12), default="")
+    especificacao = db.Column(db.String(200), default="")
+    etapa = db.Column(db.String(12), default="")
+    urgente = db.Column(db.Boolean, default=False, nullable=False)
+    observacao = db.Column(db.String(300), default="")
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"))
+    item_id = db.Column(db.Integer, db.ForeignKey("cotacao_item.id"))
+    status = db.Column(db.String(12), default="pendente", nullable=False)  # incluido | pendente | ignorado
+    como = db.Column(db.String(20), default="")  # como foi ligado: regra | ia | manual
+    produto = db.relationship("Produto")
+
+
+class CotacaoReferencia(DaEmpresa, db.Model):
+    """Preço achado na internet pela IA para um item da cotação: referência, não cotação oficial."""
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(db.Integer, db.ForeignKey("cotacao_item.id"), nullable=False, index=True)
+    loja = db.Column(db.String(120), nullable=False)
+    url = db.Column(db.String(500), default="")
+    preco = db.Column(db.Numeric(14, 4), nullable=False)  # por unidade do nosso estoque
+    original = db.Column(db.String(200), default="")  # como a loja anuncia (ex.: R$ 89,90 a barra de 6 m)
+    observacao = db.Column(db.String(300), default="")
+    pesquisado_em = db.Column(db.DateTime, default=agora_utc)
 
 
 class CotacaoFornecedor(DaEmpresa, db.Model):

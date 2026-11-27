@@ -1,12 +1,25 @@
 {% extends "base.html" %}
 {% block titulo %}Cotação #{{ c.numero }}{% endblock %}
+{% block head %}{% if ocupada %}<meta http-equiv="refresh" content="6">{% endif %}{% endblock %}
 {% block conteudo %}
-{% set aberta = c.status == 'aberta' %}
+{% set aberta = c.status == 'aberta' and not ocupada %}
 <div class="barra-acoes mb">
   <span class="tag {{ 'verde' if c.status == 'fechada' else ('verm' if c.status == 'cancelada' else 'amarela') }}">{{ nomes[c.status] }}</span>
   <a href="{{ url_for('almox.ver', oid=c.os_id) }}"><b>OS {{ c.os.numero }}</b></a> {{ c.os.descricao }}
   <span class="mute">· criada em {{ c.criada_em|dt }} por {{ c.autor }}</span>
+  <span class="esp"></span>
+  <a class="btn sec" href="{{ url_for('cot.lojas', cid=c.id) }}">Lojas perto (mapa)</a>
 </div>
+
+{% if situacao %}
+<div class="card {{ 'aviso-erro' if situacao.startswith('erro') else 'aviso-ia' }}">
+  {% if ocupada %}<p><b>A IA está {{ situacao }}…</b> <span class="mute">Isso leva de 1 a 5 minutos; a página se atualiza sozinha. Pode sair e voltar depois.</span></p>
+  {% else %}<form method="post" class="barra-acoes">{{ csrf() }}<span><b>IA:</b> {{ situacao[6:] if situacao.startswith('erro: ') else situacao }}</span><span class="esp"></span>
+    <button class="btn sec peq" name="acao" value="limpar-aviso">Ok</button></form>{% endif %}
+</div>
+{% endif %}
+
+{% if c.lista_obs %}<div class="card"><h2>Observações da lista do cliente</h2><p class="pre">{{ c.lista_obs }}</p></div>{% endif %}
 
 {% if aberta %}
 <div class="grade g2">
@@ -32,6 +45,48 @@
     <p class="mute mt">Ao incluir, o último preço conhecido do fornecedor já aparece na matriz.</p>
   </div>
 </div>
+{% if ia %}
+<form method="post" class="card" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="acao" value="lista-ia">
+  <h2>Lista do cliente com IA <small class="mute">(PDF, foto, planilha ou texto)</small></h2>
+  <div class="linha-form">
+    <label class="cresce">Arquivo <input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.csv,.txt"></label>
+    <label class="check"><input type="checkbox" name="descontar" value="1"> Só o que falta (desconta o estoque livre)</label>
+    <button class="btn">Ler com IA</button>
+  </div>
+  <details class="mt"><summary>ou cole o texto da lista (e-mail, WhatsApp)</summary><textarea name="lista" rows="4" class="mt" placeholder="Qualquer formato: a IA entende"></textarea></details>
+  <p class="mute mt">A IA transcreve cada material na descrição técnica, liga ao cadastro e converte a unidade (barra, kg, peça). O que ela não tiver certeza fica pendente abaixo para você escolher.</p>
+</form>
+{% endif %}
+{% endif %}
+
+{% if c.linhas %}
+<form method="post" class="card" id="lista">{{ csrf() }}
+  <h2>Lista do cliente lida pela IA {% if c.lista_nome %}<small class="mute">({{ c.lista_nome }})</small>{% endif %}
+    {% if pendentes %}<span class="tag amarela">{{ pendentes|length }} pendente(s)</span>{% endif %}</h2>
+  <div class="tabela"><table>
+    <thead><tr><th>#</th><th>Como veio na lista</th><th>Qtd.</th><th>Etapa</th><th>No cadastro</th><th></th></tr></thead>
+    {% for l in c.linhas %}
+    <tr class="{{ 'mute' if l.status == 'ignorado' }}"><td>{{ l.ordem }}</td>
+      <td>{{ l.descricao }}{% if l.especificacao %} <small class="mute">{{ l.especificacao }}</small>{% endif %}{% if l.urgente %} <span class="tag verm">urgente</span>{% endif %}
+        {% if l.observacao %}<br><small class="mute">{{ l.observacao }}</small>{% endif %}</td>
+      <td>{{ l.quantidade|qtd if l.quantidade is not none else '?' }} <small class="mute">{{ l.unidade }}</small></td>
+      <td>{{ etapas.get(l.etapa, '') }}</td>
+      {% if l.status == 'incluido' %}
+      <td><span class="tag verde">{{ {'regra': 'pela descrição', 'ia': 'pela IA', 'manual': 'à mão'}.get(l.como, 'incluído') }}</span> {{ l.produto.nome_tecnico if l.produto else '' }}</td>
+      <td>{% if aberta %}<button class="btn sec peq" name="acao" value="ignorar-{{ l.id }}" formnovalidate title="Tirar da cotação">Tirar</button>{% endif %}</td>
+      {% elif l.status == 'ignorado' %}
+      <td>fora da cotação</td><td>{% if aberta %}<button class="btn sec peq" name="acao" value="voltar-{{ l.id }}">Voltar</button>{% endif %}</td>
+      {% else %}
+      <td>{% if aberta %}<div class="linha-form">
+          <select name="produto_{{ l.id }}"><option value="">— escolha —</option>{% for p in sugestoes.get(l.id, []) %}<option value="{{ p.id }}" {{ 'selected' if l.produto_id == p.id }}>{{ p.nome_tecnico }} ({{ p.unidade }})</option>{% endfor %}</select>
+          <input name="qtd_linha_{{ l.id }}" size="6" inputmode="decimal" placeholder="qtd. estoque" title="Quantidade na unidade do estoque do produto"></div>
+          {% if not sugestoes.get(l.id) %}<small class="mute">Nenhum parecido no cadastro: <a href="{{ url_for('cad.produto') }}">cadastre o material</a> ou busque acima.</small>{% endif %}
+        {% else %}<span class="tag amarela">pendente</span>{% endif %}</td>
+      <td>{% if aberta %}<button class="btn peq" name="acao" value="ligar-{{ l.id }}">Incluir</button> <button class="btn sec peq" name="acao" value="ignorar-{{ l.id }}" formnovalidate>Ignorar</button>{% endif %}</td>
+      {% endif %}
+    </tr>{% endfor %}
+  </table></div>
+</form>
 {% endif %}
 
 <form method="post" class="card">{{ csrf() }}
@@ -69,6 +124,24 @@
     {% if m.um_so %} · tudo em <b>{{ m.um_so.fornecedor.nome }}</b>: {{ m.totais[m.um_so.fornecedor_id].total|brl }}{% endif %}
     {% if m.sem_preco %} · <span class="tag verm">{{ m.sem_preco|length }} item(ns) sem preço</span>{% endif %}</p>
   {% endif %}
+  {% if m.linhas %}
+  <h2 class="mt" id="prioridade">Prioridade de compra <small class="mute">(etapa: estrutura 3, fixação 2, outras 1; +2 sem estoque livre; +1 OS entrega em até 14 dias, +2 atrasada; +1 urgente)</small></h2>
+  <div class="tabela"><table>
+    <thead><tr>{% if aberta and ia %}<th title="Pesquisar na internet">Web</th>{% endif %}<th>Material</th><th>Qtd.</th><th>Etapa</th><th>Urgente</th><th>Prioridade</th><th>Por quê</th></tr></thead>
+    {% for par in prioridades.items()|sort(attribute='1.0', reverse=true) %}{% set i = (c.itens|selectattr('id', 'equalto', par[0])|first) %}{% set pr = par[1] %}
+    <tr>{% if aberta and ia %}<td><input type="checkbox" name="pesquisar" value="{{ i.id }}" title="Pesquisar preço deste item"></td>{% endif %}
+      <td>{{ i.produto.nome_tecnico }}</td><td>{{ i.quantidade|qtd }} <small class="mute">{{ i.produto.unidade }}</small></td>
+      <td>{% if aberta %}<select name="etapa_{{ i.id }}"><option value="">—</option>{% for k, v in etapas.items() %}<option value="{{ k }}" {{ 'selected' if i.etapa == k }}>{{ v }}</option>{% endfor %}</select>{% else %}{{ etapas.get(i.etapa, '—') }}{% endif %}</td>
+      <td>{% if aberta %}<input type="checkbox" name="urgente_{{ i.id }}" value="1" {{ 'checked' if i.urgente }}>{% else %}{{ 'sim' if i.urgente else '' }}{% endif %}</td>
+      <td><span class="tag {{ {'alta': 'verm', 'media': 'amarela'}.get(pr[1], '') }}">{{ {'alta': 'Alta', 'media': 'Média', 'baixa': 'Baixa'}[pr[1]] }} · {{ pr[0] }}</span></td>
+      <td><small class="mute">{{ pr[2]|join(' · ') }}</small></td></tr>
+    {% endfor %}
+  </table></div>
+  {% if aberta and ia %}
+  <div class="barra-acoes mt"><button class="btn sec" name="acao" value="precos-web" data-confirma="Pesquisar preços na internet? Sem marcar nenhum, pesquisa os {{ limite_web }} itens de maior prioridade. Leva alguns minutos e usa créditos da IA.">Pesquisar preços na internet</button>
+    <span class="mute">Marque os itens (coluna Web) ou deixe sem marcar para os {{ limite_web }} de maior prioridade.{% if c.precos_web_em %} Última pesquisa: {{ c.precos_web_em|dt }}.{% endif %}</span></div>
+  {% endif %}
+  {% endif %}
   {% if aberta %}
   <label class="largo mt">Observações <textarea name="observacoes">{{ c.observacoes }}</textarea></label>
   <div class="barra-acoes mt">
@@ -80,6 +153,39 @@
   </div>
   {% endif %}
 </form>
+
+{% if baratos.linhas or baratos.sem_preco %}
+<form method="post" class="card" id="baratos">{{ csrf() }}
+  <h2>Onde cada item sai mais barato <small class="mute">(fornecedores da matriz, com IPI, e preços de referência da internet)</small></h2>
+  {% if baratos.linhas %}
+  <p class="mb">Comprando cada item no mais barato: <b>{{ baratos.total|brl }}</b>{% if baratos.economia %} · economia de até <b>{{ baratos.economia|brl }}</b> sobre a oferta mais cara de cada item{% endif %}{% if baratos.internet %} · <span class="tag">{{ baratos.internet }} item(ns) mais barato(s) na internet</span>{% endif %} <small class="mute">(sem frete)</small></p>
+  <div class="tabela"><table>
+    <thead><tr><th>Material</th><th>Qtd.</th><th>Mais barato</th><th class="num">Unitário</th><th class="num">Total</th><th class="num">Economia</th><th>Outras ofertas</th></tr></thead>
+    {% for x in baratos.linhas %}{% set i = x.i %}
+    <tr><td>{{ i.produto.nome_tecnico }}</td><td>{{ i.quantidade|qtd }} <small class="mute">{{ i.produto.unidade }}</small></td>
+      <td><b>{{ x.melhor.onde }}</b> {% if x.melhor.tipo == 'internet' %}<span class="tag">internet</span>{% endif %}</td>
+      <td class="num">{{ x.melhor.unitario|brl }}</td><td class="num"><b>{{ x.melhor.total|brl }}</b></td>
+      <td class="num">{{ x.economia|brl if x.economia else '' }}</td>
+      <td><small>{% for o in x.ofertas[1:4] %}{{ o.onde }} {{ o.total|brl }}{% if not loop.last %} · {% endif %}{% endfor %}</small></td></tr>
+    {% endfor %}
+  </table></div>
+  {% endif %}
+  {% set refs = c.itens|map(attribute='referencias')|sum(start=[]) %}
+  {% if refs %}
+  <h2 class="mt">Preços achados na internet <small class="mute">(referência: confira na loja antes de comprar)</small></h2>
+  <div class="tabela"><table>
+    <thead><tr><th>Material</th><th>Loja</th><th class="num">Por unidade do estoque</th><th>Como anunciado</th><th>Obs.</th><th></th></tr></thead>
+    {% for i in c.itens %}{% for r in i.referencias %}
+    <tr><td>{{ i.produto.nome_tecnico }}</td>
+      <td>{% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener noreferrer nofollow">{{ r.loja }}</a>{% else %}{{ r.loja }}{% endif %}</td>
+      <td class="num">{{ r.preco|brl }}/{{ i.produto.unidade }}</td><td><small>{{ r.original }}</small></td><td><small class="mute">{{ r.observacao }}</small></td>
+      <td>{% if aberta %}<button class="btn sec peq" name="acao" value="usar-ref-{{ r.id }}" title="Põe a loja como fornecedor na matriz com este preço">Usar na matriz</button>{% endif %}</td></tr>
+    {% endfor %}{% endfor %}
+  </table></div>
+  {% endif %}
+  {% if baratos.sem_preco %}<p class="mute mt">Sem nenhum preço ainda: {{ baratos.sem_preco|map(attribute='i.produto.nome_tecnico')|join(', ') }}.</p>{% endif %}
+</form>
+{% endif %}
 
 {% if c.analise %}<div class="card"><h2>Análise da IA</h2><p class="pre">{{ c.analise }}</p><p class="mute mt">Sugestão automática: confira os números antes de decidir.</p></div>{% endif %}
 

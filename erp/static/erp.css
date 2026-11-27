@@ -184,3 +184,13 @@ label.bloco{display:flex;flex-direction:column;gap:4px;font-weight:600}label.blo
 .progresso .fundo{fill:var(--line)}.progresso .feito{fill:var(--verde)}.progresso.estourou .feito{fill:var(--verm)}
 .cron-data{display:flex;gap:6px;align-items:center}.cron-data input{width:auto}
 @media (max-width:700px){.cron-os{grid-template-columns:1fr}}
+/* cotação com IA e lojas perto */
+.card.aviso-ia{background:var(--sky);border-left:4px solid var(--blue)}
+.card.aviso-erro{background:var(--verm-bg);border-left:4px solid var(--verm)}
+.mapa-lojas{width:100%;max-width:360px;height:auto;display:block;margin:0 auto;background:#F6F8FB;border-radius:10px}
+.mapa-lojas .anel{fill:none;stroke:var(--line);stroke-dasharray:4 4}
+.mapa-lojas .anel-km{fill:var(--mute);font-size:9px}
+.mapa-lojas .origem{fill:var(--verm);stroke:#fff;stroke-width:2px}
+.mapa-lojas .loja{fill:var(--blue);stroke:#fff;stroke-width:1.5px}
+.mapa-lojas .loja.cadastrada{fill:var(--verde)}
+.mapa-lojas .rotulo{fill:#fff;font-size:8px;font-weight:700;text-anchor:middle;dominant-baseline:central}

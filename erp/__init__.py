@@ -42,6 +42,9 @@ def create_app(config=None):
         NFE_API_TOKEN=os.getenv("NFE_API_TOKEN", ""),
         IA_MODELO=os.getenv("IA_MODELO", "claude-opus-5-5"),  # IA: correspondência de nomes e análise de cotações
         IA_LIGADA=bool(os.getenv("ANTHROPIC_API_KEY")) and os.getenv("IA_LIGADA", "1") == "1",
+        IA_SINCRONO=False,  # testes: a leitura da lista e a pesquisa de preços rodam na hora (sem thread)
+        # opcional: lojas perto pelo Google Places; sem ela, o mapa usa o OpenStreetMap (grátis, sem chave)
+        GOOGLE_MAPS_API_KEY=os.getenv("GOOGLE_MAPS_API_KEY", ""),
     )
     if config:
         app.config.update(config)
