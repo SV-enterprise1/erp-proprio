@@ -78,12 +78,12 @@ def create_app(config=None):
     from erp import seguranca
     seguranca.ligar(app)
 
-    from erp.views import (almox, app as app_pwa, apontamento, avisos as avisos_view, campo as modo_campo, cliente, auth, banco, cadastros, compras, config as cfg, cotacoes, entradas, estoque,
+    from erp.views import (almox, app as app_pwa, apontamento, avisos as avisos_view, campo as modo_campo, cliente, secao, assistente, auth, banco, cadastros, compras, config as cfg, cotacoes, entradas, estoque,
                            financeiro, fiscal, fornecedor, importacao, orcamento, painel, projeto, relatorios, vendas)
     for bp in (auth.bp, painel.bp, cadastros.bp, estoque.bp, compras.bp, vendas.bp, financeiro.bp, relatorios.bp,
                cfg.bp, fiscal.bp, almox.bp, cotacoes.bp, entradas.bp, banco.bp, importacao.bp, orcamento.bp, apontamento.bp,
                projeto.bp, fornecedor.bp, app_pwa.bp, modo_campo.bp,
-               avisos_view.bp, cliente.bp):
+               avisos_view.bp, cliente.bp, secao.bp, assistente.bp):
         app.register_blueprint(bp)
     from erp import rotinas
     app.register_blueprint(rotinas.bp)
@@ -99,6 +99,9 @@ def create_app(config=None):
     app.add_template_filter(brl, "brl")
     app.add_template_filter(qtd, "qtd")
     app.add_template_filter(campo, "campo")
+    from erp import menu
+    app.jinja_env.globals["menu_secoes"] = menu.para_menu
+    app.jinja_env.globals["menu_atual"] = menu.atual
 
     @app.template_filter("pct")
     def pct(v):

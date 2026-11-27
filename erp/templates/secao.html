@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titulo %}{{ s.nome }}{% endblock %}
+{% block conteudo %}
+<p class="mute mb">{{ s.desc }}</p>
+<div class="cartoes-secao">
+  {% for o in ops %}
+  <a class="cartao-secao" href="{{ o.url }}">
+    <span class="cartao-icone" aria-hidden="true">{{ o.icone }}</span>
+    <span class="cartao-texto"><b>{{ o.nome }}</b><small>{{ o.desc }}</small></span>
+    {% if o.numero and o.numero.n %}<span class="tag {{ 'verm' if o.contador in ('os_atrasadas', 'vencidas', 'abaixo_minimo') else 'amarela' }} cartao-numero">{{ o.numero.n }} {{ o.numero.rotulo }}</span>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -58,14 +58,17 @@ class TestModulosEPermissoes(Base):
 
     def test_modulos_desligados_somem(self):
         c = self.cliente_http()
-        menu = c.get("/painel").get_data(as_text=True)
-        for some in ("Vendas e orçamentos", "Notas emitidas", "Lucro e curva ABC", "Abrir PDV"):
+        # o menu mostra as seções; as opções ficam na página de cada seção
+        menu = c.get("/painel").get_data(as_text=True) + "".join(
+            c.get(f"/secao/{s}").get_data(as_text=True) for s in ("producao", "vendas", "compras", "financeiro", "config"))
+        for some in ("Vendas e orçamentos", "Notas emitidas", "Lucro e curva ABC", "Abrir PDV", "/secao/fiscal"):
             self.assertNotIn(some, menu)
         for fica in ("Ordens de serviço", "Saída de material", "Cotações", "Conciliação bancária", "Agenda Google"):
             self.assertIn(fica, menu)
+        self.assertEqual(c.get("/secao/fiscal").status_code, 404)
         self.assertEqual(c.get("/vendas").status_code, 302)
         c.post("/config/", data={"nome": "Empresa Um", "modulos_no_form": "1", "modulo_vendas": "1", "_csrf": c.token})
-        self.assertIn("Vendas e orçamentos", c.get("/painel").get_data(as_text=True))
+        self.assertIn("Vendas e orçamentos", c.get("/secao/vendas").get_data(as_text=True))
         self.assertEqual(c.get("/vendas").status_code, 200)
 
     def test_cada_um_so_mexe_na_sua_parte(self):
@@ -78,7 +81,7 @@ class TestModulosEPermissoes(Base):
         self.assertEqual(vendedor.get("/fiscal/config").status_code, 302)
         compras = self.cliente_http("compras@x.com")  # compras usa o certificado para buscar notas na SEFAZ
         self.assertEqual(compras.get("/fiscal/config").status_code, 200)
-        self.assertIn("Certificado e SEFAZ", compras.get("/painel").get_data(as_text=True))
+        self.assertIn("Certificado e SEFAZ", compras.get("/secao/config").get_data(as_text=True))
 
     def test_permissoes_personalizadas(self):
         with usar_empresa(self.e1):

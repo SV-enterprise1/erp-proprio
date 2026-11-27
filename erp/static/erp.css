@@ -265,3 +265,26 @@ td input.curto{width:5.5em;min-width:0}td input.mini{width:3.5em;min-width:0}.li
 .kanban-card{display:block;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px;color:var(--ink);font-size:.88rem}
 .kanban-card:hover{text-decoration:none;border-color:var(--blue)}
 .texto-alerta{color:var(--verm);font-weight:600}
+/* menu por seções */
+.menu nav a i{font-style:normal;display:inline-block;width:1.6em}
+.voltar-secao{font-size:.82rem;font-weight:600;display:block;margin-bottom:-2px}
+.cartoes-secao{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.cartao-secao{display:flex;gap:14px;align-items:flex-start;background:var(--card);border-radius:12px;box-shadow:var(--sombra);
+  padding:18px;color:var(--ink);border:1px solid transparent;position:relative;min-height:96px}
+.cartao-secao:hover{text-decoration:none;border-color:var(--blue)}
+.cartao-icone{font-size:1.7rem;line-height:1;flex:none}
+.cartao-texto{display:flex;flex-direction:column;gap:4px}
+.cartao-texto b{font-size:1.02rem}
+.cartao-texto small{color:var(--mute)}
+.cartao-numero{position:absolute;top:12px;right:12px}
+/* Pergunte ao ERP */
+.assistente{max-width:860px}
+.conversa{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.msg{max-width:88%;padding:12px 14px;border-radius:14px;box-shadow:var(--sombra);line-height:1.55}
+.msg.ia{background:var(--card);align-self:flex-start;border-top-left-radius:4px}
+.msg.eu{background:var(--blue);color:#fff;align-self:flex-end;border-top-right-radius:4px}
+.msg.espera{color:var(--mute)}
+.msg.erro{background:var(--verm-bg);color:#912018}
+.sugestoes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.pergunta{display:flex;gap:10px;align-items:flex-end}
+.pergunta textarea{flex:1;resize:vertical;font-size:16px}
