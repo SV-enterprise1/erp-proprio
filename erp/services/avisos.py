@@ -17,6 +17,7 @@ from erp.util import brl, hoje
 TIPOS = {
     "cotacao_resposta": ("Fornecedor respondeu a cotação", ("compras",)),
     "ia_pronta": ("A IA terminou de ler (lista do cliente, projeto)", ("compras", "os")),
+    "proposta_resposta": ("Cliente aprovou ou recusou a proposta", ("os", "vendas")),
     "os_atrasada": ("OS passou da previsão de entrega (de manhã)", ("os",)),
     "contas_dia": ("Contas vencendo hoje e vencidas (de manhã)", ("financeiro",)),
 }

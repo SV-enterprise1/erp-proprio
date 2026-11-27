@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block titulo %}Proposta {{ o.numero }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block corpo %}
+<div class="pagina-fornecedor">
+  <div class="card">
+    <h1>{{ e.nome }}</h1>
+    <p class="mute">Proposta {{ o.numero }} para <b>{{ o.cliente.nome }}</b>{% if e.telefone %} · dúvidas: {{ e.telefone }}{% endif %}</p>
+    {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="flash {{ cat }} mt">{{ m }}</div>{% endfor %}{% endwith %}
+  </div>
+  <div class="card">
+    <h2>{{ o.descricao }}</h2>
+    {% if o.proposta_escopo %}<p class="pre mb">{{ o.proposta_escopo }}</p>{% endif %}
+    <div class="grade g2">
+      <div><small class="mute">Valor</small><br><b class="numero-grande">{{ o.proposta_valor|brl }}</b></div>
+      <div>{% if o.proposta_prazo %}<small class="mute">Prazo de entrega</small><br><b>{{ o.proposta_prazo }}</b>{% endif %}</div>
+      {% if o.proposta_pagamento %}<div><small class="mute">Pagamento</small><br>{{ o.proposta_pagamento }}</div>{% endif %}
+      {% if o.proposta_garantia %}<div><small class="mute">Garantia</small><br>{{ o.proposta_garantia }}</div>{% endif %}
+      {% if valida_ate %}<div><small class="mute">Válida até</small><br>{{ valida_ate|dt }}</div>{% endif %}
+    </div>
+    {% if o.proposta_obs %}<p class="pre mt mute">{{ o.proposta_obs }}</p>{% endif %}
+    <p class="mt"><a class="btn sec" href="{{ url_for('cliente.proposta_pdf', token=token) }}" target="_blank" rel="noopener">Baixar a proposta em PDF</a></p>
+  </div>
+
+  {% if o.proposta_resposta == 'aceita' %}
+  <div class="card aviso-ia"><p><span class="tag verde">Aprovada</span> por <b>{{ o.proposta_resposta_nome }}</b> em {{ o.proposta_resposta_em|dt('%d/%m/%Y %H:%M') }}. Obrigado!</p></div>
+  {% elif o.proposta_resposta == 'recusada' %}
+  <div class="card"><p><span class="tag verm">Recusada</span> em {{ o.proposta_resposta_em|dt('%d/%m/%Y %H:%M') }}. Se mudar de ideia, fale com a gente.</p></div>
+  {% elif o.status != 'aberta' %}
+  <div class="card"><p>Esta proposta não está mais disponível.</p></div>
+  {% elif vencida %}
+  <div class="card aviso-erro"><p>O prazo de validade desta proposta passou. Fale com a gente para receber uma proposta atualizada.</p></div>
+  {% else %}
+  <form method="post" class="card">{{ csrf() }}
+    <h2>Sua resposta</h2>
+    <div class="campos">
+      <label>Seu nome <input name="nome" required maxlength="120" autocomplete="name"></label>
+      <label>CPF ou cargo (opcional) <input name="doc" maxlength="40"></label>
+      <label class="largo">Comentário (opcional) <textarea name="obs" rows="2" maxlength="2000" placeholder="ex.: entregar na portaria 2; ou o motivo, se não for aprovar"></textarea></label>
+    </div>
+    <label class="check mb"><input type="checkbox" name="concordo" value="1"> Li e aprovo a proposta de {{ o.proposta_valor|brl }}, nas condições acima e no PDF.</label>
+    <div class="barra-acoes"><button class="btn ok" name="acao" value="aceitar">Aprovar a proposta</button>
+      <span class="esp"></span><button class="btn sec" name="acao" value="recusar" formnovalidate data-confirma="Recusar a proposta?">Não vou aprovar</button></div>
+    <p class="mute mt">Ficam registrados o nome, a data, a hora e o endereço de internet de quem respondeu.</p>
+  </form>
+  {% endif %}
+  <p class="mute centro">Link exclusivo desta proposta. Não compartilhe.</p>
+</div>
+{% endblock %}
