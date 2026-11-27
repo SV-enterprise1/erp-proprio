@@ -90,13 +90,13 @@
 {% endif %}
 
 <form method="post" class="card">{{ csrf() }}
-  <h2>Matriz de preços <small class="mute">(preço por unidade do estoque; em verde o menor total de cada item)</small></h2>
+  <h2>Matriz de preços <small class="mute">(preço por unidade do estoque; em verde o menor total de cada item; em vermelho o que está 15% ou mais acima do que a empresa costuma pagar)</small></h2>
   <div class="tabela"><table class="matriz">
     <thead><tr><th>Material</th><th>Qtd.</th>
       {% for f in m.fornecedores %}<th>{{ f.nome }}{% if aberta %} <button class="btn perigo peq" name="acao" value="tirar-forn-{{ f.id }}" formnovalidate title="Tirar da cotação">×</button>{% endif %}</th>{% endfor %}
       <th class="num">Diferença</th>{% if aberta %}<th></th>{% endif %}</tr></thead>
     {% for l in m.linhas %}{% set i = l.i %}
-    <tr><td>{{ i.produto.nome_tecnico }}</td>
+    <tr><td>{{ i.produto.nome_tecnico }}{% set rf = refs_preco.get(i.produto_id) %}{% if rf %}<br><small class="mute" title="{{ rf.base }}">pago: {{ rf.valor|brl }}/{{ i.produto.unidade }} · {{ rf.base }}</small>{% endif %}</td>
       <td>{% if aberta %}<input name="qtd_{{ i.id }}" value="{{ i.quantidade|campo }}" size="5">{% else %}{{ i.quantidade|qtd }}{% endif %} <small class="mute">{{ i.produto.unidade }}</small></td>
       {% for f in m.fornecedores %}{% set pr = l.precos.get(f.id) %}
       <td class="{{ 'melhor' if l.menor == f.id }}">
@@ -105,6 +105,7 @@
           <input name="ipi_{{ i.id }}_{{ f.id }}" value="{{ pr.ipi|campo if pr else '' }}" size="3" placeholder="IPI%" inputmode="decimal"></div>
         {% if pr %}<label class="check"><input type="radio" name="escolha_{{ i.id }}" value="{{ f.id }}" {{ 'checked' if l.escolhido == f.id }}> {{ pr.total|brl }}</label>
           {% if pr.origem %}<span class="tag {{ 'amarela' if pr.origem == 'ia' else '' }}" title="{{ pr.obs }}">{{ 'IA' if pr.origem == 'ia' else 'fornecedor' }}</span>{% endif %}{% endif %}
+        {% set al = alertas_preco.get((i.id, f.id)) %}{% if al %}<br><span class="tag {{ 'verm' if al.tipo == 'acima' else 'amarela' }}" title="{{ al.texto }}">{{ '↑' if al.tipo == 'acima' else '↓' }} {{ '%.0f'|format(al.pct|abs) }}% {{ 'acima' if al.tipo == 'acima' else 'abaixo' }} do histórico</span>{% endif %}
         {% elif pr %}{{ pr.preco|brl }}{% if pr.ipi %} + {{ pr.ipi|pct }}{% endif %}<br><b>{{ pr.total|brl }}</b>{% if l.escolhido == f.id %} <span class="tag verde">comprado</span>{% endif %}
         {% else %}<span class="mute">—</span>{% endif %}
       </td>{% endfor %}

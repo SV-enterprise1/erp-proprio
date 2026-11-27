@@ -201,9 +201,16 @@ def _respondeu(c, x, como):
     n = sum(1 for i in c.itens if any(pr.fornecedor_id == x.fornecedor_id for pr in i.precos))
     almox.registrar(c.os, "cotacao", f"Cotação #{c.numero}: {x.fornecedor.nome} respondeu {como} "
                                      f"({n} de {len(c.itens)} item(ns) com preço)", x.fornecedor.nome[:120])
-    from erp.services import avisos
+    from erp.services import avisos, historico_preco
+    acima = 0
+    try:
+        alertas, _ = historico_preco.alertas_cotacao(c, svc.matriz(c))
+        acima = sum(1 for (iid, fid), a in alertas.items() if fid == x.fornecedor_id and a["tipo"] == "acima")
+    except Exception:  # o aviso nunca atrapalha a resposta do fornecedor
+        pass
     avisos.avisar("cotacao_resposta", f"{x.fornecedor.nome} respondeu a cotação #{c.numero}",
-                  f"{n} de {len(c.itens)} item(ns) com preço {como}. OS {c.os.numero}.",
+                  f"{n} de {len(c.itens)} item(ns) com preço {como}. OS {c.os.numero}."
+                  + (f" Atenção: {acima} item(ns) acima do histórico." if acima else ""),
                   f"/compras/cotacoes/{c.id}#pedir", f"cotacao-{c.id}-{x.fornecedor_id}")
 
 

@@ -52,6 +52,16 @@ def ver(oid):
                     raise svc.ErroOrcamento(str(e))
                 flash("Link da proposta pronto: mande ao cliente pelo WhatsApp, e-mail ou copie.", "ok")
                 ancora = "#proposta"
+            elif acao in ("resposta_aprovada", "resposta_recusada"):
+                from erp.services import funil
+                try:
+                    funil.registrar_resposta(o, acao == "resposta_aprovada", g.usuario,
+                                             request.form.get("resposta_obs") or "")
+                except funil.ErroFunil as e:
+                    raise svc.ErroOrcamento(str(e))
+                flash("Resposta do cliente registrada." + (" Material reservado e cotação do que falta aberta, quando "
+                                                          "havia o que reservar/comprar." if acao == "resposta_aprovada" else ""), "ok")
+                ancora = "#proposta"
             elif acao == "gerar_cotacao":
                 from erp.services import cotacao
                 if not g.usuario.pode("compras"):
@@ -190,3 +200,23 @@ def proposta_pdf(oid):
     db.session.commit()
     return Response(conteudo, mimetype="application/pdf",
                     headers={"Content-Disposition": f"inline; filename=proposta_os_{o.numero}.pdf"})
+
+
+@bp.get("/os/propostas")
+@login_obrigatorio()
+def funil():
+    from erp.models import Cliente
+    from erp.services import funil as svc_funil
+    from erp.util import data
+    if not (g.usuario.pode("os") or g.usuario.pode("vendas")):
+        flash("Seu usuário não tem acesso às propostas.", "erro")
+        return redirect(url_for("painel.inicio"))
+    de_padrao, ate_padrao = svc_funil.periodo_padrao()
+    try:
+        de = data(request.args.get("de"), de_padrao)
+        ate = data(request.args.get("ate"), ate_padrao)
+    except ValueError:
+        de, ate = de_padrao, ate_padrao
+    cliente_id = request.args.get("cliente", type=int)
+    return render_template("os/funil.html", r=svc_funil.painel(de, ate, cliente_id), etapas=svc_funil.ETAPAS,
+                           cliente_id=cliente_id, clientes=Cliente.query.order_by(Cliente.nome).all())

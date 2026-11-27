@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Histórico de preços{% endblock %}
+{% block conteudo %}
+<form method="get" class="card linha-form">
+  <label class="cresce">Material <input name="q" value="{{ termo }}" placeholder="nome ou código"></label>
+  <label>Período <select name="meses">{% for m in (3, 6, 12, 24) %}<option value="{{ m }}" {{ 'selected' if m == meses }}>últimos {{ m }} meses</option>{% endfor %}</select></label>
+  <button class="btn sec">Filtrar</button>
+</form>
+<div class="card">
+  <p class="mute mb">Última compra de cada material comparada com a média das compras dos 6 meses antes dela (preço pago por unidade do estoque, com IPI, ST e frete). Do que mais subiu para o que mais caiu. Na cotação, preço {{ limite|int }}% ou mais acima do histórico aparece em vermelho.</p>
+  <div class="tabela"><table>
+    <thead><tr><th>Material</th><th class="num">Última compra</th><th>Quando · fornecedor</th><th class="num">Média anterior</th><th class="num">Variação</th><th class="num">Compras</th></tr></thead>
+    {% for x in lista %}
+    <tr><td><a href="{{ url_for('cad.produto', pid=x.p.id) }}#historico-preco">{{ x.p.nome_tecnico }}</a></td>
+      <td class="num"><b>{{ x.ultima|brl }}</b>/{{ x.p.unidade }}</td>
+      <td><small>{{ x.quando|dt }} · {{ x.fornecedor }}</small></td>
+      <td class="num">{{ x.media|brl if x.media else '—' }}</td>
+      <td class="num">{% if x.pct is not none %}<span class="tag {{ 'verm' if x.pct >= limite else ('verde' if x.pct < 0 else '') }}">{{ '+' if x.pct > 0 else '' }}{{ ('%.1f'|format(x.pct))|replace('.', ',') }}%</span>{% else %}<small class="mute">1ª compra</small>{% endif %}</td>
+      <td class="num">{{ x.compras }}</td></tr>
+    {% else %}<tr><td colspan="6" class="mute">Nenhuma compra recebida no período.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

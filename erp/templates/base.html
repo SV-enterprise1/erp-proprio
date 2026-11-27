@@ -27,6 +27,7 @@
       <a href="{{ url_for('painel.inicio') }}" class="{{ 'on' if ep == 'painel.inicio' }}">Painel</a>
       {% if u.pode("os_ver") or u.pode("almoxarifado") %}<span>Produção</span>{% endif %}
       {% if u.pode("os_ver") %}<a href="{{ url_for('almox.lista') }}" class="{{ 'on' if ep in ('almox.lista','almox.ver','almox.imprimir','orc.ver') }}">Ordens de serviço</a>{% endif %}
+      {% if u.pode("os") %}<a href="{{ url_for('orc.funil') }}" class="{{ 'on' if ep == 'orc.funil' }}">Funil de propostas</a>{% endif %}
       {% if u.pode("os_ver") %}<a href="{{ url_for('almox.cronograma') }}" class="{{ 'on' if ep == 'almox.cronograma' }}">Cronograma</a>{% endif %}
       {% if u.pode("os") or (u.pode("os_ver") and u.pode("financeiro")) %}<a href="{{ url_for('orc.margem') }}" class="{{ 'on' if ep == 'orc.margem' }}">Margem por OS</a>{% endif %}
       {% if u.pode("os") or u.pode("almoxarifado") %}<a href="{{ url_for('apont.inicio') }}" class="{{ 'on' if ep == 'apont.inicio' }}">Apontar horas</a>{% endif %}
@@ -35,6 +36,7 @@
       {% if u.pode("almoxarifado") or u.pode("os_ver") %}<a href="{{ url_for('almox.corte') }}" class="{{ 'on' if ep == 'almox.corte' }}">Plano de corte</a>{% endif %}
       {% if u.pode("vendas_ver") or u.pode("pdv") %}<span>Vendas</span>
         <a href="{{ url_for('vendas.lista') }}" class="{{ 'on' if ep in ('vendas.lista','vendas.ver') }}">Vendas e orçamentos</a>
+        {% if u.pode("vendas") and not u.pode("os") %}<a href="{{ url_for('orc.funil') }}" class="{{ 'on' if ep == 'orc.funil' }}">Funil de propostas</a>{% endif %}
         {% if u.pode("pdv") %}<a href="{{ url_for('vendas.caixa') }}" class="{{ 'on' if ep.startswith('vendas.caixa') }}">Caixa</a>{% endif %}
       {% endif %}
       {% if u.pode("clientes") %}<a href="{{ url_for('cad.clientes') }}" class="{{ 'on' if ep.startswith('cad.cliente') }}">Clientes</a>{% endif %}
@@ -51,6 +53,7 @@
       {% if u.pode("compras_ver") or u.pode("fornecedores_ver") %}<span>Compras</span>{% endif %}
       {% if u.pode("compras") %}<a href="{{ url_for('cot.lista') }}" class="{{ 'on' if ep.startswith('cot.') }}">Cotações</a>{% endif %}
       {% if u.pode("compras_ver") %}<a href="{{ url_for('compras.lista') }}" class="{{ 'on' if ep in ('compras.lista','compras.ver') }}">Pedidos de compra</a>{% endif %}
+      {% if u.pode("compras_ver") %}<a href="{{ url_for('compras.precos') }}" class="{{ 'on' if ep == 'compras.precos' }}">Histórico de preços</a>{% endif %}
       {% if u.pode("compras") %}
         <a href="{{ url_for('entrada.lista') }}" class="{{ 'on' if ep.startswith('entrada.') }}">Notas de fornecedores (XML)</a>
         <a href="{{ url_for('compras.sugestao') }}" class="{{ 'on' if ep == 'compras.sugestao' }}">Sugestão de reposição</a>

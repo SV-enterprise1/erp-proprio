@@ -276,7 +276,7 @@ def achar(token):
     return o
 
 
-def responder(o, aceita, nome, doc="", obs="", ip=""):
+def responder(o, aceita, nome, doc="", obs="", ip="", checar_validade=True):
     """O cliente aprovou (ou recusou) pelo link. Aprovada: fixa o valor de venda, reserva o material do orçamento
     e abre a cotação do que falta comprar. Devolve a lista do que foi feito."""
     from erp.services import avisos
@@ -287,7 +287,7 @@ def responder(o, aceita, nome, doc="", obs="", ip=""):
     nome = " ".join((nome or "").split())[:120]
     if len(nome) < 3:
         raise ErroProposta("Informe o seu nome.")
-    if aceita and vencida(o):
+    if aceita and checar_validade and vencida(o):
         raise ErroProposta("O prazo de validade desta proposta passou. Peça uma proposta atualizada.")
     o.proposta_resposta = "aceita" if aceita else "recusada"
     o.proposta_resposta_em = agora_utc()
