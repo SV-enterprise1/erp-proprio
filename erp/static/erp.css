@@ -288,3 +288,15 @@ td input.curto{width:5.5em;min-width:0}td input.mini{width:3.5em;min-width:0}.li
 .sugestoes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .pergunta{display:flex;gap:10px;align-items:flex-end}
 .pergunta textarea{flex:1;resize:vertical;font-size:16px}
+/* acompanhamento do cliente */
+.etapas-cliente{display:flex;flex-wrap:wrap;gap:6px}
+.etapas-cliente .etapa{padding:4px 10px;border-radius:99px;background:var(--line);color:var(--mute);font-size:.82rem;font-weight:600;list-style:none}
+.etapas-cliente .etapa.feita{background:var(--verde-bg);color:#05603A}
+.etapas-cliente .etapa.atual{background:var(--blue);color:#fff}
+.etapas-cliente.lista{padding:0}
+.progresso-obra{width:100%;height:12px;display:block}
+.progresso-obra .fundo{fill:var(--line)}.progresso-obra .feito{fill:var(--verde)}
+.fotos-cliente{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.fotos-cliente a{display:flex;flex-direction:column;gap:4px;color:var(--mute)}
+.fotos-cliente img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:var(--line)}
+.quadro-assinatura{width:100%;height:auto;aspect-ratio:3/1;border:2px dashed #A9B6CF;border-radius:10px;background:#fff;touch-action:none;display:block}

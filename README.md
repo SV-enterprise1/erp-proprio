@@ -91,6 +91,27 @@ condições de pagamento, validade (dias), garantia e observações, todos livre
 proposta com os dados da empresa (da configuração fiscal, se preenchida), do cliente, o objeto, o valor de venda e as
 condições, com espaço para o aceite. Custos, taxas e margem nunca aparecem. A geração fica no diário da OS.
 
+## Menu por seções
+- O menu lateral mostra só as **seções** (Produção, Vendas, Estoque, Compras, Financeiro, Nota fiscal, Configurações,
+  Aplicativo), mais Painel e Pergunte ao ERP. Cada seção abre uma página com as opções em **cartões** (ícone, descrição
+  e números úteis: OS atrasadas, cotações abertas, pedidos a receber, contas vencidas...). Cada pessoa vê só o que a
+  permissão dela deixa; seção com uma opção só leva direto a ela. A seção da tela aberta fica destacada e o topo mostra
+  "← Seção" para voltar. Tudo vem de `erp/menu.py`.
+
+## Pergunte ao ERP (assistente de IA)
+- Menu → **Pergunte ao ERP**: perguntas em português ("quais OS estão atrasadas?", "quanto tenho a receber esta
+  semana?", "quanto paguei na última cantoneira?"). A IA usa ferramentas **só de consulta** (OS, margem, estoque,
+  histórico de preço, compras, financeiro, propostas), apenas as que a permissão do usuário libera, e responde com os
+  números e os **links das telas**. Nunca altera dados. Precisa de `ANTHROPIC_API_KEY`.
+
+## Acompanhamento da obra pelo cliente
+- Na OS, **Criar link para o cliente** (WhatsApp ou copiar): o cliente vê, sem login, a **etapa** (projeto, material,
+  fabricação, pintura, montagem, pronto, entregue), a previsão, as **fotos e documentos marcados "Mostrar ao cliente"**
+  nos anexos e as anotações do diário marcadas "mostrar ao cliente". Custos, valores, materiais e o resto do diário não
+  aparecem.
+- Na entrega, quem recebe **assina na tela** com o dedo; sai o **termo de entrega em PDF** com a assinatura, nome,
+  data, hora e IP (guardado nos anexos e visível ao cliente) e quem cuida das OS recebe a notificação.
+
 ## Aceite da proposta pelo link
 - No orçamento da OS, **Enviar para o cliente aprovar** salva os textos e prepara um link (WhatsApp, e-mail ou copiar)
   com o valor de agora. O cliente abre **sem login**, vê escopo, valor, prazo, pagamento, garantia e validade, baixa o

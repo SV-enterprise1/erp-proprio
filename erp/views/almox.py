@@ -1,7 +1,7 @@
 """Ordens de serviço, saída/devolução de material no almoxarifado, retalhos e auditoria do estoque."""
 from decimal import Decimal
 
-from flask import Blueprint, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from erp.models import Cliente, Colaborador, OrdemServico, Produto, Retalho, db
 from erp.seguranca import login_obrigatorio
@@ -63,9 +63,31 @@ def ver(oid):
         if acao == "anotar":
             texto = " ".join((request.form.get("texto") or "").split())
             if texto:
-                almox.registrar(o, "anotacao", texto, autor())
+                ev = almox.registrar(o, "anotacao", texto, autor())
+                ev.visivel_cliente = bool(request.form.get("cliente")) and g.usuario.pode("os")
                 db.session.commit()
             return redirect(url_for("almox.ver", oid=o.id) + "#diario")
+        if acao in ("acomp_link", "acomp_etapa", "acomp_ocultar"):
+            from erp.services import portal
+            if not g.usuario.pode("os"):
+                abort(403)
+            try:
+                if acao == "acomp_link":
+                    portal.gerar_link(o, autor())
+                    flash("Link de acompanhamento pronto: mande ao cliente.", "ok")
+                elif acao == "acomp_etapa":
+                    portal.mudar_etapa(o, request.form.get("etapa"), autor())
+                    flash("Etapa atualizada (o cliente vê no link).", "ok")
+                else:
+                    from erp.models import OSEvento
+                    ev = OSEvento.query.filter_by(id=request.form.get("evento", type=int) or 0, os_id=o.id).first()
+                    if ev:
+                        ev.visivel_cliente = False
+                db.session.commit()
+            except portal.ErroPortal as e:
+                db.session.rollback()
+                flash(str(e), "erro")
+            return redirect(url_for("almox.ver", oid=o.id) + "#acompanhamento")
         if not g.usuario.pode("os"):
             flash("Só o supervisor ou o gerente encerram e reabrem a OS.", "erro")
         elif acao == "encerrar":
@@ -101,7 +123,23 @@ def ver(oid):
                            reservas=almox.reservas_da_os(o), rotulo_produto=_rotulo,
                            produtos=Produto.query.filter(Produto.ativo.is_(True)).order_by(Produto.nome).limit(2000).all()
                            if o.status == "aberta" and (g.usuario.pode("os") or g.usuario.pode("almoxarifado")) else [],
-                           tem_material_orcado=any(i.grupo == "material" and i.produto_id for i in o.orcamento))
+                           tem_material_orcado=any(i.grupo == "material" and i.produto_id for i in o.orcamento),
+                           acomp=_acompanhamento(o))
+
+
+def _acompanhamento(o):
+    """Link do cliente e mensagem pronta (WhatsApp), se o acompanhamento já foi criado."""
+    from urllib.parse import quote
+
+    from erp.services import pedido_preco, portal
+    if not o.acomp_token or not o.cliente:
+        return {"etapas": portal.ETAPAS, "nomes": portal.NOMES}
+    url = url_for("cliente.acompanhar", token=o.acomp_token, _external=True)
+    texto = (f"Olá! Acompanhe a sua obra \"{o.descricao}\" (OS {o.numero}) por este link: fotos, etapa e previsão. "
+             f"Na entrega, a assinatura também é por ele:\n{url}")
+    tel = pedido_preco.numero_whatsapp(o.cliente.telefone)
+    return {"etapas": portal.ETAPAS, "nomes": portal.NOMES, "url": url,
+            "whatsapp": f"https://wa.me/{tel}?text={quote(texto)}" if tel else f"https://wa.me/?text={quote(texto)}"}
 
 
 @bp.post("/os/<int:oid>/reservas")
@@ -145,6 +183,14 @@ def anexos(oid):
         if request.form.get("acao") == "excluir":
             svc.excluir(o, achar(OSAnexo, request.form.get("anexo", type=int) or 0), g.usuario)
             flash("Anexo apagado.", "ok")
+        elif request.form.get("acao") == "cliente":
+            if not g.usuario.pode("os"):
+                raise svc.ErroAnexo("Só quem cuida das OS escolhe o que o cliente vê.")
+            a = achar(OSAnexo, request.form.get("anexo", type=int) or 0)
+            if a.os_id != o.id:
+                abort(404)
+            a.visivel_cliente = not a.visivel_cliente
+            flash(f"{a.nome}: {'aparece' if a.visivel_cliente else 'não aparece mais'} para o cliente.", "ok")
         else:
             if not (g.usuario.pode("os") or g.usuario.pode("almoxarifado")):
                 raise svc.ErroAnexo("Seu usuário só consulta a OS.")
