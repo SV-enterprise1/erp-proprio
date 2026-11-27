@@ -20,8 +20,12 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (req.mode === "navigate") {
-    // página: sempre do servidor; sem internet, a tela "sem conexão"
-    e.respondWith(fetch(req).catch(() => caches.match(OFFLINE)));
+    // página: sempre do servidor. Sem internet: o modo campo (guardado, sem dados da empresa) ou a tela "sem conexão"
+    e.respondWith(fetch(req).then((r) => {
+      if (r.ok && url.pathname === "/campo") caches.open(CACHE).then((c) => c.put("/campo", r.clone()));
+      return r;
+    }).catch(() => caches.match(url.pathname === "/campo" ? "/campo" : OFFLINE, { ignoreSearch: true })
+      .then((r) => r || caches.match(OFFLINE))));
     return;
   }
   if (url.pathname.startsWith("/static/")) {

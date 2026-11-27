@@ -218,3 +218,20 @@ td input.curto{width:5.5em;min-width:0}td input.mini{width:3.5em;min-width:0}.li
 }
 .modo-app .conteudo,.modo-app .menu{padding-top:calc(16px + env(safe-area-inset-top))}
 @media print{.barra-app{display:none!important}}
+/* modo campo (funciona sem internet) */
+.campo{max-width:620px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))}
+.campo-topo{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.campo-topo h1{flex:1;font-size:1.3rem}
+.campo-voltar{font-weight:600}
+.campo .abas{display:flex;gap:6px;margin:12px 0}
+.campo .aba{flex:1;padding:12px 6px;border:1px solid var(--line);background:var(--card);border-radius:10px;font:inherit;font-weight:700;color:var(--mute);cursor:pointer}
+.campo .aba.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.campo .aba.on .tag{background:#fff}
+.campo form.card{display:flex;flex-direction:column;gap:12px}
+.campo .duas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.campo input,.campo select{width:100%;min-width:0;font-size:16px}
+.campo input[type=radio]{width:auto}
+.campo #lista-materiais{min-height:150px}
+.fila-campo{list-style:none;padding:0;display:flex;flex-direction:column;gap:8px}
+.fila-campo li{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:8px}
+.fila-campo li div{flex:1;min-width:0}

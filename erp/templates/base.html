@@ -30,6 +30,7 @@
       {% if u.pode("os_ver") %}<a href="{{ url_for('almox.cronograma') }}" class="{{ 'on' if ep == 'almox.cronograma' }}">Cronograma</a>{% endif %}
       {% if u.pode("os") or (u.pode("os_ver") and u.pode("financeiro")) %}<a href="{{ url_for('orc.margem') }}" class="{{ 'on' if ep == 'orc.margem' }}">Margem por OS</a>{% endif %}
       {% if u.pode("os") or u.pode("almoxarifado") %}<a href="{{ url_for('apont.inicio') }}" class="{{ 'on' if ep == 'apont.inicio' }}">Apontar horas</a>{% endif %}
+      {% if u.pode("os") or u.pode("almoxarifado") %}<a href="{{ url_for('campo.tela') }}">Modo campo (sem internet)</a>{% endif %}
       {% if u.pode("almoxarifado") %}<a href="{{ url_for('almox.saida') }}" class="{{ 'on' if ep == 'almox.saida' }}">Saída de material</a>{% endif %}
       {% if u.pode("almoxarifado") or u.pode("os_ver") %}<a href="{{ url_for('almox.corte') }}" class="{{ 'on' if ep == 'almox.corte' }}">Plano de corte</a>{% endif %}
       {% if u.pode("vendas_ver") or u.pode("pdv") %}<span>Vendas</span>

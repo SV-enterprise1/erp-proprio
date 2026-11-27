@@ -132,6 +132,13 @@ A nota de serviço (NFS-e) ainda não é emitida pelo sistema: registre o númer
 - Sem internet, aparece a tela **"Sem conexão"**. Só estilo, scripts e ícones ficam guardados no aparelho; nenhuma
   página com dados da empresa. A cada publicação o app troca os arquivos sozinho (versão pelo commit do Render).
 - Ícones em `erp/static/app/` (gerados por `scripts/gerar_icones.py`).
+- **Modo campo (sem internet)** em `/campo` (menu → Modo campo, ou o atalho do ícone): **apontar horas** e **saída /
+  devolução de material** funcionam sem sinal. A tela fica guardada no aparelho; a lista de OS abertas, colaboradores e
+  materiais é baixada sempre que há internet. Cada lançamento entra numa **fila no aparelho** e sobe sozinho quando a
+  conexão volta (ou em "Enviar agora"), com um código único: reenviar não lança em dobro. Passa pelas mesmas regras da
+  tela normal (OS aberta, saldo, troca, reserva); o que for recusado aparece na fila com o motivo. O lançamento fica
+  marcado "lançado sem internet em dd/mm hh:mm". Retalho e sobra com medida, só na tela normal. Ao sair do sistema, as
+  listas são apagadas do aparelho; a fila de cada usuário fica até ser enviada.
 
 ### Pedido de preço automático (link para o fornecedor)
 - Na cotação, card **Pedir preço aos fornecedores**: cada fornecedor tem um **link próprio**. Botão **WhatsApp** abre a

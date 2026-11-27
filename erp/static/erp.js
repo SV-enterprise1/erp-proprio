@@ -58,3 +58,7 @@ document.addEventListener("click", function (e) {
   var menu = document.querySelector(".menu.aberto");
   if (menu && !menu.contains(e.target) && !e.target.closest(".abrir-menu")) menu.classList.remove("aberto");
 });
+// ao sair, apaga do aparelho as listas do modo campo (a fila de cada usuário continua guardada até ser enviada)
+document.addEventListener("submit", function (e) {
+  if (e.target.action && /\/sair$/.test(e.target.action)) { try { localStorage.removeItem("campo:dados"); } catch (x) {} }
+});
