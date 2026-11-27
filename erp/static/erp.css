@@ -244,6 +244,24 @@ td input.curto{width:5.5em;min-width:0}td input.mini{width:3.5em;min-width:0}.li
 .btn-arquivo{position:relative;cursor:pointer}
 .btn-arquivo input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 /* histórico de preço */
-.grafico-preco{width:100%;height:auto;max-height:200px;display:block;background:#F6F8FB;border-radius:8px}
+.grafico-preco{width:100%;height:auto;display:block;background:#F6F8FB;border-radius:8px}
 .grafico-preco .linha{fill:none;stroke:var(--blue);stroke-width:2;vector-effect:non-scaling-stroke}
 .grafico-preco .ponto{fill:#fff;stroke:var(--blue);stroke-width:2;vector-effect:non-scaling-stroke}
+/* funil de propostas */
+.funil{width:100%;height:150px;display:block}
+.funil .barra.todas,.funil-legenda .cor.todas{fill:#A9B6CF;background:#A9B6CF}
+.funil .barra{fill:var(--line)}
+.funil .barra.orcamento,.funil-legenda .cor.orcamento{fill:#A9B6CF;background:#A9B6CF}
+.funil .barra.enviada,.funil-legenda .cor.enviada{fill:#6B8DE3;background:#6B8DE3}
+.funil .barra.aberta,.funil-legenda .cor.aberta{fill:var(--blue);background:var(--blue)}
+.funil .barra.aprovada,.funil-legenda .cor.aprovada{fill:var(--verde);background:var(--verde)}
+.funil .barra.recusada,.funil-legenda .cor.recusada{fill:var(--verm);background:var(--verm)}
+.funil .barra.vencida,.funil-legenda .cor.vencida{fill:var(--laranja);background:var(--laranja)}
+.funil-legenda{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:.85rem}
+.funil-legenda .cor{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.kanban{display:grid;grid-template-columns:repeat(6,minmax(170px,1fr));gap:10px;overflow-x:auto;margin-bottom:16px;padding-bottom:4px}
+.kanban-col{background:var(--card);border-radius:10px;box-shadow:var(--sombra);padding:12px;min-width:170px}
+.kanban-col h3{font-size:.95rem;display:flex;justify-content:space-between;align-items:center}
+.kanban-card{display:block;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px;color:var(--ink);font-size:.88rem}
+.kanban-card:hover{text-decoration:none;border-color:var(--blue)}
+.texto-alerta{color:var(--verm);font-weight:600}

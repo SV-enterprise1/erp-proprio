@@ -120,6 +120,12 @@
   </div>
   {% if edita %}<div class="barra-acoes mt"><button class="btn" name="acao" value="salvar_proposta">Salvar proposta</button>
     {% if o.status == 'aberta' and o.proposta_resposta != 'aceita' %}<button class="btn sec" name="acao" value="link_proposta" data-confirma="Salvar os textos e preparar o link para o cliente aprovar, com o valor de agora?">{{ 'Atualizar o link do cliente' if link and not o.proposta_resposta else 'Enviar para o cliente aprovar' }}</button>{% endif %}</div>{% endif %}
+  {% if edita and o.status == 'aberta' and not o.proposta_resposta and (o.proposta_token or o.proposta_emitida_em) %}
+  <details class="mt"><summary>O cliente respondeu por telefone, e-mail ou pessoalmente?</summary>
+    <div class="linha-form mt"><label class="cresce">Observação / motivo <input name="resposta_obs" maxlength="2000" placeholder="ex.: aprovou por telefone com o Carlos; ou: achou caro"></label>
+      <button class="btn ok" name="acao" value="resposta_aprovada" data-confirma="Registrar que o cliente APROVOU? Reserva o material e abre a cotação do que falta.">Aprovou</button>
+      <button class="btn perigo" name="acao" value="resposta_recusada" data-confirma="Registrar que o cliente recusou?">Recusou</button></div></details>
+  {% endif %}
   {% if link %}
   <div class="card aviso-ia mt" id="proposta-link">
     {% if o.proposta_resposta == 'aceita' %}

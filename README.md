@@ -100,6 +100,14 @@ condições, com espaço para o aceite. Custos, taxas e margem nunca aparecem. A
   **cotação do que falta** comprar. A tela mostra se o cliente já abriu, se a validade passou e se o valor da OS
   mudou depois do envio. Recusada, dá para ajustar e mandar de novo (link novo; o antigo deixa de valer).
 
+## Funil de propostas
+- Produção → **Funil de propostas** (quem cuida das OS e vendas): as OS de cliente no período, em colunas por etapa
+  (em orçamento, enviada, aberta pelo cliente, vencida, aprovada, recusada), com o **funil acumulado** (oportunidades →
+  enviadas → vistas pelo cliente → aprovadas), **taxa de aprovação** (em quantidade e em valor), **valor aguardando o
+  cliente**, **tempo médio até a resposta**, **motivos de recusa** e a conversão **por cliente**.
+- Resposta que veio por telefone, e-mail ou pessoalmente: no orçamento da OS, "O cliente respondeu por telefone..." →
+  Aprovou/Recusou (com observação). Aprovar dispara o mesmo que pelo link (valor fixado, reserva e cotação).
+
 ## Custo-hora real da oficina
 - Financeiro → **Custo-hora da oficina**: (folha e encargos + despesas fixas + outros custos do mês) ÷ horas
   apontadas, nos últimos 1 a 12 meses completos. As contas a pagar entram por categoria (a tela sugere pelo nome e
@@ -198,6 +206,15 @@ A nota de serviço (NFS-e) ainda não é emitida pelo sistema: registre o númer
   no estoque, se quiser).
 - Para testar sem projeto de cliente: "Testar com o projeto de exemplo" (`erp/static/exemplos/projeto-exemplo-mezanino.pdf`,
   um mezanino 4 × 6 m fictício). Cada leitura usa créditos da Anthropic.
+
+### Histórico de preço por material
+- Cada compra recebida grava o **preço pago** por unidade do estoque (com IPI, ST e frete rateado). A referência do
+  material é a **média das compras dos últimos 6 meses** (ponderada pela quantidade) ou a última compra.
+- Na **cotação**, o preço pago aparece sob cada material e o preço (com IPI) **15% ou mais acima** fica em vermelho;
+  **40% ou mais abaixo** pede para conferir a unidade. O aviso de "fornecedor respondeu" diz quantos itens vieram acima.
+- No **produto**, gráfico do preço no tempo, última compra, referência, menor/maior e a lista de compras.
+- Compras → **Histórico de preços**: a última compra de cada material contra a média anterior, do que mais subiu para
+  o que mais caiu.
 
 ### IA de cotação (lista do cliente, prioridade, mais baratos, preços na internet e lojas perto)
 - **Lista do cliente em PDF, foto, planilha (.xlsx), CSV ou texto**: em Compras → Cotações (ou dentro de uma

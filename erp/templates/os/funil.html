@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block titulo %}Funil de propostas{% endblock %}
+{% block conteudo %}
+<form method="get" class="card linha-form">
+  <label>De <input type="date" name="de" value="{{ r.de.isoformat() }}"></label>
+  <label>Até <input type="date" name="ate" value="{{ r.ate.isoformat() }}"></label>
+  <label class="cresce">Cliente <select name="cliente"><option value="">todos</option>{% for c in clientes %}<option value="{{ c.id }}" {{ 'selected' if c.id == cliente_id }}>{{ c.nome }}</option>{% endfor %}</select></label>
+  <button class="btn sec">Filtrar</button>
+</form>
+
+<div class="grade g4 mb">
+  <div class="card"><small class="mute">TAXA DE APROVAÇÃO</small><br><b class="numero-grande">{{ r.conversao ~ '%' if r.conversao is not none else '—' }}</b><br><small class="mute">aprovadas ÷ (aprovadas + recusadas + vencidas){% if r.conversao_valor is not none %} · em valor: {{ r.conversao_valor }}%{% endif %}</small></div>
+  <div class="card"><small class="mute">VALOR APROVADO</small><br><b class="numero-grande">{{ r.tot.aprovada.valor|brl }}</b><br><small class="mute">{{ r.tot.aprovada.n }} proposta(s){% if r.aproveitamento is not none %} · {{ r.aproveitamento }}% das {{ r.saiu }} enviadas{% endif %}</small></div>
+  <div class="card"><small class="mute">AGUARDANDO O CLIENTE</small><br><b class="numero-grande">{{ r.em_aberto|brl }}</b><br><small class="mute">{{ r.tot.enviada.n + r.tot.aberta.n }} proposta(s): {{ r.tot.aberta.n }} já aberta(s)</small></div>
+  <div class="card"><small class="mute">TEMPO ATÉ A RESPOSTA</small><br><b class="numero-grande">{{ (r.tempo_resposta|string)|replace('.', ',') ~ ' dia(s)' if r.tempo_resposta is not none else '—' }}</b><br><small class="mute">média, do envio à resposta</small></div>
+</div>
+
+<div class="card">
+  <h2>Funil <small class="mute">· OS de cliente com proposta ou abertas de {{ r.de|dt }} a {{ r.ate|dt }} ({{ r.total }})</small></h2>
+  <svg class="funil" viewBox="0 0 100 {{ r.barras|length * 9 }}" preserveAspectRatio="none" role="img" aria-label="Funil acumulado das propostas">
+    {% for b in r.barras %}<rect class="barra {{ b.k }}" x="{{ (100 - b.largura) / 2 }}" y="{{ loop.index0 * 9 + 1 }}" width="{{ b.largura }}" height="7" rx="1"><title>{{ b.nome }}: {{ b.n }} · {{ b.valor|brl }}</title></rect>{% endfor %}
+  </svg>
+  <div class="funil-legenda">{% for b in r.barras %}<span><i class="cor {{ b.k }}"></i>{{ b.nome }}: <b>{{ b.n }}</b> ({{ b.pct }}%) · {{ b.valor|brl }}</span>{% endfor %}</div>
+  <p class="mute mt">Ficaram pelo caminho: {{ r.tot.recusada.n }} recusada(s) ({{ r.tot.recusada.valor|brl }}) e {{ r.tot.vencida.n }} vencida(s) sem resposta ({{ r.tot.vencida.valor|brl }}).</p>
+</div>
+
+<div class="kanban">
+  {% for k, nome in etapas.items() %}
+  <div class="kanban-col">
+    <h3>{{ nome }} <span class="tag {{ {'aprovada': 'verde', 'recusada': 'verm', 'vencida': 'verm', 'aberta': 'amarela'}.get(k, '') }}">{{ r.tot[k].n }}</span></h3>
+    <p class="mute"><small>{{ r.tot[k].valor|brl }}</small></p>
+    {% for x in r.colunas[k][:30] %}{% set o = x.o %}
+    <a class="kanban-card" href="{{ url_for('orc.ver', oid=o.id) }}#proposta">
+      <b>OS {{ o.numero }}</b> · {{ x.valor|brl if x.valor else 'sem valor' }}<br>
+      <span>{{ o.cliente.nome }}</span><br><small class="mute">{{ o.descricao[:60] }}</small>
+      {% if x.dias is not none %}<br><small class="{{ 'texto-alerta' if x.dias > 7 else 'mute' }}">há {{ x.dias }} dia(s)</small>{% endif %}
+      {% if k in ('aprovada', 'recusada') and o.proposta_resposta_em %}<br><small class="mute">{{ o.proposta_resposta_em|dt }}</small>{% endif %}
+    </a>
+    {% else %}<p class="mute"><small>—</small></p>{% endfor %}
+    {% if r.colunas[k]|length > 30 %}<p class="mute"><small>e mais {{ r.colunas[k]|length - 30 }}</small></p>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<div class="grade g2">
+  <div class="card"><h2>Motivos de recusa</h2>
+    {% if r.motivos %}<ul class="passos">{% for m in r.motivos %}<li><b>OS {{ m.o.numero }}</b> ({{ m.o.cliente.nome }}): {{ m.motivo }}</li>{% endfor %}</ul>
+    {% else %}<p class="mute">Nenhuma recusa no período.</p>{% endif %}</div>
+  <div class="card"><h2>Por cliente</h2>
+    {% if r.clientes %}<div class="tabela"><table>
+      <thead><tr><th>Cliente</th><th class="num">Enviadas</th><th class="num">Aprovadas</th><th class="num">Taxa</th><th class="num">Valor aprovado</th></tr></thead>
+      {% for c in r.clientes %}<tr><td>{{ c.nome }}</td><td class="num">{{ c.enviadas }}</td><td class="num">{{ c.aprovadas }}</td><td class="num">{{ c.taxa }}%</td><td class="num">{{ c.valor|brl }}</td></tr>{% endfor %}
+    </table></div>{% else %}<p class="mute">Nenhuma proposta enviada no período.</p>{% endif %}</div>
+</div>
+<p class="mute">Proposta respondida por telefone ou e-mail: registre no orçamento da OS ("O cliente respondeu por telefone...") para entrar no funil.</p>
+{% endblock %}
