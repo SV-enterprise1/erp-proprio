@@ -2,7 +2,15 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A2A6B">
+<link rel="manifest" href="{{ url_for('app.manifesto') }}">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='app/favicon.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='app/apple-touch-icon.png') }}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ERP">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>{% block titulo %}ERP{% endblock %} · {{ g.usuario.empresa.nome if g.usuario else "ERP" }}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='erp.css') }}">
 {% block head %}{% endblock %}
@@ -76,6 +84,10 @@
         {% if not u.pode("config") %}<span>Cadastros</span>{% endif %}
         <a href="{{ url_for('imp.inicio') }}" class="{{ 'on' if ep.startswith('imp.') }}">Importar planilha</a>
       {% endif %}
+      <span>Aplicativo</span>
+      <a href="{{ url_for('app.instalar') }}" class="{{ 'on' if ep == 'app.instalar' }}">Instalar o app</a>
+      <div class="so-celular conta-menu">{{ u.nome }} · <a href="{{ url_for('cfg.minha_senha') }}">senha</a>
+        <form method="post" action="{{ url_for('auth.sair') }}">{{ csrf() }}<button class="btn sec peq">Sair</button></form></div>
     </nav>
   </aside>
   <main class="conteudo">
@@ -87,6 +99,17 @@
     {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
     {% block conteudo %}{% endblock %}
   </main>
+  {# atalhos embaixo, só no celular: os mais usados que a pessoa pode abrir #}
+  {% set atalhos = [] %}
+  {% if u.pode("os") or u.pode("almoxarifado") or u.pode("os_ver") %}{% set _ = atalhos.append(('Início', url_for('painel.inicio'), ep == 'painel.inicio', '⌂')) %}{% endif %}
+  {% if u.pode("os_ver") %}{% set _ = atalhos.append(('OS', url_for('almox.lista'), ep in ('almox.lista','almox.ver','orc.ver','projeto.ver'), '▤')) %}{% endif %}
+  {% if u.pode("os") or u.pode("almoxarifado") %}{% set _ = atalhos.append(('Horas', url_for('apont.inicio'), ep == 'apont.inicio', '◷')) %}{% endif %}
+  {% if u.pode("almoxarifado") %}{% set _ = atalhos.append(('Saída', url_for('almox.saida'), ep == 'almox.saida', '⇥')) %}
+  {% elif u.pode("compras") %}{% set _ = atalhos.append(('Cotações', url_for('cot.lista'), ep.startswith('cot.'), '$')) %}{% endif %}
+  <nav class="barra-app so-celular" aria-label="Atalhos">
+    {% for nome, link, ativo, simbolo in atalhos %}<a href="{{ link }}" class="{{ 'on' if ativo }}"><span aria-hidden="true">{{ simbolo }}</span>{{ nome }}</a>{% endfor %}
+    <button type="button" class="abrir-menu"><span aria-hidden="true">☰</span>Menu</button>
+  </nav>
 </div>
 {% endblock %}
 <script src="{{ url_for('static', filename='erp.js') }}"></script>
