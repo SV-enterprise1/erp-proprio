@@ -49,6 +49,30 @@
     {% if custo and p.preco %}<span class="mute">margem atual sobre o preço: {{ ((p.preco - custo) * 100 / p.preco)|pct }}</span>{% endif %}</div>
 </div>
 
+{% if hist %}
+<div class="card" id="historico-preco">
+  <h2>Histórico de preço pago <small class="mute">(por {{ p.unidade }}, com IPI, ST e frete, das compras recebidas)</small></h2>
+  <div class="grade g4 mb">
+    <div><small class="mute">Última compra</small><br><b>{{ hist.ultima.preco|brl }}</b><br><small class="mute">{{ hist.ultima.data|dt }} · {{ hist.ultima.fornecedor }}</small></div>
+    <div><small class="mute">Referência</small><br><b>{{ hist.ref.valor|brl if hist.ref else '—' }}</b><br><small class="mute">{{ hist.ref.base if hist.ref else '' }}</small></div>
+    <div><small class="mute">Menor / maior</small><br><b>{{ hist.min|brl }} / {{ hist.max|brl }}</b></div>
+    <div>{% if hist.variacao %}<span class="tag {{ 'verm' if hist.variacao.tipo == 'acima' else 'amarela' }}">{{ hist.variacao.texto }}</span>{% endif %}</div>
+  </div>
+  {% if hist.grafico %}{% set gr = hist.grafico %}
+  <svg class="grafico-preco" viewBox="0 0 {{ gr.largura }} {{ gr.altura }}" role="img" aria-label="Preço pago ao longo do tempo">
+    <polyline class="linha" points="{{ gr.linha }}"></polyline>
+    {% for pt in gr.pontos %}<circle class="ponto" cx="{{ pt.x }}" cy="{{ pt.y }}" r="4"><title>{{ pt.titulo }}</title></circle>{% endfor %}
+  </svg>
+  <p class="mute">de {{ gr.min|brl }} a {{ gr.max|brl }} · passe o dedo/mouse nos pontos para ver cada compra</p>
+  {% endif %}
+  <details class="mt"><summary>Compras ({{ hist.pontos|length }})</summary><div class="tabela"><table>
+    <thead><tr><th>Data</th><th>Fornecedor</th><th>Pedido</th><th class="num">Quantidade</th><th class="num">Preço pago</th></tr></thead>
+    {% for x in hist.pontos|reverse %}<tr><td>{{ x.data|dt }}</td><td>{{ x.fornecedor }}</td><td>{{ '#' ~ x.compra if x.compra else '' }}</td>
+      <td class="num">{{ x.quantidade|qtd }} {{ p.unidade }}</td><td class="num">{{ x.preco|brl }}</td></tr>{% endfor %}
+  </table></div></details>
+</div>
+{% endif %}
+
 <div class="card">
   <h2>Fornecedores e preço de compra</h2>
   <div class="tabela"><table>

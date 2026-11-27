@@ -237,6 +237,8 @@ def ver(cid):
                                         "itens": svc.texto_pedido_de_preco(c, x),
                                         "tem_whatsapp": bool(pedido_preco.numero_whatsapp(x.fornecedor.telefone))}
     m = svc.matriz(c)
+    from erp.services import historico_preco
+    alertas_preco, refs_preco = historico_preco.alertas_cotacao(c, m)
     pendentes = [l for l in c.linhas if l.status == "pendente"]
     sugestoes = {}
     if pendentes:
@@ -253,7 +255,8 @@ def ver(cid):
                            achados=buscar_produtos(termo) if termo else [], ia=ia_ligada(),
                            fornecedores=[f for f in Fornecedor.query.filter_by(ativo=True).order_by(Fornecedor.nome)
                                          if f.id not in usados],
-                           pedidos=pedidos, email_ligado=pedido_preco.email_ligado())
+                           pedidos=pedidos, email_ligado=pedido_preco.email_ligado(),
+                           alertas_preco=alertas_preco, refs_preco=refs_preco)
 
 
 def svc_link_precos(c):

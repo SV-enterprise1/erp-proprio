@@ -134,3 +134,17 @@ def ver(cid):
                            texto=svc.texto_para_fornecedor(c), aberta=c.status in svc.ABERTAS and g.usuario.pode("compras"),
                            abertas=almox.abertas(),
                            tr=svc.totais(c, recebido=True) if c.status == "recebida" else None)
+
+
+@bp.get("/precos")
+@login_obrigatorio("compras_ver")
+def precos():
+    from erp.services import historico_preco
+    meses = request.args.get("meses", type=int) or 12
+    meses = meses if meses in (3, 6, 12, 24) else 12
+    lista = historico_preco.variacoes(meses)
+    termo = (request.args.get("q") or "").strip().lower()
+    if termo:
+        lista = [x for x in lista if termo in x["p"].nome_tecnico.lower() or termo in (x["p"].codigo or "").lower()]
+    return render_template("compras/precos.html", lista=lista, meses=meses, termo=request.args.get("q", ""),
+                           limite=historico_preco.LIMITE_ALTA)

@@ -243,3 +243,7 @@ td input.curto{width:5.5em;min-width:0}td input.mini{width:3.5em;min-width:0}.li
 .leitor-texto{color:#fff;margin:10px 12px}
 .btn-arquivo{position:relative;cursor:pointer}
 .btn-arquivo input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+/* histórico de preço */
+.grafico-preco{width:100%;height:auto;max-height:200px;display:block;background:#F6F8FB;border-radius:8px}
+.grafico-preco .linha{fill:none;stroke:var(--blue);stroke-width:2;vector-effect:non-scaling-stroke}
+.grafico-preco .ponto{fill:#fff;stroke:var(--blue);stroke-width:2;vector-effect:non-scaling-stroke}

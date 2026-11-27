@@ -143,7 +143,9 @@ def produto(pid=None):
             return redirect(url_for("cad.produto", pid=p.id))
     from erp.models import PerfilFiscal
     from erp.services.fiscal import ORIGENS
+    from erp.services import historico_preco
     return render_template("cad/produto.html", p=p, unidades=UNIDADES, origens=ORIGENS, almox=almox,
+                           hist=historico_preco.resumo(p) if p.id else None,
                            frac=almox.situacao_fracionada(p) if p.id else None,
                            retalhos=almox.retalhos(p) if p.id else [],
                            regras=PerfilFiscal.query.order_by(PerfilFiscal.nome).all(),
