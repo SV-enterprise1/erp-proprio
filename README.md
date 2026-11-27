@@ -122,6 +122,17 @@ A nota de serviço (NFS-e) ainda não é emitida pelo sistema: registre o númer
   com a correspondência por regras. O modelo é `claude-opus-5-5` (troque com `IA_MODELO`). Só a descrição dos itens
   e da cotação vai para a Anthropic.
 
+## Aplicativo (instalar no celular e no computador)
+- O ERP é um **aplicativo instalável (PWA)**: no Android (Chrome) aparece "Instalar app"; no iPhone (Safari),
+  Compartilhar → "Adicionar à Tela de Início"; no computador (Chrome/Edge), o ícone de instalar na barra de endereço.
+  Passo a passo na página **/app** (menu → Instalar o app). Abre em tela cheia, com ícone próprio e atalhos (segurando
+  o ícone: Apontar horas, OS, Saída de material, Cotações).
+- No celular, **barra de atalhos embaixo** (Início, OS, Horas, Saída ou Cotações, conforme a permissão, e Menu); o
+  nome do usuário, a senha e o Sair ficam no fim do menu.
+- Sem internet, aparece a tela **"Sem conexão"**. Só estilo, scripts e ícones ficam guardados no aparelho; nenhuma
+  página com dados da empresa. A cada publicação o app troca os arquivos sozinho (versão pelo commit do Render).
+- Ícones em `erp/static/app/` (gerados por `scripts/gerar_icones.py`).
+
 ### Pedido de preço automático (link para o fornecedor)
 - Na cotação, card **Pedir preço aos fornecedores**: cada fornecedor tem um **link próprio**. Botão **WhatsApp** abre a
   conversa com a mensagem e o link prontos (pelo celular do cadastro); **E-mail** abre o e-mail pronto, ou envia sozinho

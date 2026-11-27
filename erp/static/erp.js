@@ -34,3 +34,27 @@ document.querySelectorAll("[data-cep]").forEach(function (campo) {
     });
   });
 });
+// aplicativo (PWA): guarda os arquivos estáticos e a tela "sem conexão"; botão "Instalar agora" quando o navegador oferece
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function () {}); });
+}
+if (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone) {
+  document.documentElement.classList.add("modo-app");
+}
+var pedidoInstalar = null;
+window.addEventListener("beforeinstallprompt", function (e) {
+  e.preventDefault();
+  pedidoInstalar = e;
+  document.querySelectorAll("#instalar-app").forEach(function (b) { b.hidden = false; });
+});
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("#instalar-app");
+  if (!b || !pedidoInstalar) return;
+  pedidoInstalar.prompt();
+  pedidoInstalar.userChoice.then(function () { pedidoInstalar = null; b.hidden = true; });
+});
+// celular: tocar fora do menu aberto fecha o menu
+document.addEventListener("click", function (e) {
+  var menu = document.querySelector(".menu.aberto");
+  if (menu && !menu.contains(e.target) && !e.target.closest(".abrir-menu")) menu.classList.remove("aberto");
+});

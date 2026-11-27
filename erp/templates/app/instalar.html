@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titulo %}Instalar o aplicativo{% endblock %}
+{% block corpo %}
+<div class="pagina-fornecedor">
+  <div class="card">
+    <div class="barra-acoes"><img src="{{ url_for('static', filename='app/icone-192.png') }}" alt="" width="64" height="64" class="icone-app"><div><h1>Instalar o aplicativo</h1><p class="mute">O ERP vira um ícone no celular ou no computador e abre em tela cheia, como um aplicativo. É o mesmo sistema, com os mesmos dados e o mesmo login.</p></div></div>
+    <p class="mt"><button type="button" class="btn" id="instalar-app" hidden>Instalar agora</button></p>
+  </div>
+  <div class="grade g3">
+    <div class="card"><h2>Android (Chrome)</h2><ol class="passos"><li>Abra o ERP no Chrome.</li><li>Toque em <b>Instalar agora</b> acima, ou no menu <b>⋮</b> → <b>Instalar app</b> (ou "Adicionar à tela inicial").</li><li>Confirme. O ícone <b>ERP</b> aparece na tela.</li></ol></div>
+    <div class="card"><h2>iPhone (Safari)</h2><ol class="passos"><li>Abra o ERP no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b> (o quadrado com a seta ↑).</li><li>Escolha <b>Adicionar à Tela de Início</b> → <b>Adicionar</b>.</li></ol></div>
+    <div class="card"><h2>Computador (Chrome ou Edge)</h2><ol class="passos"><li>Abra o ERP.</li><li>Clique no ícone de instalar na barra de endereço (monitor com seta) ou em <b>Instalar agora</b>.</li><li>O ERP abre em janela própria e fica no menu Iniciar.</li></ol></div>
+  </div>
+  <div class="card"><h2>Bom saber</h2><ul class="passos">
+    <li>Precisa de internet: os dados ficam no servidor e nada da empresa fica guardado no aparelho.</li>
+    <li>As atualizações chegam sozinhas, sem baixar nada.</li>
+    <li>Segurando o ícone, aparecem atalhos: Apontar horas, OS, Saída de material e Cotações.</li>
+  </ul>
+  <p class="mt"><a href="{{ url_for('painel.raiz') }}">← Voltar ao sistema</a></p></div>
+</div>
+{% endblock %}

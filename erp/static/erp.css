@@ -199,3 +199,22 @@ td input.curto{width:5.5em;min-width:0}td input.mini{width:3.5em;min-width:0}.li
 .pagina-fornecedor{max-width:980px;margin:0 auto;padding:16px}
 .pagina-fornecedor h1{margin-bottom:4px}
 .centro{text-align:center}
+/* aplicativo no celular: atalhos embaixo, conta no menu, áreas seguras do iPhone */
+.so-celular{display:none}
+.icone-app{border-radius:14px;flex:none}
+.conta-menu{color:#C7D4F2;padding:14px 10px 8px;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,.12);margin-top:12px}
+.conta-menu a{padding:0;color:#fff;text-decoration:underline}
+.barra-app{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--card);border-top:1px solid var(--line);
+  box-shadow:0 -2px 8px rgba(16,24,40,.06);padding:4px 4px calc(4px + env(safe-area-inset-bottom));justify-content:space-around}
+.barra-app a,.barra-app button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;border:0;background:none;
+  font:inherit;font-size:.72rem;font-weight:600;color:var(--mute);text-decoration:none;border-radius:8px;cursor:pointer;min-height:48px;justify-content:center}
+.barra-app span{font-size:1.25rem;line-height:1}
+.barra-app a.on{color:var(--blue);background:var(--sky)}
+@media (max-width:900px){
+  .so-celular{display:flex}
+  .topo .usuario{display:none}
+  .conteudo{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .topo .abrir-menu{display:none}
+}
+.modo-app .conteudo,.modo-app .menu{padding-top:calc(16px + env(safe-area-inset-top))}
+@media print{.barra-app{display:none!important}}
