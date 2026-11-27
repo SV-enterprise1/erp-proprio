@@ -42,6 +42,16 @@ def ver(oid):
                     raise svc.ErroOrcamento(str(e))
                 flash("Proposta salva. Use Gerar PDF para baixar.", "ok")
                 ancora = "#proposta"
+            elif acao == "link_proposta":
+                from erp.services import proposta
+                try:
+                    if request.form.get("proposta_escopo") is not None:  # salva os textos do mesmo formulário
+                        proposta.salvar(o, request.form)
+                    proposta.gerar_link(o, autor())
+                except proposta.ErroProposta as e:
+                    raise svc.ErroOrcamento(str(e))
+                flash("Link da proposta pronto: mande ao cliente pelo WhatsApp, e-mail ou copie.", "ok")
+                ancora = "#proposta"
             elif acao == "gerar_cotacao":
                 from erp.services import cotacao
                 if not g.usuario.pode("compras"):
@@ -89,7 +99,24 @@ def ver(oid):
                            pode_cotar=g.usuario.pode("compras"),
                            tem_material=any(i.grupo == "material" for i in o.orcamento),
                            copiar_de=None if o.taxas else svc.ultima_com_taxas(o), hoje=hoje(),
-                           edita=g.usuario.pode("os"), nomes=almox.STATUS_OS)
+                           edita=g.usuario.pode("os"), nomes=almox.STATUS_OS, link=_link_proposta(o))
+
+
+def _link_proposta(o):
+    """Link do cliente e mensagens prontas (WhatsApp/e-mail), se a proposta já foi para o link."""
+    from urllib.parse import quote
+
+    from erp.services import pedido_preco, proposta
+    if not o.proposta_token or not o.cliente:
+        return None
+    url = url_for("cliente.proposta", token=o.proposta_token, _external=True)
+    texto = (f"Olá! Segue a proposta {o.numero} da {g.usuario.empresa.nome} ({o.descricao}). Você pode ver, baixar o "
+             f"PDF e aprovar por este link:\n{url}")
+    tel = pedido_preco.numero_whatsapp(o.cliente.telefone)
+    return {"url": url, "texto": texto, "vencida": proposta.vencida(o), "valida_ate": proposta.valida_ate(o),
+            "mudou": proposta.valor_mudou(o),
+            "whatsapp": f"https://wa.me/{tel}?text={quote(texto)}" if tel else f"https://wa.me/?text={quote(texto)}",
+            "email": f"mailto:{quote(o.cliente.email or '')}?subject={quote(f'Proposta {o.numero}')}&body={quote(texto)}"}
 
 
 @bp.post("/os/<int:oid>/faturamento")

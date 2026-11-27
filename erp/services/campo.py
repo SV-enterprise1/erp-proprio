@@ -43,7 +43,8 @@ def dados(u, csrf):
                    for o in OrdemServico.query.filter_by(status="aberta").order_by(OrdemServico.numero.desc())]
     saida["colaboradores"] = [c.nome for c in Colaborador.query.filter_by(ativo=True).order_by(Colaborador.nome)]
     if pode_saida(u):
-        saida["produtos"] = [{"id": p.id, "nome": p.nome_tecnico[:120], "codigo": p.codigo or "", "unidade": p.unidade,
+        saida["produtos"] = [{"id": p.id, "nome": p.nome_tecnico[:120], "codigo": p.codigo or "", "ean": p.ean or "",
+                              "unidade": p.unidade,
                               "troca": bool(p.exige_troca)}
                              for p in Produto.query.filter(Produto.ativo.is_(True),
                                                            Produto.tipo.in_(("materia_prima", "consumivel")))

@@ -4,8 +4,10 @@
 <p class="mute mb">Só almoxarife, supervisor, gerente e dono lançam saídas. Cada saída fica com a OS, quem retirou e quem lançou ({{ g.usuario.nome }}). Sem internet? Use o <a href="{{ url_for('campo.tela', _anchor='saida') }}">modo campo</a>.</p>
 <form method="get" class="card linha-form">
   {% if oid %}<input type="hidden" name="os" value="{{ oid }}">{% endif %}
-  <label class="cresce">Buscar material <input name="q" value="{{ termo }}" placeholder="nome, descrição técnica, código ou código de barras" autofocus></label>
+  <input type="hidden" name="lido" value="">
+  <label class="cresce">Buscar material <input name="q" id="busca-q" value="{{ termo }}" placeholder="nome, descrição técnica, código ou código de barras" autofocus></label>
   <button class="btn sec">Buscar</button>
+  <button type="button" class="btn sec" data-ler-codigo="busca-q" data-enviar>📷 Ler código</button>
 </form>
 {% if achados %}
 <div class="card"><div class="tabela"><table>

@@ -46,6 +46,10 @@ class Empresa(db.Model):
     ativa = db.Column(db.Boolean, default=True, nullable=False)
     # módulos opcionais ligados (o resto, OS/almoxarifado, estoque, compras e financeiro, está sempre ligado)
     modulos = db.Column(db.String(200), default="", nullable=False)
+    # custo-hora real da oficina (folha + encargos + despesas fixas ÷ horas apontadas), calculado e aplicado na tela
+    custo_hora = db.Column(db.Numeric(10, 2))
+    custo_hora_em = db.Column(db.DateTime)
+    custo_hora_config = db.Column(db.Text, default="")  # escolhas da tela (JSON): categorias, extras, meses
     criada_em = db.Column(db.DateTime, default=agora_utc)
 
     def tem(self, modulo):
@@ -531,6 +535,17 @@ class OrdemServico(DaEmpresa, db.Model):
     proposta_garantia = db.Column(db.String(200), default="")
     proposta_obs = db.Column(db.Text, default="")
     proposta_emitida_em = db.Column(db.DateTime)
+    # aceite pelo link: o cliente abre, baixa o PDF e aprova ou recusa (fica registrado quem, quando e de onde)
+    proposta_token = db.Column(db.String(48), unique=True)
+    proposta_enviada_em = db.Column(db.DateTime)
+    proposta_aberta_em = db.Column(db.DateTime)
+    proposta_valor = db.Column(db.Numeric(14, 2))  # o valor que foi no link (o cliente aprova este)
+    proposta_resposta = db.Column(db.String(10), default="")  # "" | aceita | recusada
+    proposta_resposta_em = db.Column(db.DateTime)
+    proposta_resposta_nome = db.Column(db.String(120), default="")
+    proposta_resposta_doc = db.Column(db.String(40), default="")  # CPF ou cargo de quem aprovou
+    proposta_resposta_obs = db.Column(db.Text, default="")
+    proposta_resposta_ip = db.Column(db.String(45), default="")
     local_obra = db.Column(db.String(300), default="")  # endereço da obra (vazio = o do cliente)
     cliente = db.relationship("Cliente")
     eventos = db.relationship("OSEvento", cascade="all, delete-orphan", order_by="OSEvento.id")

@@ -62,6 +62,7 @@
         <a href="{{ url_for('fin.inicio', tipo='receber') }}" class="{{ 'on' if ep == 'fin.inicio' and request.args.get('tipo','receber') == 'receber' }}">Contas a receber</a>
         <a href="{{ url_for('fin.inicio', tipo='pagar') }}" class="{{ 'on' if ep == 'fin.inicio' and request.args.get('tipo') == 'pagar' }}">Contas a pagar</a>
         <a href="{{ url_for('fin.fluxo') }}" class="{{ 'on' if ep == 'fin.fluxo' }}">Fluxo de caixa</a>
+        <a href="{{ url_for('fin.custo_hora') }}" class="{{ 'on' if ep == 'fin.custo_hora' }}">Custo-hora da oficina</a>
         <a href="{{ url_for('banco.inicio') }}" class="{{ 'on' if ep.startswith('banco.') }}">Conciliação bancária</a>
         <a href="{{ url_for('fin.saneamento') }}" class="{{ 'on' if ep == 'fin.saneamento' }}">Saneamento a receber</a>
       {% endif %}
@@ -115,6 +116,7 @@
 </div>
 {% endblock %}
 <script src="{{ url_for('static', filename='erp.js') }}"></script>
+<script src="{{ url_for('static', filename='leitor.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

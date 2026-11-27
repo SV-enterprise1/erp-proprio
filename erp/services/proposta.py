@@ -95,7 +95,7 @@ def _cliente(c):
     return linhas
 
 
-def gerar_pdf(o, empresa, autor=""):
+def gerar_pdf(o, empresa, autor="", registrar=True):
     """Bytes do PDF. Levanta ErroProposta se a OS não tem cliente ou valor."""
     from fpdf import FPDF
     if o.interna or not o.cliente:
@@ -103,7 +103,8 @@ def gerar_pdf(o, empresa, autor=""):
     v = valor(o)
     if not v:
         raise ErroProposta("Defina o valor de venda (ou monte o orçamento) antes de gerar a proposta.")
-    emissao = data_br(agora_utc())
+    # no link do cliente vale a data em que a proposta foi enviada (a validade conta dela)
+    emissao = data_br(o.proposta_enviada_em) if not registrar and o.proposta_enviada_em else data_br(agora_utc())
     nome_empresa, linhas_empresa = _empresa(empresa)
 
     pdf = FPDF(format="A4")
@@ -211,6 +212,126 @@ def gerar_pdf(o, empresa, autor=""):
     pdf.cell(14, 5, "")
     pdf.cell(meia, 5, _txt("Data: ____/____/______"), align="C")
 
-    o.proposta_emitida_em = agora_utc()
-    almox.registrar(o, "proposta", f"Proposta gerada ({brl(Decimal(v))})", autor)
+    if registrar:
+        o.proposta_emitida_em = agora_utc()
+        almox.registrar(o, "proposta", f"Proposta gerada ({brl(Decimal(v))})", autor)
     return bytes(pdf.output())
+
+
+# ---------- aceite pelo link ----------
+def _validar(o):
+    if o.interna or not o.cliente:
+        raise ErroProposta("Proposta é para OS de cliente: escolha o cliente na OS.")
+    if o.status != "aberta":
+        raise ErroProposta("A OS não está aberta.")
+    v = valor(o)
+    if not v:
+        raise ErroProposta("Defina o valor de venda (ou monte o orçamento) antes de enviar a proposta.")
+    return Decimal(v)
+
+
+def gerar_link(o, autor=""):
+    """Prepara o link do cliente com o valor de agora. Se já foi recusada, vale como uma proposta nova."""
+    import secrets
+    if o.proposta_resposta == "aceita":
+        raise ErroProposta("O cliente já aprovou esta proposta.")
+    v = _validar(o)
+    novo = not o.proposta_token or o.proposta_resposta == "recusada"
+    if novo:
+        o.proposta_token = secrets.token_urlsafe(32)
+    o.proposta_valor = v.quantize(Decimal("0.01"))
+    o.proposta_enviada_em = agora_utc()
+    o.proposta_aberta_em = None if novo else o.proposta_aberta_em
+    o.proposta_resposta, o.proposta_resposta_em = "", None
+    almox.registrar(o, "proposta", f"Link da proposta enviado ao cliente ({brl(o.proposta_valor)})", autor)
+
+
+def valida_ate(o):
+    if not o.proposta_validade or not o.proposta_enviada_em:
+        return None
+    return (data_br(o.proposta_enviada_em) + timedelta(days=o.proposta_validade))
+
+
+def vencida(o):
+    from erp.util import hoje
+    ate = valida_ate(o)
+    return bool(ate) and hoje() > ate
+
+
+def valor_mudou(o):
+    return bool(o.proposta_token and o.proposta_valor is not None and not o.proposta_resposta
+                and valor(o) and Decimal(valor(o)).quantize(Decimal("0.01")) != Decimal(o.proposta_valor))
+
+
+def achar(token):
+    """A OS pelo token do link (qualquer empresa) e já filtra a sessão pela empresa dela. None se não existir."""
+    from erp.models import OrdemServico, db
+    from erp.tenant import definir_empresa
+    if not token or len(token) < 20:
+        return None
+    o = db.session.execute(db.select(OrdemServico).filter_by(proposta_token=token),
+                           execution_options={"todas_empresas": True}).scalar_one_or_none()
+    if o is not None:
+        definir_empresa(o.empresa_id)
+    return o
+
+
+def responder(o, aceita, nome, doc="", obs="", ip=""):
+    """O cliente aprovou (ou recusou) pelo link. Aprovada: fixa o valor de venda, reserva o material do orçamento
+    e abre a cotação do que falta comprar. Devolve a lista do que foi feito."""
+    from erp.services import avisos
+    if o.proposta_resposta:
+        raise ErroProposta("Esta proposta já foi respondida.")
+    if o.status != "aberta":
+        raise ErroProposta("Esta proposta não está mais disponível.")
+    nome = " ".join((nome or "").split())[:120]
+    if len(nome) < 3:
+        raise ErroProposta("Informe o seu nome.")
+    if aceita and vencida(o):
+        raise ErroProposta("O prazo de validade desta proposta passou. Peça uma proposta atualizada.")
+    o.proposta_resposta = "aceita" if aceita else "recusada"
+    o.proposta_resposta_em = agora_utc()
+    o.proposta_resposta_nome = nome
+    o.proposta_resposta_doc = " ".join((doc or "").split())[:40]
+    o.proposta_resposta_obs = (obs or "").strip()[:2000]
+    o.proposta_resposta_ip = (ip or "")[:45]
+    quem = f"{nome}" + (f" ({o.proposta_resposta_doc})" if o.proposta_resposta_doc else "")
+    feito = []
+    if aceita:
+        if o.valor_venda is None:
+            o.valor_venda = o.proposta_valor
+        almox.registrar(o, "proposta", f"Proposta APROVADA pelo cliente: {quem}, {brl(o.proposta_valor)}"
+                        + (f". Obs.: {o.proposta_resposta_obs[:200]}" if o.proposta_resposta_obs else ""), nome)
+        feito = _disparar(o, nome)
+        titulo = f"Proposta aprovada: OS {o.numero}"
+        texto = f"{o.cliente.nome} aprovou {brl(o.proposta_valor)} ({nome}). " + " ".join(feito)
+    else:
+        almox.registrar(o, "proposta", f"Proposta recusada pelo cliente: {quem}"
+                        + (f". Motivo: {o.proposta_resposta_obs[:200]}" if o.proposta_resposta_obs else ""), nome)
+        titulo = f"Proposta recusada: OS {o.numero}"
+        texto = f"{o.cliente.nome} recusou ({nome})." + (f" Motivo: {o.proposta_resposta_obs[:120]}"
+                                                       if o.proposta_resposta_obs else "")
+    avisos.avisar("proposta_resposta", titulo, texto, f"/os/{o.id}/orcamento#proposta", f"proposta-{o.id}")
+    return feito
+
+
+def _disparar(o, autor):
+    """Depois do aceite: reserva o que tem no estoque e abre a cotação do que falta (se ainda não houver)."""
+    from erp.models import Cotacao, db
+    from erp.services import cotacao
+    feito = []
+    with db.session.begin_nested():
+        try:
+            n, _ = almox.reservar_do_orcamento(o, autor)
+            if n:
+                feito.append(f"{n} material(is) reservado(s).")
+        except almox.ErroAlmox:
+            pass
+    if not Cotacao.query.filter_by(os_id=o.id, status="aberta").first():
+        try:
+            with db.session.begin_nested():
+                c, n, _ = cotacao.do_orcamento(o, autor, so_falta=True)
+            feito.append(f"Cotação #{c.numero} aberta com {n} item(ns) para comprar.")
+        except (cotacao.ErroCotacao, almox.ErroAlmox):
+            pass
+    return feito

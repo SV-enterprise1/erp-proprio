@@ -118,7 +118,29 @@
     <label>Garantia <input name="proposta_garantia" value="{{ o.proposta_garantia or '' }}" maxlength="200" placeholder="ex.: 12 meses contra defeitos de fabricação" {{ dis }}></label>
     <label class="largo">Observações <textarea name="proposta_obs" rows="3" maxlength="4000" {{ dis }}>{{ o.proposta_obs or '' }}</textarea></label>
   </div>
-  {% if edita %}<div class="barra-acoes mt"><button class="btn" name="acao" value="salvar_proposta">Salvar proposta</button></div>{% endif %}
+  {% if edita %}<div class="barra-acoes mt"><button class="btn" name="acao" value="salvar_proposta">Salvar proposta</button>
+    {% if o.status == 'aberta' and o.proposta_resposta != 'aceita' %}<button class="btn sec" name="acao" value="link_proposta" data-confirma="Salvar os textos e preparar o link para o cliente aprovar, com o valor de agora?">{{ 'Atualizar o link do cliente' if link and not o.proposta_resposta else 'Enviar para o cliente aprovar' }}</button>{% endif %}</div>{% endif %}
+  {% if link %}
+  <div class="card aviso-ia mt" id="proposta-link">
+    {% if o.proposta_resposta == 'aceita' %}
+    <p><span class="tag verde">Aprovada</span> por <b>{{ o.proposta_resposta_nome }}</b>{% if o.proposta_resposta_doc %} ({{ o.proposta_resposta_doc }}){% endif %} em {{ o.proposta_resposta_em|dt('%d/%m/%Y %H:%M') }} · {{ o.proposta_valor|brl }}</p>
+    {% elif o.proposta_resposta == 'recusada' %}
+    <p><span class="tag verm">Recusada</span> por <b>{{ o.proposta_resposta_nome }}</b> em {{ o.proposta_resposta_em|dt('%d/%m/%Y %H:%M') }}. Para mandar uma nova, ajuste e toque em "Enviar para o cliente aprovar".</p>
+    {% else %}
+    <p><span class="tag amarela">Aguardando o cliente</span> enviada em {{ o.proposta_enviada_em|dt('%d/%m/%Y %H:%M') }} · {{ o.proposta_valor|brl }}{% if o.proposta_aberta_em %} · <b>o cliente abriu</b> em {{ o.proposta_aberta_em|dt('%d/%m %H:%M') }}{% endif %}{% if link.valida_ate %} · válida até {{ link.valida_ate|dt }}{% endif %}</p>
+    {% if link.vencida %}<p class="mt"><span class="tag verm">vencida</span> o prazo de validade passou: envie de novo para o cliente poder aprovar.</p>{% endif %}
+    {% if link.mudou %}<p class="mt"><span class="tag verm">valor mudou</span> o valor da OS hoje é diferente do enviado: toque em "Atualizar o link do cliente".</p>{% endif %}
+    {% endif %}
+    {% if o.proposta_resposta_obs %}<p class="mt pre">Comentário do cliente: {{ o.proposta_resposta_obs }}</p>{% endif %}
+    {% if o.proposta_resposta != 'aceita' %}
+    <div class="barra-acoes mt"><a class="btn sec peq" href="{{ link.whatsapp }}" target="_blank" rel="noopener">WhatsApp</a>
+      <a class="btn sec peq" href="{{ link.email }}">E-mail</a>
+      <button type="button" class="btn sec peq" data-copiar="link-proposta">Copiar link</button>
+      <a class="btn sec peq" href="{{ link.url }}" target="_blank" rel="noopener">Ver como o cliente</a></div>
+    <input id="link-proposta" class="mt" value="{{ link.url }}" readonly>
+    {% endif %}
+  </div>
+  {% endif %}
   {% endif %}
 </form>
 

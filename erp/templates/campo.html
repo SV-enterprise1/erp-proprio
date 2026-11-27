@@ -35,7 +35,7 @@
       <label class="check"><input type="radio" name="tipo" value="devolucao"> Devolução</label>
     </div>
     <label class="bloco">OS <select name="os" class="lista-os" required></select></label>
-    <label class="bloco">Material <input id="busca-material" placeholder="buscar por nome ou código" autocomplete="off"></label>
+    <label class="bloco">Material <span class="linha-form sem-quebra"><input id="busca-material" placeholder="buscar por nome, código ou código de barras" autocomplete="off"><button type="button" class="btn sec" data-ler-codigo="busca-material">📷</button></span></label>
     <select name="produto" id="lista-materiais" size="5" required></select>
     <div class="duas">
       <label class="bloco">Quantidade <span class="mute" id="unidade-material"></span><input name="quantidade" required inputmode="decimal" placeholder="ex.: 2,5"></label>

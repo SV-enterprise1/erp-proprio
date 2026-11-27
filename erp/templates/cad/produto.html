@@ -5,7 +5,7 @@
   <div class="campos">
     <label class="largo">Nome <input name="nome" value="{{ p.nome or '' }}" required maxlength="160"></label>
     <label>Código (SKU) <input name="codigo" value="{{ p.codigo or '' }}" maxlength="40"></label>
-    <label>Código de barras (EAN) <input name="ean" value="{{ p.ean or '' }}" maxlength="14" inputmode="numeric"></label>
+    <label>Código de barras (EAN) <span class="linha-form sem-quebra"><input name="ean" id="campo-ean" value="{{ p.ean or '' }}" maxlength="14" inputmode="numeric"><button type="button" class="btn sec peq" data-ler-codigo="campo-ean" title="Ler com a câmera">📷</button></span></label>
     <label>Unidade <select name="unidade">{% for un in unidades %}<option {{ 'selected' if p.unidade == un }}>{{ un }}</option>{% endfor %}</select></label>
     <label>Categoria <select name="categoria_id"><option value="">—</option>
       {% for c in categorias %}<option value="{{ c.id }}" {{ 'selected' if p.categoria_id == c.id }}>{{ c.nome }}</option>{% endfor %}</select></label>

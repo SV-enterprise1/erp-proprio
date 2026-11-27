@@ -62,3 +62,8 @@ document.addEventListener("click", function (e) {
 document.addEventListener("submit", function (e) {
   if (e.target.action && /\/sair$/.test(e.target.action)) { try { localStorage.removeItem("campo:dados"); } catch (x) {} }
 });
+// foto direto da câmera: escolheu, envia (o servidor reduz a foto)
+document.addEventListener("change", function (e) {
+  var campo = e.target.closest("input[data-enviar-ao-escolher]");
+  if (campo && campo.files && campo.files.length) { campo.form.submit(); }
+});

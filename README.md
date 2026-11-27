@@ -91,6 +91,26 @@ condições de pagamento, validade (dias), garantia e observações, todos livre
 proposta com os dados da empresa (da configuração fiscal, se preenchida), do cliente, o objeto, o valor de venda e as
 condições, com espaço para o aceite. Custos, taxas e margem nunca aparecem. A geração fica no diário da OS.
 
+## Aceite da proposta pelo link
+- No orçamento da OS, **Enviar para o cliente aprovar** salva os textos e prepara um link (WhatsApp, e-mail ou copiar)
+  com o valor de agora. O cliente abre **sem login**, vê escopo, valor, prazo, pagamento, garantia e validade, baixa o
+  PDF e **aprova** (marcando "li e aprovo") ou **recusa** com motivo. Ficam registrados nome, CPF/cargo, data, hora e
+  IP; quem cuida das OS e de vendas recebe a notificação no celular.
+- Ao aprovar: o valor de venda fica fixado (se ainda não tinha), o material do orçamento é **reservado** e abre a
+  **cotação do que falta** comprar. A tela mostra se o cliente já abriu, se a validade passou e se o valor da OS
+  mudou depois do envio. Recusada, dá para ajustar e mandar de novo (link novo; o antigo deixa de valer).
+
+## Custo-hora real da oficina
+- Financeiro → **Custo-hora da oficina**: (folha e encargos + despesas fixas + outros custos do mês) ÷ horas
+  apontadas, nos últimos 1 a 12 meses completos. As contas a pagar entram por categoria (a tela sugere pelo nome e
+  você marca o que é folha e o que é despesa fixa); compras de material ficam de fora. Outros custos (pró-labore,
+  depreciação) entram por mês.
+- Mostra a **ocupação** (horas apontadas ÷ horas disponíveis da equipe), o custo-hora com 100% de ocupação e compara
+  com o valor da hora dos colaboradores, dos apontamentos e da mão de obra nos orçamentos abertos (avisa se o
+  orçamento está abaixo do custo real).
+- **Usar como custo-hora**: vale no apontamento de quem não tem valor da hora próprio e nas linhas de mão de obra do
+  orçamento deixadas sem valor; opcionalmente troca o valor da hora de todos os colaboradores.
+
 ## Margem por OS
 Menu Produção > **Margem por OS** (supervisor, gerente, dono e financeiro): todas as OS do período lado a lado, com
 receita (o faturado ou, sem faturamento, o valor de venda), custo orçado e realizado, % do orçado, resultado e margem
@@ -132,6 +152,10 @@ A nota de serviço (NFS-e) ainda não é emitida pelo sistema: registre o númer
 - Sem internet, aparece a tela **"Sem conexão"**. Só estilo, scripts e ícones ficam guardados no aparelho; nenhuma
   página com dados da empresa. A cada publicação o app troca os arquivos sozinho (versão pelo commit do Render).
 - Ícones em `erp/static/app/` (gerados por `scripts/gerar_icones.py`).
+- **Câmera**: na OS, **Tirar foto** abre a câmera e envia direto para os anexos (a foto é reduzida). **Ler código**
+  (saída de material, modo campo e cadastro do produto) lê código de barras e QR pela câmera: o código exato (EAN ou
+  código interno) já abre o material. Usa o leitor do navegador e, onde ele não existe (iPhone), a biblioteca ZXing
+  (MIT) guardada em `erp/static/vendor/` (funciona também sem internet no modo campo).
 - **Notificações no celular** (menu → Notificações): cada pessoa toca em "Ativar notificações" no próprio aparelho e
   escolhe o que quer receber: **fornecedor respondeu a cotação**, **a IA terminou de ler** (lista do cliente, projeto),
   **OS atrasadas** e **contas vencendo hoje / vencidas** (estes dois uma vez por dia, a partir das 7h, pelas rotinas
