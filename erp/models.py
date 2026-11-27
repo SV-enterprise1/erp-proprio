@@ -809,6 +809,21 @@ class CotacaoPreco(DaEmpresa, db.Model):
     obs = db.Column(db.String(300), default="")  # como o fornecedor cotou (ex.: R$ 90,00 a barra de 6 m)
 
 
+# ---------- modo campo (sem internet) ----------
+class LancamentoCampo(DaEmpresa, db.Model):
+    """Lançamento feito no celular sem internet e enviado depois. A chave (gerada no aparelho) impede lançar duas
+    vezes quando o envio é repetido."""
+    id = db.Column(db.Integer, primary_key=True)
+    chave = db.Column(db.String(40), nullable=False)
+    tipo = db.Column(db.String(12), nullable=False)  # apontamento | retirada | devolucao
+    usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id"))
+    feito_em = db.Column(db.DateTime)  # quando foi lançado no aparelho
+    recebido_em = db.Column(db.DateTime, default=agora_utc)
+    situacao = db.Column(db.String(10), nullable=False)  # ok | recusado
+    mensagem = db.Column(db.String(300), default="")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "chave"),)
+
+
 # ---------- notas de fornecedores (XML) ----------
 class NotaEntrada(DaEmpresa, db.Model):
     id = db.Column(db.Integer, primary_key=True)

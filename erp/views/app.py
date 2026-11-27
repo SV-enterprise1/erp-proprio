@@ -29,7 +29,7 @@ def versao():
 def manifesto():
     icone = lambda nome, lado, uso="any": {"src": url_for("static", filename=f"app/{nome}"), "sizes": f"{lado}x{lado}",
                                            "type": "image/png", "purpose": uso}
-    atalhos = [("Apontar horas", "Apontar", "apont.inicio"), ("Ordens de serviço", "OS", "almox.lista"),
+    atalhos = [("Modo campo (sem internet)", "Campo", "campo.tela"), ("Apontar horas", "Apontar", "apont.inicio"), ("Ordens de serviço", "OS", "almox.lista"),
                ("Saída de material", "Saída", "almox.saida"), ("Cotações", "Cotações", "cot.lista")]
     dados = {
         "name": NOME, "short_name": NOME, "id": "/", "start_url": "/?app=1", "scope": "/",
@@ -50,8 +50,8 @@ def manifesto():
 
 @bp.get("/sw.js")
 def service_worker():
-    arquivos = [url_for("app.offline")] + [url_for("static", filename=f) for f in (
-        "erp.css", "erp.js", "app/icone-192.png", "app/icone-512.png", "app/favicon.png", "app/apple-touch-icon.png")]
+    arquivos = [url_for("app.offline"), url_for("campo.tela")] + [url_for("static", filename=f) for f in (
+        "erp.css", "erp.js", "campo.js", "app/icone-192.png", "app/icone-512.png", "app/favicon.png", "app/apple-touch-icon.png")]
     corpo = render_template("app/sw.js", versao=versao(), arquivos=arquivos, offline=url_for("app.offline"))
     resp = current_app.response_class(corpo, mimetype="text/javascript")
     resp.headers["Cache-Control"] = "no-cache"  # o navegador confere a versão a cada abertura

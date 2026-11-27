@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block titulo %}Modo campo{% endblock %}
+{% block corpo %}
+{# Esta página não tem dados da empresa: fica guardada no aparelho e abre sem internet. Os dados (OS, colaboradores,
+   materiais) vêm de /api/campo/dados e os lançamentos ficam numa fila no aparelho até serem enviados. #}
+<div class="campo">
+  <div class="campo-topo">
+    <a href="/painel" class="campo-voltar">← Sistema</a>
+    <h1>Modo campo</h1>
+    <span id="conexao" class="tag">…</span>
+  </div>
+  <p class="mute" id="info-dados">Carregando…</p>
+  <div id="aviso" class="flash" hidden></div>
+
+  <div class="abas" role="tablist">
+    <button type="button" class="aba on" data-aba="horas" id="aba-horas">Apontar horas</button>
+    <button type="button" class="aba" data-aba="saida" id="aba-saida">Saída / devolução</button>
+    <button type="button" class="aba" data-aba="fila" id="aba-fila">Fila <span id="n-fila" class="tag">0</span></button>
+  </div>
+
+  <form id="form-horas" class="card painel-aba" data-painel="horas" novalidate>
+    <label class="bloco">OS <select name="os" class="lista-os" required></select></label>
+    <label class="bloco">Quem trabalhou <input name="colaborador" list="colaboradores" required maxlength="120" autocomplete="off" placeholder="nome do colaborador"></label>
+    <div class="duas">
+      <label class="bloco">Horas <input name="horas" required inputmode="decimal" placeholder="2,5 ou 2:30"></label>
+      <label class="bloco">Dia <input name="data" type="date" required></label>
+    </div>
+    <label class="bloco">O que foi feito <input name="descricao" maxlength="200" placeholder="ex.: soldagem da base (opcional)"></label>
+    <button class="btn grande">Lançar horas</button>
+  </form>
+
+  <form id="form-saida" class="card painel-aba" data-painel="saida" novalidate hidden>
+    <div class="duas">
+      <label class="check"><input type="radio" name="tipo" value="retirada" checked> Saída</label>
+      <label class="check"><input type="radio" name="tipo" value="devolucao"> Devolução</label>
+    </div>
+    <label class="bloco">OS <select name="os" class="lista-os" required></select></label>
+    <label class="bloco">Material <input id="busca-material" placeholder="buscar por nome ou código" autocomplete="off"></label>
+    <select name="produto" id="lista-materiais" size="5" required></select>
+    <div class="duas">
+      <label class="bloco">Quantidade <span class="mute" id="unidade-material"></span><input name="quantidade" required inputmode="decimal" placeholder="ex.: 2,5"></label>
+      <label class="bloco" id="campo-gasto" hidden>Gasto devolvido <input name="gasto_devolvido" inputmode="decimal"></label>
+    </div>
+    <label class="bloco">Retirado / devolvido por <input name="quem" list="colaboradores" required maxlength="120" autocomplete="off"></label>
+    <label class="bloco">Observação <input name="obs" maxlength="120"></label>
+    <button class="btn grande">Lançar</button>
+    <p class="mute mt">Retalho e sobra com medida: use a tela normal de saída quando tiver internet.</p>
+  </form>
+
+  <div class="card painel-aba" data-painel="fila" hidden>
+    <div class="barra-acoes mb"><button type="button" class="btn" id="enviar-agora">Enviar agora</button><span class="mute" id="info-fila"></span></div>
+    <ul id="fila" class="fila-campo"></ul>
+  </div>
+  <datalist id="colaboradores"></datalist>
+  <p class="mute centro mt">Os lançamentos ficam guardados no aparelho e sobem sozinhos quando a internet voltar.</p>
+</div>
+<script src="{{ url_for('static', filename='campo.js') }}"></script>
+{% endblock %}
