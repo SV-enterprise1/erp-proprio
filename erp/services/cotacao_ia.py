@@ -12,17 +12,13 @@ import base64
 import io
 import json
 import os
-import threading
-from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from flask import current_app
 
 from erp.models import Cotacao, CotacaoLinha, CotacaoReferencia, OSAnexo, Produto, agora_utc, db
-from erp.services import almox, anexos, correspondencia
+from erp.services import almox, anexos, correspondencia, segundo_plano
 from erp.services import cotacao as svc
 from erp.services.correspondencia import ErroIA
-from erp.tenant import usar_empresa
 from erp.util import CENTAVO, MILESIMO, ZERO, hoje
 
 ETAPAS = {"estrutura": "Estrutura", "fixacao": "Fixação", "acabamento": "Acabamento", "consumivel": "Consumível",
@@ -30,7 +26,6 @@ ETAPAS = {"estrutura": "Estrutura", "fixacao": "Fixação", "acabamento": "Acaba
 PESO_ETAPA = {"estrutura": 3, "fixacao": 2}  # o resto vale 1
 LIMITE_LINHAS = 300
 LIMITE_PESQUISA = 15  # itens por pesquisa na internet (custo e tempo)
-TEMPO_MAXIMO = timedelta(minutes=12)  # depois disso o trabalho em segundo plano é dado como perdido
 LEITURA = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
            ".webp": "image/webp", ".xlsx": "xlsx", ".csv": "texto", ".txt": "texto"}
 
@@ -42,60 +37,20 @@ class ErroLista(Exception):
 # ---------- trabalho em segundo plano ----------
 def ocupada(c):
     """A IA está trabalhando nesta cotação agora?"""
-    if not c.ia_situacao or c.ia_situacao.startswith("erro"):
-        return False
-    return bool(c.ia_inicio) and agora_utc() - c.ia_inicio < TEMPO_MAXIMO
+    return segundo_plano.ocupado(c)
 
 
 def situacao(c):
-    """Texto para a tela: trabalho em andamento, erro do último trabalho ou nada."""
-    if not c.ia_situacao:
-        return None
-    if c.ia_situacao.startswith("erro") or ocupada(c):
-        return c.ia_situacao
-    return "erro: a IA não terminou o trabalho (o servidor pode ter reiniciado). Tente de novo."
+    return segundo_plano.situacao(c)
 
 
 def _iniciar(c, texto):
-    if ocupada(c):
-        raise ErroIA(f"A IA ainda está {c.ia_situacao} nesta cotação; aguarde terminar.")
-    c.ia_situacao, c.ia_inicio = texto, agora_utc()
+    segundo_plano.iniciar(c, texto, ErroIA)
 
 
 def _rodar(cid, funcao, *args):
-    """Roda `funcao(cotacao, *args)` fora da requisição (numa thread), com a empresa da cotação. Nos testes
-    (IA_SINCRONO) roda na hora."""
-    app = current_app._get_current_object()
-    eid = db.session.get(Cotacao, cid).empresa_id
-    db.session.commit()
-
-    def trabalho():
-        c = db.session.get(Cotacao, cid)
-        try:
-            funcao(c, *args)
-            c.ia_situacao = ""
-            db.session.commit()
-        except Exception as e:  # o erro fica na cotação, para a pessoa ver
-            db.session.rollback()
-            conhecido = isinstance(e, (ErroIA, ErroLista, svc.ErroCotacao, almox.ErroAlmox, anexos.ErroAnexo))
-            if not conhecido:
-                app.logger.exception("IA de cotação")
-            c = db.session.get(Cotacao, cid)
-            c.ia_situacao = ("erro: " + (str(e) if conhecido else "falha inesperada; tente de novo"))[:300]
-            db.session.commit()
-
-    def em_thread():
-        with app.app_context(), usar_empresa(eid):
-            try:
-                trabalho()
-            finally:
-                db.session.remove()
-
-    if app.config.get("IA_SINCRONO"):
-        with usar_empresa(eid):
-            trabalho()
-    else:
-        threading.Thread(target=em_thread, daemon=True, name=f"ia-cotacao-{cid}").start()
+    segundo_plano.rodar(Cotacao, cid, funcao, args,
+                        (ErroIA, ErroLista, svc.ErroCotacao, almox.ErroAlmox, anexos.ErroAnexo))
 
 
 # ---------- leitura da lista ----------

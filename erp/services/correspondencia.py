@@ -225,7 +225,7 @@ def _cliente(timeout=90.0):
     return anthropic.Anthropic(max_retries=2, timeout=timeout)
 
 
-def chamar(sistema, mensagens, max_tokens=16000, timeout=90.0, **extra):
+def chamar(sistema, mensagens, max_tokens=16000, timeout=90.0, transmitir=False, **extra):
     """Uma chamada ao Claude com o conteúdo que for (texto, PDF, imagem, ferramentas). Devolve a resposta inteira.
     Levanta ErroIA com uma mensagem para o usuário."""
     import anthropic
@@ -236,7 +236,11 @@ def chamar(sistema, mensagens, max_tokens=16000, timeout=90.0, **extra):
               # se o modelo principal recusar, a própria API tenta outro modelo na mesma chamada
               "betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default", **extra}
     try:
-        r = _cliente(timeout).beta.messages.create(**pedido)
+        if transmitir:  # resposta longa (projeto grande): recebe aos poucos, sem estourar o tempo da conexão
+            with _cliente(timeout).beta.messages.stream(**pedido) as fluxo:
+                r = fluxo.get_final_message()
+        else:
+            r = _cliente(timeout).beta.messages.create(**pedido)
     except anthropic.AuthenticationError:
         raise ErroIA("Chave da Anthropic recusada: confira ANTHROPIC_API_KEY.")
     except anthropic.RateLimitError:

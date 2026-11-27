@@ -194,3 +194,5 @@ label.bloco{display:flex;flex-direction:column;gap:4px;font-weight:600}label.blo
 .mapa-lojas .loja{fill:var(--blue);stroke:#fff;stroke-width:1.5px}
 .mapa-lojas .loja.cadastrada{fill:var(--verde)}
 .mapa-lojas .rotulo{fill:#fff;font-size:8px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.numero-grande{font-size:1.4rem;font-variant-numeric:tabular-nums}
+td input.curto{width:5.5em;min-width:0}td input.mini{width:3.5em;min-width:0}.linha-form.sem-quebra{flex-wrap:nowrap}td select{max-width:280px}

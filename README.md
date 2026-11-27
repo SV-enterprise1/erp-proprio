@@ -122,6 +122,21 @@ A nota de serviço (NFS-e) ainda não é emitida pelo sistema: registre o númer
   com a correspondência por regras. O modelo é `claude-opus-5-5` (troque com `IA_MODELO`). Só a descrição dos itens
   e da cotação vai para a Anthropic.
 
+### Projeto do cliente lido pela IA (levantamento de material)
+- Na OS, botão **Projeto (IA)**: envie o desenho em PDF ou foto (ou escolha um que já está nos anexos). A IA faz o
+  levantamento: posição (P1, V2, CH-3), peças, comprimento, largura e peso de cada material, usando a lista de
+  materiais do desenho ou, sem ela, as vistas e as marcas. Mostra um resumo da obra e os **pontos para conferir**
+  (cota ilegível, quantidade presumida). DWG/DXF: exporte em PDF no AutoCAD.
+- Cada material é ligado ao cadastro (regras + IA nos casos em dúvida) e convertido para a unidade do estoque:
+  peças × comprimento = metros (ou kg, se o perfil é controlado em kg), chapa = m² ou kg. Peso da estrutura pelo
+  peso cadastrado (ou o do desenho) e custo do material pelo custo do cadastro. Peças e medidas podem ser corrigidas
+  na tela; o que não tiver produto fica pendente.
+- Com um botão: **levar para o orçamento** da OS (uma linha por produto, com o custo atual; de novo, atualiza sem
+  duplicar), **plano de corte** de cada perfil (as peças já vão preenchidas) e **cotação de compra** (só o que falta
+  no estoque, se quiser).
+- Para testar sem projeto de cliente: "Testar com o projeto de exemplo" (`erp/static/exemplos/projeto-exemplo-mezanino.pdf`,
+  um mezanino 4 × 6 m fictício). Cada leitura usa créditos da Anthropic.
+
 ### IA de cotação (lista do cliente, prioridade, mais baratos, preços na internet e lojas perto)
 - **Lista do cliente em PDF, foto, planilha (.xlsx), CSV ou texto**: em Compras → Cotações (ou dentro de uma
   cotação, "Lista do cliente com IA"). A IA transcreve cada material na descrição técnica (traduz apelidos como

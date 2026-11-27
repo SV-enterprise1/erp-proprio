@@ -587,6 +587,44 @@ class OSOrcamentoItem(DaEmpresa, db.Model):
     produto = db.relationship("Produto")
 
 
+class OSProjeto(DaEmpresa, db.Model):
+    """Leitura do projeto do cliente (desenho em PDF ou foto) pela IA: a lista de materiais da obra."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    anexo_id = db.Column(db.Integer, db.ForeignKey("os_anexo.id"))  # o arquivo lido (fica nos anexos da OS)
+    nome = db.Column(db.String(160), default="")
+    resumo = db.Column(db.Text, default="")  # o que a IA entendeu da obra (tipo, dimensões, acabamento)
+    duvidas = db.Column(db.Text, default="")  # o que não deu para ler com certeza (uma por linha)
+    ia_situacao = db.Column(db.String(300), default="")
+    ia_inicio = db.Column(db.DateTime)
+    lido_em = db.Column(db.DateTime)
+    autor = db.Column(db.String(120), default="")
+    os = db.relationship("OrdemServico")
+    anexo = db.relationship("OSAnexo")
+    itens = db.relationship("OSProjetoItem", cascade="all, delete-orphan", order_by="OSProjetoItem.ordem")
+
+
+class OSProjetoItem(DaEmpresa, db.Model):
+    """Material do projeto: posição (marca do desenho), peças e medidas, ligado ou não a um produto do cadastro."""
+    id = db.Column(db.Integer, primary_key=True)
+    projeto_id = db.Column(db.Integer, db.ForeignKey("os_projeto.id"), nullable=False, index=True)
+    ordem = db.Column(db.Integer, nullable=False)
+    posicao = db.Column(db.String(30), default="")  # marca no desenho (P1, V2, CH-3)
+    descricao = db.Column(db.String(300), nullable=False)
+    especificacao = db.Column(db.String(200), default="")
+    quantidade = db.Column(db.Numeric(14, 3))  # peças (com medida) ou quantidade na unidade
+    unidade = db.Column(db.String(12), default="")
+    comprimento_mm = db.Column(db.Numeric(10, 1))
+    largura_mm = db.Column(db.Numeric(10, 1))
+    peso_kg = db.Column(db.Numeric(12, 3))  # peso total da linha que o desenho informa (ou a IA estimou)
+    etapa = db.Column(db.String(12), default="")
+    observacao = db.Column(db.String(300), default="")
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"))
+    status = db.Column(db.String(12), default="pendente", nullable=False)  # ligado | pendente | ignorado
+    como = db.Column(db.String(20), default="")  # regra | ia | manual
+    produto = db.relationship("Produto")
+
+
 class OSTaxa(DaEmpresa, db.Model):
     """Taxa do orçamento, toda editável: nome, % e se incide sobre o custo ou sobre o valor de venda."""
     id = db.Column(db.Integer, primary_key=True)

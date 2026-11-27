@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block titulo %}Projeto · OS {{ o.numero }}{% endblock %}
+{% block head %}{% if ocupado %}<meta http-equiv="refresh" content="8">{% endif %}{% endblock %}
+{% block conteudo %}
+{% set aberta = o.status == 'aberta' %}
+<div class="barra-acoes mb">
+  <a href="{{ url_for('almox.ver', oid=o.id) }}">← OS {{ o.numero }}</a> <b>{{ o.descricao }}</b>
+  <span class="mute">{{ o.cliente.nome if o.cliente else '' }}</span>
+</div>
+
+{% if aberta %}
+{% if ia %}
+<div class="grade g2">
+  <form method="post" class="card" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="acao" value="enviar">
+    <h2>Ler o projeto do cliente com IA</h2>
+    <label class="largo">Desenho em PDF ou foto <input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png,.webp" required></label>
+    <button class="btn mt">Ler com IA</button>
+    <p class="mute mt">A IA faz o levantamento: posição, peças, comprimento, largura e peso de cada material, e liga ao cadastro. Leva de 1 a 5 minutos. DWG: exporte em PDF no AutoCAD (Plotar → DWG To PDF).</p>
+  </form>
+  <div class="card">
+    <h2>Outras formas</h2>
+    {% if arquivos %}
+    <form method="post" class="linha-form mb">{{ csrf() }}<input type="hidden" name="acao" value="anexo">
+      <label class="cresce">Um arquivo que já está nos anexos <select name="anexo_id">{% for a in arquivos %}<option value="{{ a.id }}">{{ a.nome }}</option>{% endfor %}</select></label>
+      <button class="btn sec">Ler este</button></form>
+    {% endif %}
+    <form method="post">{{ csrf() }}<input type="hidden" name="acao" value="exemplo">
+      <p class="mb">Ainda não tem um projeto de cliente? Teste com o nosso exemplo: um mezanino de 4 × 6 m com vigas W, pilares de tubo, piso de chapa xadrez, escada e guarda-corpo.</p>
+      <div class="barra-acoes"><button class="btn sec" data-confirma="Ler o projeto de exemplo com a IA? Usa créditos da Anthropic.">Testar com o projeto de exemplo</button>
+        <a href="{{ url_for('static', filename='exemplos/projeto-exemplo-mezanino.pdf') }}" target="_blank" rel="noopener">ver o PDF</a></div>
+    </form>
+  </div>
+</div>
+{% else %}
+<div class="card aviso-erro"><p>A leitura do projeto usa a IA: configure <b>ANTHROPIC_API_KEY</b> nas variáveis do servidor (Render → Environment).</p></div>
+{% endif %}
+{% endif %}
+
+{% if projetos|length > 1 %}
+<div class="card"><h2>Leituras desta OS</h2>
+  <p>{% for x in projetos %}<a href="{{ url_for('projeto.ver', oid=o.id, p=x.id) }}" class="{{ 'tag' if p and x.id == p.id }}">{{ x.nome }} · {{ x.criado_em|dt }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p></div>
+{% endif %}
+
+{% if p %}
+{% if situacao %}
+<div class="card {{ 'aviso-erro' if situacao.startswith('erro') else 'aviso-ia' }}">
+  {% if ocupado %}<p><b>A IA está {{ situacao }} ({{ p.nome }})…</b> <span class="mute">A página se atualiza sozinha. Pode sair e voltar depois.</span></p>
+  {% else %}<form method="post" class="barra-acoes">{{ csrf() }}<input type="hidden" name="projeto_id" value="{{ p.id }}"><span><b>IA:</b> {{ situacao[6:] if situacao.startswith('erro: ') else situacao }}</span><span class="esp"></span>
+    <button class="btn sec peq" name="acao" value="limpar-aviso">Ok</button></form>{% endif %}
+</div>
+{% endif %}
+
+{% if p.itens %}
+<div class="grade g2">
+  <div class="card">
+    <h2>{{ p.nome }} <small class="mute">lido em {{ p.lido_em|dt if p.lido_em else '' }}</small></h2>
+    {% if p.resumo %}<p class="pre">{{ p.resumo }}</p>{% endif %}
+    {% if p.anexo_id %}<p class="mt"><a href="{{ url_for('almox.anexo', aid=p.anexo_id) }}" target="_blank" rel="noopener">abrir o desenho</a></p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Totais</h2>
+    <div class="grade g2">
+      <div><small class="mute">Peso da estrutura</small><br><b class="numero-grande">{{ '{:,.0f}'.format(r.peso).replace(',', '.') }} kg</b>{% if r.sem_peso %}<br><small class="mute">{{ r.sem_peso }} item(ns) sem peso</small>{% endif %}</div>
+      <div><small class="mute">Material pelo custo do cadastro</small><br><b class="numero-grande">{{ r.custo|brl }}</b><br><small class="mute">só os itens com custo cadastrado</small></div>
+    </div>
+    {% if r.pendentes %}<p class="mt"><span class="tag amarela">{{ r.pendentes }} item(ns) pendente(s)</span> escolha o produto abaixo para entrarem nas contas.</p>{% endif %}
+  </div>
+</div>
+
+{% if p.duvidas %}
+<div class="card aviso-ia"><h2>Pontos para conferir no desenho</h2>
+  <ul class="passos">{% for d in p.duvidas.splitlines() if d.strip() %}<li>{{ d }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+<form method="post" class="card" id="itens">{{ csrf() }}<input type="hidden" name="projeto_id" value="{{ p.id }}">
+  <h2>Lista de materiais do projeto <small class="mute">(corrija peças e medidas se a IA leu errado)</small></h2>
+  <div class="tabela"><table>
+    <thead><tr><th>Pos.</th><th>Material no desenho</th><th>Peças / qtd.</th><th>Comp. (mm)</th><th>Larg. (mm)</th><th class="num">Peso (kg)</th><th>No cadastro</th><th class="num">No estoque</th><th></th></tr></thead>
+    {% for l in r.linhas %}{% set x = l.x %}
+    <tr><td><b>{{ x.posicao }}</b></td>
+      <td>{{ x.descricao }}{% if x.especificacao %} <small class="mute">{{ x.especificacao }}</small>{% endif %}
+        <br><small class="mute">{{ etapas.get(x.etapa, '') }}{% if x.observacao %} · {{ x.observacao }}{% endif %}</small></td>
+      {% if aberta and not ocupado %}
+      <td><div class="linha-form sem-quebra"><input class="curto" name="quantidade_{{ x.id }}" value="{{ x.quantidade|campo if x.quantidade is not none else '' }}" size="5" inputmode="decimal"><input class="mini" name="unidade_{{ x.id }}" value="{{ x.unidade }}" size="3" title="PC = peças com medida"></div></td>
+      <td><input class="curto" name="comprimento_mm_{{ x.id }}" value="{{ x.comprimento_mm|campo if x.comprimento_mm is not none else '' }}" size="6" inputmode="decimal"></td>
+      <td><input class="curto" name="largura_mm_{{ x.id }}" value="{{ x.largura_mm|campo if x.largura_mm is not none else '' }}" size="5" inputmode="decimal"></td>
+      {% else %}
+      <td>{{ x.quantidade|qtd if x.quantidade is not none else '?' }} {{ x.unidade }}</td><td>{{ x.comprimento_mm|qtd if x.comprimento_mm else '' }}</td><td>{{ x.largura_mm|qtd if x.largura_mm else '' }}</td>
+      {% endif %}
+      <td class="num">{{ l.kg|qtd if l.kg is not none else '—' }}</td>
+      {% if x.status == 'ligado' %}
+      <td><span class="tag verde">{{ {'regra': 'pela descrição', 'ia': 'pela IA', 'manual': 'à mão'}.get(x.como, 'ligado') }}</span> {{ x.produto.nome_tecnico }}</td>
+      <td class="num">{{ l.qtd|qtd if l.qtd is not none else '?' }} <small class="mute">{{ x.produto.unidade }}</small></td>
+      <td>{% if aberta and not ocupado %}<button class="btn sec peq" name="acao" value="soltar-{{ x.id }}" title="Trocar o produto">Trocar</button> <button class="btn sec peq" name="acao" value="ignorar-{{ x.id }}" title="Não comprar/orçar">Tirar</button>{% endif %}</td>
+      {% elif x.status == 'ignorado' %}
+      <td class="mute">fora das contas</td><td></td><td>{% if aberta and not ocupado %}<button class="btn sec peq" name="acao" value="voltar-{{ x.id }}">Voltar</button>{% endif %}</td>
+      {% else %}
+      <td>{% if aberta and not ocupado %}<select name="produto_{{ x.id }}"><option value="">— escolha —</option>{% for c in sugestoes.get(x.id, []) %}<option value="{{ c.id }}" {{ 'selected' if x.produto_id == c.id }}>{{ c.nome_tecnico }} ({{ c.unidade }})</option>{% endfor %}</select>
+          {% if not sugestoes.get(x.id) %}<br><small class="mute">Nada parecido: <a href="{{ url_for('cad.produto') }}">cadastre o material</a>.</small>{% endif %}
+        {% else %}<span class="tag amarela">pendente</span>{% endif %}</td>
+      <td class="num"><small class="mute">{{ l.aviso if l.aviso and l.aviso != 'sem produto' else '' }}</small></td>
+      <td>{% if aberta and not ocupado %}<button class="btn peq" name="acao" value="ligar-{{ x.id }}">Ligar</button> <button class="btn sec peq" name="acao" value="ignorar-{{ x.id }}" formnovalidate>Tirar</button>{% endif %}</td>
+      {% endif %}
+    </tr>{% endfor %}
+  </table></div>
+  {% if aberta and not ocupado %}
+  <div class="barra-acoes mt">
+    <button class="btn sec" name="acao" value="salvar">Salvar correções</button>
+    <span class="esp"></span>
+    <button class="btn perigo" name="acao" value="excluir" formnovalidate data-confirma="Apagar esta leitura do projeto? O arquivo continua nos anexos.">Apagar leitura</button>
+  </div>
+  {% endif %}
+</form>
+
+{% if r.produtos %}
+<div class="card">
+  <h2>Material por produto <small class="mute">(soma de todas as posições, na unidade do estoque)</small></h2>
+  <div class="tabela"><table>
+    <thead><tr><th>Material</th><th>Posições</th><th class="num">Quantidade</th><th class="num">Peso (kg)</th><th class="num">Custo</th><th></th></tr></thead>
+    {% for t in r.produtos %}
+    <tr><td>{{ t.p.nome_tecnico }}</td><td><small>{{ t.posicoes|join(', ') }}</small></td>
+      <td class="num">{{ t.qtd|qtd }} <small class="mute">{{ t.p.unidade }}</small></td>
+      <td class="num">{{ t.kg|qtd if t.kg else '—' }}</td><td class="num">{{ t.custo|brl if t.custo else '—' }}</td>
+      <td>{% if t.texto_corte and t.p.comprimento_padrao %}<a class="btn sec peq" href="{{ url_for('almox.corte', produto=rotulo_produto(t.p), pecas=t.texto_corte, os=o.id) }}">Plano de corte</a>{% elif t.texto_corte %}<small class="mute">cadastre o comprimento da barra para o plano de corte</small>{% endif %}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% if aberta and not ocupado %}
+  <form method="post" class="barra-acoes mt">{{ csrf() }}<input type="hidden" name="projeto_id" value="{{ p.id }}">
+    <button class="btn" name="acao" value="orcamento" data-confirma="Levar o material do projeto para o orçamento da OS {{ o.numero }}? Linhas do mesmo produto têm a quantidade trocada pela do projeto.">Levar para o orçamento</button>
+    {% if pode_compras %}
+    <label class="check"><input type="checkbox" name="descontar" value="1" checked> só o que falta no estoque</label>
+    <button class="btn sec" name="acao" value="cotacao">Gerar cotação de compra</button>
+    {% endif %}
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+{% elif not ocupado and not situacao %}
+<div class="card"><p class="mute">Nenhum material lido neste projeto.</p></div>
+{% endif %}
+{% elif not projetos %}
+<div class="card"><p class="mute">Nenhum projeto lido nesta OS ainda.</p></div>
+{% endif %}
+{% endblock %}
