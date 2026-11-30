@@ -353,3 +353,11 @@ form.inline{display:inline-block;margin-left:6px}
 .barra-saldo.b95{width:95%}
 .barra-saldo.b100{width:100%}
 .previsao tr.detalhe td{background:transparent;padding-top:0}
+/* visita técnica */
+.linha-medida{display:grid;grid-template-columns:1fr 90px 60px auto;gap:6px;margin-bottom:6px}
+.previas{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:10px}
+.previa{display:flex;flex-direction:column;gap:4px}
+.previa img,.foto-visita{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.quadro-croqui{width:100%;aspect-ratio:3/2;border:1px solid var(--line);border-radius:8px;background:#fff;touch-action:none}
+.croqui-img{width:100%;max-width:900px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.fotos-visita{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}

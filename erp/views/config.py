@@ -181,3 +181,15 @@ def cobranca():
             flash(str(ex), "erro")
         return redirect(url_for("cfg.cobranca"))
     return render_template("cfg/cobranca.html", e=e, asaas_ligado=asaas.ligado(e))
+
+
+@bp.get("/backup")
+@login_obrigatorio("config")
+def backup():
+    from erp.services import backup as svc_backup
+    if request.args.get("baixar"):
+        arquivo, nome, _ = svc_backup.gerar(g.usuario.empresa_id, arquivos=request.args.get("arquivos") == "1")
+        from flask import send_file
+        return send_file(arquivo, mimetype="application/zip", as_attachment=True, download_name=nome)
+    e = db.session.get(Empresa, g.usuario.empresa_id)
+    return render_template("cfg/backup.html", e=e)

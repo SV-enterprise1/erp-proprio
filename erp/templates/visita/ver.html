@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Visita de {{ v.data|dt }}{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb"><a href="{{ url_for('visita.lista') }}">← Visitas</a>
+  <span class="mute">{{ v.tecnico }} · enviada em {{ v.criado_em|dt }}</span><span class="esp"></span>
+  {% if v.os %}<a class="btn sec" href="{{ url_for('almox.ver', oid=v.os.id) }}">OS {{ v.os.numero }}</a>
+    {% if g.usuario.pode('os') and v.os.cliente and not v.os.interna %}<a class="btn sec" href="{{ url_for('orc.ver', oid=v.os.id) }}#proposta">Proposta</a>{% endif %}{% endif %}
+  {% if g.usuario.pode('os') or g.usuario.pode('vendas') %}<a class="btn sec" href="{{ url_for('orc.rapido', descricao=texto) }}">Orçamento rápido por kg</a>{% endif %}
+</div>
+<div class="grade g2">
+  <div class="card"><h2>{{ v.cliente.nome if v.cliente else (v.cliente_nome or 'Cliente não informado') }}</h2>
+    {% if v.contato or v.telefone %}<p>{{ v.contato }} {{ v.telefone }}</p>{% endif %}
+    {% if v.endereco %}<p>{{ v.endereco }}</p>{% endif %}
+    {% if v.servico %}<p class="mt"><b>O que o cliente quer:</b> {{ v.servico }}</p>{% endif %}
+    {% if v.observacoes %}<p class="mt pre">{{ v.observacoes }}</p>{% endif %}
+    {% if not v.os and g.usuario.pode('os') %}
+    <div class="barra-acoes mt">
+      <form method="post">{{ csrf() }}<button class="btn" name="acao" value="criar_os">Abrir OS com esta visita</button></form>
+      <form method="post" class="barra-acoes">{{ csrf() }}<input name="os_numero" type="number" min="1" placeholder="nº da OS" aria-label="Número da OS"><button class="btn sec">Ligar a uma OS</button></form>
+    </div>{% endif %}
+  </div>
+  <div class="card"><h2>Medidas</h2>
+    {% if medidas %}<div class="tabela"><table><tbody>{% for m in medidas %}<tr><td>{{ m.descricao }}</td><td class="num">{{ m.valor }} {{ m.unidade }}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<p class="mute">Nenhuma medida.</p>{% endif %}
+  </div>
+</div>
+{% if v.croqui %}<div class="card"><h2>Croqui</h2><img class="croqui-img" src="{{ url_for('visita.croqui', vid=v.id) }}" alt="Croqui da visita"></div>{% endif %}
+{% if v.fotos %}<div class="card"><h2>Fotos</h2><div class="fotos-visita">
+  {% for f in v.fotos %}<figure><a href="{{ url_for('visita.foto', vid=v.id, fid=f.id) }}" target="_blank" rel="noopener"><img class="foto-visita" src="{{ url_for('visita.foto', vid=v.id, fid=f.id) }}" alt="{{ f.legenda or 'Foto da visita' }}"></a>{% if f.legenda %}<figcaption class="mute">{{ f.legenda }}</figcaption>{% endif %}</figure>{% endfor %}
+</div></div>{% endif %}
+{% endblock %}

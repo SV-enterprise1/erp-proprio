@@ -42,6 +42,17 @@ def ver(oid):
                     raise svc.ErroOrcamento(str(e))
                 flash("Proposta salva. Use Gerar PDF para baixar.", "ok")
                 ancora = "#proposta"
+            elif acao == "proposta_ia":
+                from erp.services import correspondencia, proposta, proposta_ia
+                try:
+                    d = proposta_ia.escrever(o, request.form.get("pedido_ia", ""))
+                    pontos = proposta_ia.aplicar(o, d)
+                except (proposta.ErroProposta, correspondencia.ErroIA) as e:
+                    raise svc.ErroOrcamento(str(e))
+                almox.registrar(o, "orcamento", "Textos da proposta escritos pela IA", autor())
+                flash("A IA escreveu a proposta: revise os textos antes de gerar o PDF ou enviar ao cliente."
+                      + (" Confirme: " + "; ".join(pontos[:6]) if pontos else ""), "ok")
+                ancora = "#proposta"
             elif acao == "link_proposta":
                 from erp.services import proposta
                 try:
@@ -109,7 +120,8 @@ def ver(oid):
                            pode_cotar=g.usuario.pode("compras"),
                            tem_material=any(i.grupo == "material" for i in o.orcamento),
                            copiar_de=None if o.taxas else svc.ultima_com_taxas(o), hoje=hoje(),
-                           edita=g.usuario.pode("os"), nomes=almox.STATUS_OS, link=_link_proposta(o))
+                           edita=g.usuario.pode("os"), nomes=almox.STATUS_OS, link=_link_proposta(o),
+                           ia_ligada=__import__("erp.services.correspondencia", fromlist=["x"]).ia_ligada())
 
 
 def _link_proposta(o):
@@ -232,7 +244,7 @@ def rapido():
     if not (g.usuario.pode("os") or g.usuario.pode("vendas")):
         flash("Seu usuário não faz orçamentos.", "erro")
         return redirect(url_for("painel.inicio"))
-    f = request.form
+    f = request.values  # a visita técnica abre esta tela já com a descrição
     descricao = " ".join((f.get("descricao") or "").split())[:3000]
     peso_txt = (f.get("peso") or "").strip()
     r = ia = erro = None

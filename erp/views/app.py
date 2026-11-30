@@ -50,8 +50,8 @@ def manifesto():
 
 @bp.get("/sw.js")
 def service_worker():
-    arquivos = [url_for("app.offline"), url_for("campo.tela")] + [url_for("static", filename=f) for f in (
-        "erp.css", "erp.js", "campo.js", "leitor.js", "vendor/zxing.min.js", "app/icone-192.png", "app/icone-512.png", "app/favicon.png", "app/apple-touch-icon.png")]
+    arquivos = [url_for("app.offline"), url_for("campo.tela"), url_for("visita.campo")] + [url_for("static", filename=f) for f in (
+        "erp.css", "erp.js", "campo.js", "visita.js", "leitor.js", "vendor/zxing.min.js", "app/icone-192.png", "app/icone-512.png", "app/favicon.png", "app/apple-touch-icon.png")]
     corpo = render_template("app/sw.js", versao=versao(), arquivos=arquivos, offline=url_for("app.offline"))
     resp = current_app.response_class(corpo, mimetype="text/javascript")
     resp.headers["Cache-Control"] = "no-cache"  # o navegador confere a versão a cada abertura

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block titulo %}Visita técnica{% endblock %}
+{% block corpo %}
+{# Página sem dados da empresa: fica guardada no aparelho e abre sem internet. As visitas ficam no aparelho
+   (IndexedDB) até serem enviadas. #}
+<div class="campo">
+  <div class="campo-topo">
+    <a href="/visitas" class="campo-voltar">← Visitas</a>
+    <h1>Visita técnica</h1>
+    <span id="conexao" class="tag">…</span>
+  </div>
+  <div id="aviso" class="flash" hidden></div>
+
+  <form id="form-visita" class="card" novalidate>
+    <label class="bloco">Cliente <input name="cliente_nome" maxlength="160" autocomplete="off" placeholder="nome do cliente ou da empresa"></label>
+    <div class="duas">
+      <label class="bloco">Contato <input name="contato" maxlength="120"></label>
+      <label class="bloco">Telefone <input name="telefone" maxlength="30" inputmode="tel"></label>
+    </div>
+    <label class="bloco">Endereço da obra <input name="endereco" maxlength="300"></label>
+    <div class="duas">
+      <label class="bloco">Data <input name="data" type="date"></label>
+      <label class="bloco">OS (se já existir) <select name="os_id" class="lista-os"><option value="">nenhuma</option></select></label>
+    </div>
+    <label class="bloco">O que o cliente quer <input name="servico" maxlength="300" placeholder="ex.: escada marinheiro com gaiola, 6 m"></label>
+
+    <h2 class="mt">Medidas</h2>
+    <div id="medidas"></div>
+    <button type="button" class="btn sec" id="mais-medida">+ Medida</button>
+
+    <h2 class="mt">Fotos</h2>
+    <input type="file" id="fotos" accept="image/*" capture="environment" multiple aria-label="Tirar ou escolher fotos">
+    <div id="previas" class="previas"></div>
+
+    <h2 class="mt">Croqui <button type="button" class="btn sec peq" id="limpar-croqui">Limpar</button></h2>
+    <canvas id="croqui" class="quadro-croqui" width="1200" height="800" aria-label="Desenhe o croqui com o dedo"></canvas>
+
+    <label class="bloco mt">Observações <textarea name="observacoes" rows="4" maxlength="8000" placeholder="acesso, altura, tipo de piso, energia no local, prazo que o cliente precisa..."></textarea></label>
+    <button class="btn grande mt">Salvar visita</button>
+  </form>
+
+  <div class="card"><h2>No aparelho <span id="n-pendentes" class="tag">0</span></h2>
+    <p class="mute">As visitas salvas ficam aqui até subirem; com internet, sobem sozinhas.</p>
+    <ul id="pendentes" class="passos"></ul>
+    <button type="button" class="btn sec" id="enviar-agora">Enviar agora</button>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='visita.js') }}"></script>
+{% endblock %}

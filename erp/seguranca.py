@@ -62,8 +62,8 @@ def ligar(app):
                 definir_empresa(u.empresa_id)
             else:
                 session.clear()
-        # /rotinas/executar não usa sessão: é chamada pelo agendador com a senha ROTINAS_TOKEN no cabeçalho
-        if request.method == "POST" and request.path != "/rotinas/executar" and not app.config.get("TESTING_SEM_CSRF"):
+        # /rotinas/* não usa sessão: é chamada pelo agendador com a senha ROTINAS_TOKEN no cabeçalho
+        if request.method == "POST" and not request.path.startswith("/rotinas/") and not app.config.get("TESTING_SEM_CSRF"):
             enviado = request.form.get("_csrf") or request.headers.get("X-CSRF")
             if not enviado or not secrets.compare_digest(enviado, session.get("csrf", "")):
                 abort(400, "Formulário expirado. Recarregue a página e tente de novo.")
