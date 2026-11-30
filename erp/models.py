@@ -126,6 +126,9 @@ class Usuario(DaEmpresa, db.Model):
     papel = db.Column(db.String(12), default="vendedor", nullable=False)
     acessos = db.Column(db.String(400), default="", nullable=False)  # vazio = o padrão do papel
     avisos_desligados = db.Column(db.String(200), default="")  # notificações que a pessoa não quer (tipos)
+    pin_hash = db.Column(db.String(255), default="")  # código rápido (4 a 6 números) para entrar num aparelho lembrado
+    pin_erros = db.Column(db.Integer, default=0, nullable=False, server_default="0")
+    pin_bloqueado_ate = db.Column(db.DateTime)
     ativo = db.Column(db.Boolean, default=True, nullable=False)
     criado_em = db.Column(db.DateTime, default=agora_utc)
     empresa = db.relationship("Empresa")
@@ -135,6 +138,13 @@ class Usuario(DaEmpresa, db.Model):
 
     def confere(self, senha):
         return check_password_hash(self.senha_hash, senha)
+
+    def definir_pin(self, pin):
+        self.pin_hash = generate_password_hash(pin) if pin else ""
+        self.pin_erros, self.pin_bloqueado_ate = 0, None
+
+    def confere_pin(self, pin):
+        return bool(self.pin_hash) and check_password_hash(self.pin_hash, pin or "")
 
     def areas(self):
         """O que o usuário pode: o padrão do papel, ou a lista escolhida para ele (o dono pode tudo)."""
@@ -1275,3 +1285,30 @@ class EstadoSistema(db.Model):
     chave = db.Column(db.String(60), primary_key=True)
     valor = db.Column(db.Text, default="")
     em = db.Column(db.DateTime, default=agora_utc)
+
+
+class AparelhoConfiavel(DaEmpresa, db.Model):
+    """Celular/computador lembrado: nele a pessoa entra só com o código rápido (o cookie guarda o token)."""
+    id = db.Column(db.Integer, primary_key=True)
+    usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash = db.Column(db.String(64), nullable=False)
+    nome = db.Column(db.String(80), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    ultimo_uso = db.Column(db.DateTime)
+    ativo = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
+    usuario = db.relationship("Usuario")
+
+
+class Auditoria(DaEmpresa, db.Model):
+    """Quem mudou o quê: valores, contas, OS, compras, notas, usuários, configurações e entradas no sistema."""
+    id = db.Column(db.Integer, primary_key=True)
+    quando = db.Column(db.DateTime, default=agora_utc, nullable=False, index=True)
+    usuario = db.Column(db.String(120), default="")
+    usuario_id = db.Column(db.Integer)
+    acao = db.Column(db.String(12), nullable=False)  # criou | alterou | excluiu | entrou | falhou
+    entidade = db.Column(db.String(40), nullable=False)
+    entidade_id = db.Column(db.Integer)
+    resumo = db.Column(db.String(300), default="")
+    mudancas = db.Column(db.Text, default="")  # JSON {campo: [antes, depois]}
+    ip = db.Column(db.String(45), default="")
+    __table_args__ = (db.Index("ix_auditoria_entidade", "entidade", "entidade_id"),)

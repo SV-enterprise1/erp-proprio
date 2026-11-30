@@ -46,13 +46,46 @@ def entrar():
         if u and u.ativo and u.confere(request.form.get("senha") or ""):
             limpar_falhas(chave)
             fazer_login(u)
+            from erp.services import auditoria
+            auditoria.evento("entrou", u, "Entrou com e-mail e senha")
             proximo = request.args.get("proximo") or ""
             return redirect(proximo if proximo.startswith("/") and not proximo.startswith("//")
                             else url_for("painel.inicio"))
         registrar_falha(chave)
+        if u:
+            from erp.services import auditoria
+            auditoria.evento("falhou", u, "Senha errada")
         flash("E-mail ou senha incorretos.", "erro")
         return render_template("auth/entrar.html", email=email), 401
-    return render_template("auth/entrar.html")
+    from erp.services import codigo
+    a = codigo.aparelho_do_cookie(request.cookies.get(codigo.COOKIE))
+    return render_template("auth/entrar.html", aparelho=a, nome_aparelho=_nome_usuario(a))
+
+
+def _nome_usuario(a):
+    if a is None:
+        return ""
+    u = db.session.execute(db.select(Usuario).filter_by(id=a.usuario_id), execution_options={"todas_empresas": True}
+                           ).scalar_one_or_none()
+    return u.nome.split()[0] if u else ""
+
+
+@bp.post("/entrar/codigo")
+def entrar_codigo():
+    from erp.services import auditoria, codigo
+    a = codigo.aparelho_do_cookie(request.cookies.get(codigo.COOKIE))
+    if a is None:
+        flash("Este aparelho não está mais lembrado: entre com e-mail e senha.", "erro")
+        return redirect(url_for("auth.entrar"))
+    try:
+        u = codigo.entrar(a, (request.form.get("codigo") or "").strip())
+    except codigo.ErroCodigo as e:
+        flash(str(e), "erro")
+        return redirect(url_for("auth.entrar"))
+    fazer_login(u)
+    auditoria.evento("entrou", u, f"Entrou com o código no aparelho {a.nome}")
+    proximo = request.args.get("proximo") or ""
+    return redirect(proximo if proximo.startswith("/") and not proximo.startswith("//") else url_for("painel.inicio"))
 
 
 def cadastro_liberado():

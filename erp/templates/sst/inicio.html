@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Segurança do trabalho{% endblock %}
 {% block conteudo %}
+{{ ajuda('sst') }}
 <div class="grade g2">
   <div class="card"><h2>A resolver</h2>
     {% if p.alertas %}<ul class="resumo-lista">{% for a in p.alertas %}

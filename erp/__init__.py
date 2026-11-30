@@ -87,6 +87,10 @@ def create_app(config=None):
         app.register_blueprint(bp)
     from erp.services import saude
     saude.ligar(app)
+    from erp.services import auditoria
+    auditoria.ligar()
+    from erp.services import passos
+    app.jinja_env.globals["ajuda"] = passos.ajuda
     from erp import rotinas
     app.register_blueprint(rotinas.bp)
 
@@ -96,6 +100,10 @@ def create_app(config=None):
     def ping():
         """Para o UptimeRobot manter o servidor acordado: não toca no banco (assim a Neon pode dormir e não gasta
         as horas do plano gratuito)."""
+        import time
+
+        from erp.services import passos
+        passos.ULTIMO_PING["em"] = time.time()
         return "ok", 200, {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store"}
 
     @app.get("/saude")

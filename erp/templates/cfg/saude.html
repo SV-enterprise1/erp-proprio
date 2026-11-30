@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Saúde do sistema{% endblock %}
 {% block conteudo %}
+{{ ajuda('saude') }}
 {% set chk = s.checagem %}
 <div class="grade g4 mb">
   <div class="kpi {{ 'alerta' if s.erros }}"><small>Erros em aberto</small><b>{{ s.erros|length }}</b><small class="mute">telas e rotinas</small></div>

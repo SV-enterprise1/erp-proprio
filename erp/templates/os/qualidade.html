@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Qualidade · OS {{ o.numero }}{% endblock %}
 {% block conteudo %}
+{{ ajuda('qualidade') }}
 {% set edita = g.usuario.pode("os") and o.status != 'cancelada' %}
 <div class="barra-acoes mb">
   <a href="{{ url_for('almox.ver', oid=o.id) }}">← OS {{ o.numero }}</a>

@@ -1,7 +1,7 @@
 """Dados da empresa e usuários."""
 from decimal import Decimal
 
-from flask import Blueprint, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
 
 from erp.models import ACESSOS, AREA_MODULO, AREAS, MODULOS, PAPEIS, Empresa, Usuario, db
 from erp.seguranca import login_obrigatorio
@@ -93,18 +93,58 @@ def usuarios():
 @bp.route("/minha-senha", methods=["GET", "POST"])
 @login_obrigatorio()
 def minha_senha():
+    from erp.models import AparelhoConfiavel
+    from erp.services import codigo
+    u = g.usuario
     if request.method == "POST":
         f = request.form
-        if not g.usuario.confere(f.get("atual") or ""):
+        acao = f.get("acao") or "senha"
+        if acao == "lembrar":
+            try:
+                valor = codigo.lembrar(u, f.get("nome") or request.user_agent.string[:60])
+                db.session.commit()
+            except codigo.ErroCodigo as e:
+                flash(str(e), "erro")
+                return redirect(url_for("cfg.minha_senha"))
+            flash("Aparelho lembrado: da próxima vez, entre só com o código.", "ok")
+            resp = redirect(url_for("cfg.minha_senha"))
+            resp.set_cookie(codigo.COOKIE, valor, max_age=codigo.DIAS * 86400, httponly=True, samesite="Lax",
+                            secure=current_app.config.get("SESSION_COOKIE_SECURE", False))
+            return resp
+        if acao == "esquecer":
+            codigo.esquecer(u, f.get("aparelho", type=int))
+            db.session.commit()
+            flash("Aparelho esquecido: nele, só com e-mail e senha.", "ok")
+            return redirect(url_for("cfg.minha_senha"))
+        if not u.confere(f.get("atual") or ""):
             flash("Senha atual incorreta.", "erro")
+        elif acao == "codigo":
+            try:
+                if f.get("tirar"):
+                    u.definir_pin("")
+                    codigo.esquecer(u)
+                    msg = "Código retirado e aparelhos esquecidos."
+                else:
+                    pin = codigo.validar_pin((f.get("codigo") or "").strip())
+                    if pin != (f.get("confirmar") or "").strip():
+                        raise codigo.ErroCodigo("Os dois códigos não são iguais.")
+                    u.definir_pin(pin)
+                    msg = "Código definido. Agora marque \"lembrar este aparelho\" nos aparelhos que você usa."
+                db.session.commit()
+                flash(msg, "ok")
+            except codigo.ErroCodigo as e:
+                flash(str(e), "erro")
+            return redirect(url_for("cfg.minha_senha"))
         elif len(f.get("nova") or "") < 8:
             flash("A nova senha precisa de pelo menos 8 caracteres.", "erro")
         else:
-            g.usuario.definir_senha(f["nova"])
+            u.definir_senha(f["nova"])
             db.session.commit()
             flash("Senha trocada.", "ok")
             return redirect(url_for("painel.inicio"))
-    return render_template("cfg/senha.html")
+    aparelhos = AparelhoConfiavel.query.filter_by(usuario_id=u.id, ativo=True).order_by(AparelhoConfiavel.id.desc()).all()
+    atual = codigo.aparelho_do_cookie(request.cookies.get(codigo.COOKIE))
+    return render_template("cfg/senha.html", aparelhos=aparelhos, atual=atual if atual and atual.usuario_id == u.id else None)
 
 
 @bp.route("/agenda", methods=["GET", "POST"])
@@ -217,3 +257,33 @@ def saude():
             flash("Marcado como resolvido.", "ok")
         return redirect(url_for("cfg.saude"))
     return render_template("cfg/saude.html", s=svc_saude.resumo(g.usuario.empresa_id))
+
+
+@bp.get("/auditoria")
+@login_obrigatorio("config")
+def auditoria():
+    from datetime import datetime, timedelta
+
+    from erp.models import Auditoria
+    from erp.services import auditoria as svc_aud
+    from erp.util import data
+    a = request.args
+    q = Auditoria.query
+    if a.get("entidade") in svc_aud.ROTULOS:
+        q = q.filter(Auditoria.entidade == a["entidade"])
+    if a.get("id", type=int):
+        q = q.filter(Auditoria.entidade_id == a.get("id", type=int))
+    if (a.get("usuario") or "").strip():
+        q = q.filter(Auditoria.usuario.ilike(f"%{a['usuario'].strip()}%"))
+    if (a.get("busca") or "").strip():
+        q = q.filter(db.or_(Auditoria.resumo.ilike(f"%{a['busca'].strip()}%"), Auditoria.mudancas.ilike(f"%{a['busca'].strip()}%")))
+    try:
+        de, ate = data(a.get("de")), data(a.get("ate"))
+    except ValueError:
+        de = ate = None
+    if de:
+        q = q.filter(Auditoria.quando >= datetime.combine(de, datetime.min.time()) + timedelta(hours=3))
+    if ate:
+        q = q.filter(Auditoria.quando < datetime.combine(ate + timedelta(days=1), datetime.min.time()) + timedelta(hours=3))
+    itens = q.order_by(Auditoria.quando.desc(), Auditoria.id.desc()).limit(300).all()
+    return render_template("cfg/auditoria.html", itens=itens, rotulos=svc_aud.ROTULOS, mudancas=svc_aud.mudancas, f=a)

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Máquinas e calibração{% endblock %}
 {% block conteudo %}
+{{ ajuda('maquinas') }}
 {% set nomes_sit = {'ok': 'em dia', 'vencendo': 'vence logo', 'vencido': 'vencido', 'sem_prazo': 'sem prazo', 'parado': 'parado'} %}
 <div class="grade g2">
   <div class="card"><h2>A resolver</h2>

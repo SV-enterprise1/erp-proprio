@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Painel{% endblock %}
 {% block conteudo %}
+{% if passos is defined and passos.faltam_essenciais %}<div class="card aviso-ia mb"><b>Primeiros passos:</b> {{ passos.faltam_essenciais|length }} configuração(ões) essencial(is) pendente(s), como "{{ passos.faltam_essenciais[0].titulo }}". <a href="{{ url_for('painel.primeiros_passos') }}">Ver o que falta</a></div>{% endif %}
 {% if (g.usuario.pode('relatorios') or g.usuario.pode('config')) and g.usuario.pode('financeiro') %}<p class="mb"><a class="btn" href="{{ url_for('painel.dono') }}">👔 Painel do dono: o mês, o caixa e o que precisa de atenção</a></p>{% endif %}
 {% if cx is defined and cx.negativo_em %}<div class="flash erro">Pelo previsto, o caixa fica negativo em <b>{{ cx.negativo_em[0]|dt }}</b> ({{ cx.negativo_em[1]|brl }}). <a href="{{ url_for('fin.fluxo') }}">Ver fluxo de caixa</a></div>{% endif %}
 

@@ -1,11 +1,34 @@
 {% extends "base.html" %}
-{% block titulo %}Trocar senha{% endblock %}
+{% block titulo %}Senha e código rápido{% endblock %}
 {% block conteudo %}
-<form method="post" class="card">{{ csrf() }}
-  <div class="campos">
-    <label>Senha atual <input type="password" name="atual" required autocomplete="current-password"></label>
-    <label>Nova senha (mín. 8) <input type="password" name="nova" minlength="8" required autocomplete="new-password"></label>
-  </div>
-  <button class="btn">Trocar</button>
-</form>
+<div class="grade g2">
+  <form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="senha">
+    <h2>Trocar a senha</h2>
+    <label class="bloco">Senha atual <input type="password" name="atual" required autocomplete="current-password"></label>
+    <label class="bloco">Nova senha (mín. 8) <input type="password" name="nova" minlength="8" required autocomplete="new-password"></label>
+    <button class="btn mt">Trocar</button>
+  </form>
+  <form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="codigo">
+    <h2>Código rápido {% if g.usuario.pin_hash %}<span class="tag verde">definido</span>{% endif %}</h2>
+    <p class="mute mb">Para o celular da oficina: entre uma vez com e-mail e senha, marque "lembrar este aparelho" e, nele, passe a entrar só com o código (4 a 6 números). 5 códigos errados bloqueiam por 15 minutos.</p>
+    <label class="bloco">Senha atual <input type="password" name="atual" required autocomplete="current-password"></label>
+    <div class="grade g2">
+      <label class="bloco">Código <input type="password" name="codigo" inputmode="numeric" pattern="[0-9]*" minlength="4" maxlength="6" autocomplete="off"></label>
+      <label class="bloco">Repita <input type="password" name="confirmar" inputmode="numeric" pattern="[0-9]*" minlength="4" maxlength="6" autocomplete="off"></label>
+    </div>
+    <div class="barra-acoes mt"><button class="btn">Salvar código</button>
+      {% if g.usuario.pin_hash %}<button class="btn sec" name="tirar" value="1" data-confirma="Tirar o código e esquecer todos os aparelhos?">Tirar o código</button>{% endif %}</div>
+  </form>
+</div>
+<div class="card"><h2>Aparelhos lembrados</h2>
+  {% if g.usuario.pin_hash and not atual %}
+  <form method="post" class="barra-acoes mb">{{ csrf() }}<input type="hidden" name="acao" value="lembrar">
+    <input name="nome" maxlength="80" placeholder="nome do aparelho (ex.: celular da oficina)" aria-label="Nome do aparelho">
+    <button class="btn">Lembrar este aparelho</button></form>
+  {% elif atual %}<p class="mb"><span class="tag verde">este aparelho está lembrado</span></p>
+  {% else %}<p class="mute mb">Defina o código acima para poder lembrar aparelhos.</p>{% endif %}
+  {% if aparelhos %}<ul class="resumo-lista">{% for a in aparelhos %}<li>{{ a.nome }} <small class="mute">desde {{ a.criado_em|dt }}{% if a.ultimo_uso %} · último uso {{ a.ultimo_uso|dt('%d/%m %H:%M') }}{% endif %}</small>
+    <form method="post" class="inline">{{ csrf() }}<input type="hidden" name="acao" value="esquecer"><input type="hidden" name="aparelho" value="{{ a.id }}"><button class="btn sec peq">Esquecer</button></form></li>{% endfor %}</ul>
+  {% else %}<p class="mute">Nenhum.</p>{% endif %}
+</div>
 {% endblock %}

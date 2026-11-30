@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}NFS-e (serviço){% endblock %}
 {% block conteudo %}
+{{ ajuda('nfse') }}
 <div class="barra-acoes mb">
   <span class="tag {{ 'verde' if c.nfse_ambiente == 1 else '' }}">{{ ambientes[c.nfse_ambiente] }}</span>
   <span class="esp"></span>

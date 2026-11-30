@@ -5,11 +5,20 @@
   <h1>Entrar no ERP</h1>
   <p class="mute">Gestão de vendas, estoque, compras e financeiro.</p>
   {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+  {% if aparelho %}
+  <form method="post" action="{{ url_for('auth.entrar_codigo', proximo=request.args.get('proximo')) }}" class="mb">{{ csrf() }}
+    <p class="mb">Olá, <b>{{ nome_aparelho }}</b>! Digite o seu código.</p>
+    <label>Código <input type="password" name="codigo" inputmode="numeric" pattern="[0-9]*" maxlength="6" required autofocus autocomplete="off"></label>
+    <button class="btn grande">Entrar</button>
+  </form>
+  <details><summary>Entrar com e-mail e senha</summary>
+  {% endif %}
   <form method="post">{{ csrf() }}
-    <label>E-mail <input type="email" name="email" value="{{ email or '' }}" required autofocus autocomplete="username"></label>
+    <label>E-mail <input type="email" name="email" value="{{ email or '' }}" required {{ '' if aparelho else 'autofocus' }} autocomplete="username"></label>
     <label>Senha <input type="password" name="senha" required autocomplete="current-password"></label>
     <button class="btn grande">Entrar</button>
   </form>
+  {% if aparelho %}</details>{% endif %}
   {% if cadastro_liberado() %}<p class="mute mt">Nova empresa? <a href="{{ url_for('auth.criar_conta') }}">Criar conta</a></p>{% endif %}
 </div></div>
 {% endblock %}

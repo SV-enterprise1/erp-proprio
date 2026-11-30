@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Lançar conta pela foto{% endblock %}
 {% block conteudo %}
+{{ ajuda('ler_conta') }}
 <form method="post" enctype="multipart/form-data" class="card">{{ csrf() }}
   <h2>Boleto, nota ou recibo</h2>
   <p class="mute mb">Tire a foto ou escolha o PDF (até 5 de uma vez). {% if ia_ligada %}A IA lê fornecedor, valor, vencimento, parcelas e a linha digitável; o boleto é conferido pelos dígitos do código de barras. Você confere antes de lançar.{% else %}<b>IA desligada:</b> configure a chave da Anthropic para a leitura automática.{% endif %}</p>

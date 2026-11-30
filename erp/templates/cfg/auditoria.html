@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Histórico de alterações{% endblock %}
+{% block conteudo %}
+{{ ajuda('auditoria') }}
+<form method="get" class="card barra-acoes">
+  <label>O quê <select name="entidade"><option value="">tudo</option>{% for k, v in rotulos.items() %}<option value="{{ k }}" {{ 'selected' if f.get('entidade') == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Quem <input name="usuario" value="{{ f.get('usuario', '') }}" size="12"></label>
+  <label>Procurar <input name="busca" value="{{ f.get('busca', '') }}" size="14" placeholder="ex.: OS 12, aluguel"></label>
+  <label>De <input type="date" name="de" value="{{ f.get('de', '') }}"></label>
+  <label>Até <input type="date" name="ate" value="{{ f.get('ate', '') }}"></label>
+  {% if f.get('id') %}<input type="hidden" name="id" value="{{ f.get('id') }}">{% endif %}
+  <button class="btn sec">Filtrar</button>
+</form>
+<div class="card">
+  <div class="tabela"><table><thead><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Mudou</th></tr></thead><tbody>
+  {% for x in itens %}{% set m = mudancas(x) %}
+    <tr class="{{ 'linha-alerta' if x.acao in ('excluiu', 'falhou') }}"><td>{{ x.quando|dt('%d/%m/%Y %H:%M') }}</td><td>{{ x.usuario }}{% if x.ip %}<br><small class="mute">{{ x.ip }}</small>{% endif %}</td>
+      <td><b>{{ x.acao }}</b> · {{ x.resumo }}</td>
+      <td>{% for campo, par in m.items() %}<div><small>{{ campo }}:</small> {% if par[0] %}<span class="mute">{{ par[0] }}</span> → {% endif %}{{ par[1] or '(vazio)' }}</div>{% endfor %}</td></tr>
+  {% else %}<tr><td colspan="4" class="mute">Nada encontrado.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if itens|length == 300 %}<p class="mute mt">Mostrando as 300 mais recentes: use os filtros para ver mais antigas.</p>{% endif %}
+</div>
+{% endblock %}
