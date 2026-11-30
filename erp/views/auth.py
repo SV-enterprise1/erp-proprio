@@ -1,7 +1,7 @@
 from flask import Blueprint, current_app, flash, g, redirect, render_template, request, session, url_for
 
 from erp.models import Empresa, Usuario, db
-from erp.seguranca import bloqueado, entrar as fazer_login, limpar_falhas, registrar_falha
+from erp.seguranca import bloqueado, destino_seguro, entrar as fazer_login, limpar_falhas, registrar_falha
 from erp.tenant import usar_empresa
 
 bp = Blueprint("auth", __name__)
@@ -48,9 +48,7 @@ def entrar():
             fazer_login(u)
             from erp.services import auditoria
             auditoria.evento("entrou", u, "Entrou com e-mail e senha")
-            proximo = request.args.get("proximo") or ""
-            return redirect(proximo if proximo.startswith("/") and not proximo.startswith("//")
-                            else url_for("painel.inicio"))
+            return redirect(destino_seguro(request.args.get("proximo"), url_for("painel.inicio")))
         registrar_falha(chave)
         if u:
             from erp.services import auditoria
@@ -84,8 +82,7 @@ def entrar_codigo():
         return redirect(url_for("auth.entrar"))
     fazer_login(u)
     auditoria.evento("entrou", u, f"Entrou com o código no aparelho {a.nome}")
-    proximo = request.args.get("proximo") or ""
-    return redirect(proximo if proximo.startswith("/") and not proximo.startswith("//") else url_for("painel.inicio"))
+    return redirect(destino_seguro(request.args.get("proximo"), url_for("painel.inicio")))
 
 
 def cadastro_liberado():

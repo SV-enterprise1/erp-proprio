@@ -243,12 +243,11 @@ def saude():
     if request.method == "POST":
         acao = request.form.get("acao")
         if acao == "checar":
-            r = svc_saude.checar()
+            r = svc_saude.checar(empresa_id=g.usuario.empresa_id)
             flash(f"Checagem: {r['total']} tela(s) abertas, " + ("nenhuma com erro." if r["ok"] else
                   f"{len(r['falhas'])} com erro."), "ok" if r["ok"] else "erro")
         elif acao in ("resolver", "resolver_todos"):
-            q = ErroSistema.query.filter(db.or_(ErroSistema.empresa_id == g.usuario.empresa_id,
-                                                ErroSistema.empresa_id.is_(None)), ErroSistema.resolvido.is_(False))
+            q = ErroSistema.query.filter(ErroSistema.empresa_id == g.usuario.empresa_id, ErroSistema.resolvido.is_(False))
             if acao == "resolver":
                 q = q.filter(ErroSistema.id == (request.form.get("erro", type=int) or 0))
             for e in q.all():

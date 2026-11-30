@@ -145,9 +145,12 @@ def executar():
     linhas = banco() + agenda() + cobrancas() + regua() + notificacoes()
     ok = not any("ERRO" in l for l in linhas)
     from erp.services import saude
+    nomes = {n: i for i, n in db.session.execute(db.select(Empresa.id, Empresa.nome),
+                                                     execution_options={"todas_empresas": True})}
     for l in linhas:
-        if "ERRO" in l:
-            saude.registrar_erro(RuntimeError(l), "rotinas de hora em hora", "POST")
+        if "ERRO" in l:  # o erro fica com a empresa da linha ("Nome: ..."); sem empresa, ninguém vê na tela
+            eid = next((i for n, i in nomes.items() if n and l.startswith(f"{n}:")), None)
+            saude.registrar_erro(RuntimeError(l), "rotinas de hora em hora", "POST", empresa_id=eid)
     saude.guardar_estado("rotinas", {"ok": ok, "resultado": linhas})
     db.session.commit()
     return jsonify(ok=ok, resultado=linhas)
