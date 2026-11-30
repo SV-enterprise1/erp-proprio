@@ -11,7 +11,7 @@
   </form>
   {% elif not fornecedores %}<p class="mb"><a href="{{ url_for('cad.fornecedor') }}">Cadastre um fornecedor</a> para fazer pedidos de compra.</p>{% endif %}
   <div class="abas">
-    {% for k, v in [("abertas", "Em aberto"), ("recebida", "Recebidas"), ("cancelada", "Canceladas"), ("todas", "Todas")] %}
+    {% for k, v in [("abertas", "Em aberto"), ("atrasada", "Atrasadas"), ("recebida", "Recebidas"), ("cancelada", "Canceladas"), ("todas", "Todas")] %}
     <a href="?status={{ k }}" class="{{ 'on' if status == k }}">{{ v }}</a>{% endfor %}
   </div>
   <div class="tabela"><table>

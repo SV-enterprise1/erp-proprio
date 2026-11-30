@@ -314,6 +314,21 @@ Em **Financeiro → Régua de cobrança**: lembretes ao cliente antes e depois d
 acompanhamento da obra. Quem tem e-mail recebe sozinho a partir das 8h (precisa do SMTP); quem não tem aparece na
 lista do dia com o botão do WhatsApp com a mensagem pronta. Cada lembrete sai uma vez só; dá para pausar um cliente.
 
+### Previsão de caixa (13 semanas)
+
+Em **Financeiro → Previsão de caixa**: saldo de hoje (das contas bancárias pelo último extrato, ou informado à mão)
+mais o que vai entrar (parcelas, vencidas em atraso, OS a faturar e, se quiser, propostas pela taxa de aprovação)
+menos o que vai sair (contas, pedidos de compra enviados pela condição de pagamento e despesas fixas ainda não
+lançadas, pela média dos 3 últimos meses). Mostra a primeira semana abaixo do mínimo (ou negativa) e o que fazer
+antes: cobrar vencidas, negociar os maiores pagamentos, faturar OS. Toda segunda, se houver aperto, aviso no celular.
+
+### Portal do fornecedor (pedido de compra)
+
+No pedido de compra enviado, **Mandar o link pelo WhatsApp**: o fornecedor abre o pedido sem login, confirma o prazo
+de entrega, manda o XML da nota (cai em Notas de fornecedores, já ligado ao pedido; nota de outro CNPJ é recusada) e
+os certificados da usina de cada material (entram na rastreabilidade). Compras recebe aviso; pedido que passa do
+prazo vira aviso de manhã, aparece em **Compras → Atrasadas** e na OS.
+
 ### Rastreabilidade do material (certificados da usina)
 
 Em **Estoque → Certificados de material**: cadastre o certificado de cada corrida/lote que chega (norma, usina,

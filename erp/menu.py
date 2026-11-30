@@ -96,6 +96,8 @@ SECOES = [
          _o("Contas a pagar", "Pagamentos a fazer", "fin.inicio", "⬆️", lambda u: u.pode("financeiro"),
             args={"tipo": "pagar"}, telas=(_pagar,)),
          _o("Fluxo de caixa", "Entradas e saídas previstas", "fin.fluxo", "🌊", lambda u: u.pode("financeiro")),
+         _o("Previsão de caixa", "13 semanas à frente, com aviso de aperto e o que fazer", "fin.previsao", "🔮",
+            lambda u: u.pode("financeiro")),
          _o("Régua de cobrança", "Lembretes antes e depois do vencimento", "fin.regua", "🔔",
             lambda u: u.pode("financeiro")),
          _o("Resumo da semana", "OS, margem, caixa, propostas e compras numa página", "rel.resumo_semanal", "🗞️",

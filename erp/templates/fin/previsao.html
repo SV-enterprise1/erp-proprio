@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titulo %}Previsão de caixa{% endblock %}
+{% block conteudo %}
+{% set ruim = r.primeiro_ruim %}
+<div class="grade g4 mb">
+  <div class="kpi"><small>Saldo hoje</small><b>{{ r.saldo_hoje|brl }}</b><small class="mute">{{ r.origem }}</small></div>
+  <div class="kpi {{ 'alerta' if r.menor.final < r.minimo }}"><small>Menor saldo previsto</small><b>{{ r.menor.final|brl }}</b><small class="mute">semana de {{ r.menor.de|dt }}</small></div>
+  <div class="kpi"><small>Saldo em 13 semanas</small><b>{{ r.semanas[-1].final|brl }}</b></div>
+  <div class="kpi"><small>Mínimo desejado</small><b>{{ r.minimo|brl }}</b></div>
+</div>
+{% if ruim %}
+<div class="card alerta-caixa"><h2>Atenção: o caixa fica {{ 'negativo' if ruim.final < 0 else 'abaixo do mínimo' }} na semana de {{ ruim.de|dt }} ({{ ruim.final|brl }})</h2>
+  {% if r.sugestoes %}<p class="mb">O que dá para fazer antes:</p>
+  <ul class="resumo-lista">{% for s in r.sugestoes %}<li>{% if s.link %}<a href="{{ s.link }}">{{ s.texto }}</a>{% else %}{{ s.texto }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% else %}<div class="card"><p>Sem aperto previsto nas próximas 13 semanas.</p></div>{% endif %}
+
+<form method="get" class="card barra-acoes">
+  <label class="check"><input type="checkbox" name="vencidas" value="1" {{ 'checked' if f.vencidas }}> Contar as vencidas a receber (daqui a 2 semanas)</label>
+  <input type="hidden" name="vencidas" value="0">
+  <label class="check"><input type="checkbox" name="a_faturar" value="1" {{ 'checked' if f.a_faturar }}> OS a faturar</label>
+  <input type="hidden" name="a_faturar" value="0">
+  <label class="check"><input type="checkbox" name="propostas" value="1" {{ 'checked' if f.propostas }}> Propostas aguardando (pela taxa de aprovação)</label>
+  <button class="btn sec">Recalcular</button>
+</form>
+
+<div class="card">
+  <div class="tabela"><table class="previsao"><thead><tr><th>Semana</th><th>Entra</th><th>Sai</th><th>Saldo no fim</th><th></th></tr></thead><tbody>
+  {% for s in r.semanas %}
+    <tr class="{{ 'linha-alerta' if s.ruim }}"><td>{{ s.de|dt('%d/%m') }} a {{ s.ate|dt('%d/%m') }}</td><td class="num">{{ s.entrou|brl }}</td><td class="num">{{ s.saiu|brl }}</td>
+      <td class="num"><b>{{ s.final|brl }}</b></td>
+      <td class="barra-celula"><span class="barra-saldo {{ 'neg' if s.final < 0 else 'pos' }} b{{ (s.barra // 5) * 5 }}"></span></td></tr>
+    {% if s.entradas or s.saidas %}<tr class="detalhe"><td colspan="5"><details><summary>ver lançamentos</summary>
+      <div class="grade g2">
+        <ul class="passos">{% for x in s.entradas %}<li>+ {{ x.valor|brl }} · {{ x.data|dt('%d/%m') }} · {% if x.link %}<a href="{{ x.link }}">{{ x.rotulo }}</a>{% else %}{{ x.rotulo }}{% endif %}</li>{% endfor %}</ul>
+        <ul class="passos">{% for x in s.saidas %}<li>− {{ x.valor|brl }} · {{ x.data|dt('%d/%m') }} · {% if x.link %}<a href="{{ x.link }}">{{ x.rotulo }}</a>{% else %}{{ x.rotulo }}{% endif %}</li>{% endfor %}</ul>
+      </div></details></td></tr>{% endif %}
+  {% endfor %}
+  </tbody></table></div>
+</div>
+
+<form method="post" class="card">{{ csrf() }}<h2>Saldo e mínimo</h2>
+  <div class="grade g3">
+    {% if not tem_banco %}<label class="bloco">Saldo em conta hoje (todas as contas) <input name="saldo" inputmode="decimal" placeholder="{{ e.caixa_saldo|campo if e.caixa_saldo is not none else 'ex.: 25.000,00' }}"></label>{% endif %}
+    <label class="bloco">Avisar abaixo de (R$) <input name="minimo" inputmode="decimal" value="{{ e.caixa_minimo|campo if e.caixa_minimo is not none else '' }}" placeholder="vazio = abaixo de zero"></label>
+  </div>
+  <p class="mute mt">{% if tem_banco %}O saldo vem das contas bancárias (último extrato), mais o que foi pago e recebido depois.{% else %}Sem extrato importado: informe o saldo de hoje; o sistema soma o que for pago e recebido depois.{% endif %}
+    Também entram: pedidos de compra enviados (pela condição de pagamento) e despesas fixas ainda não lançadas no mês (média dos 3 últimos meses). Toda segunda, se houver aperto, vai um aviso no celular.</p>
+  <button class="btn mt">Salvar</button>
+</form>
+{% endblock %}

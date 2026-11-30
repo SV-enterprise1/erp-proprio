@@ -59,6 +59,9 @@ class Empresa(db.Model):
     regua_ligada = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())  # lembretes de cobrança automáticos
     regua_dias = db.Column(db.String(40), default="-3,0,3,10")  # dias em relação ao vencimento
     inspecao_modelo = db.Column(db.Text, default="")  # checklist de qualidade ("Etapa: item" por linha)
+    caixa_minimo = db.Column(db.Numeric(14, 2))  # previsão de caixa: avisa abaixo deste saldo (vazio = abaixo de zero)
+    caixa_saldo = db.Column(db.Numeric(14, 2))  # saldo informado à mão (quando não há conta bancária com saldo)
+    caixa_saldo_em = db.Column(db.Date)
     criada_em = db.Column(db.DateTime, default=agora_utc)
 
     def tem(self, modulo):
@@ -350,6 +353,12 @@ class Compra(DaEmpresa, db.Model):
     os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), index=True)  # toda compra é de uma OS
     observacoes = db.Column(db.Text, default="")
     autor = db.Column(db.String(120), default="")
+    # portal do fornecedor: link sem login para confirmar o prazo e mandar nota e certificados
+    token = db.Column(db.String(48), unique=True)
+    aberto_em = db.Column(db.DateTime)  # primeira vez que o fornecedor abriu o link
+    prazo_confirmado = db.Column(db.Date)  # data de entrega que o fornecedor confirmou
+    confirmado_em = db.Column(db.DateTime)
+    fornecedor_obs = db.Column(db.String(500), default="")
     fornecedor = db.relationship("Fornecedor")
     os = db.relationship("OrdemServico")
     itens = db.relationship("CompraItem", cascade="all, delete-orphan", order_by="CompraItem.id", back_populates="compra")
@@ -1123,6 +1132,7 @@ class CertificadoMaterial(DaEmpresa, db.Model):
     """Certificado de qualidade da usina (corrida/lote) de um material: liga a nota de entrada às OS que o usaram."""
     id = db.Column(db.Integer, primary_key=True)
     produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"), nullable=False, index=True)
+    compra_id = db.Column(db.Integer, db.ForeignKey("compra.id", ondelete="SET NULL"), index=True)  # veio pelo portal
     fornecedor_id = db.Column(db.Integer, db.ForeignKey("fornecedor.id"), index=True)
     nota = db.Column(db.String(60), default="")  # nº da nota fiscal de entrada
     corrida = db.Column(db.String(60), nullable=False)  # corrida / lote / heat number

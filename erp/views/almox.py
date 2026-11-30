@@ -120,7 +120,7 @@ def ver(oid):
     from erp.services import anexos
     from erp.services import qualidade
     return render_template("os/ver.html", o=o, r=almox.resumo_os(o), diario=almox.diario(o), nomes=almox.STATUS_OS,
-                           qual=qualidade.resumo(o), notas_servico=_notas_servico(o),
+                           qual=qualidade.resumo(o), notas_servico=_notas_servico(o), fat_hoje=hoje(),
                            fat=fat, tamanho=anexos.tamanho_legivel, pode_excluir_anexo=anexos.pode_excluir,
                            reservas=almox.reservas_da_os(o), rotulo_produto=_rotulo,
                            produtos=Produto.query.filter(Produto.ativo.is_(True)).order_by(Produto.nome).limit(2000).all()

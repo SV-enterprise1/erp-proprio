@@ -29,6 +29,10 @@ def lista():
     q = Compra.query
     if status == "abertas":
         q = q.filter(Compra.status.in_(svc.ABERTAS))
+    elif status == "atrasada":
+        from erp.services import portal_fornecedor as pf
+        ids = [c.id for c in pf.atrasados()]
+        q = q.filter(Compra.id.in_(ids or [0]))
     elif status in svc.STATUS:
         q = q.filter_by(status=status)
     return render_template("compras/lista.html", compras=q.order_by(Compra.id.desc()).limit(300).all(),
@@ -125,12 +129,23 @@ def ver(cid):
             if ok:
                 db.session.commit()
             flash(msg, "ok" if ok else "erro")
+        elif acao == "link":
+            from erp.services import portal_fornecedor as pf
+            if c.status != "enviada":
+                flash("Envie o pedido primeiro.", "erro")
+            else:
+                url = pf.link(c)
+                db.session.commit()
+                return redirect(pf.whatsapp(c, url))
         elif acao == "cancelar":
             c.status = "cancelada"
             db.session.commit()
             flash("Compra cancelada.", "ok")
         return redirect(url_for("compras.ver", cid=c.id))
+    from erp.services import portal_fornecedor as pf
     return render_template("compras/ver.html", c=c, t=svc.totais(c), nomes=svc.STATUS,
+                           atrasado=pf.atrasado(c), certs=pf.certificados(c), nota_forn=pf.nota(c),
+                           link_fornecedor=url_for("fornecedor.pedido", token=c.token, _external=True) if c.token else "",
                            texto=svc.texto_para_fornecedor(c), aberta=c.status in svc.ABERTAS and g.usuario.pode("compras"),
                            abertas=almox.abertas(),
                            tr=svc.totais(c, recebido=True) if c.status == "recebida" else None)

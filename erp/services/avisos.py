@@ -24,6 +24,9 @@ TIPOS = {
     "contas_dia": ("Contas vencendo hoje e vencidas (de manhã)", ("financeiro",)),
     "sst": ("Treinamentos (NR) e trocas de EPI vencendo (segunda de manhã)", ("os", "almoxarifado")),
     "manutencao": ("Manutenção e calibração vencendo (segunda de manhã)", ("os", "almoxarifado")),
+    "caixa": ("Previsão de caixa apertada nas próximas semanas (segunda de manhã)", ("financeiro",)),
+    "pedido_atrasado": ("Pedido de compra atrasado (de manhã)", ("compras",)),
+    "fornecedor_pedido": ("Fornecedor confirmou prazo ou mandou nota/certificado", ("compras",)),
 }
 HORA_ROTINA = 7  # avisos do dia a partir das 7h (Brasília)
 
@@ -179,6 +182,13 @@ def rotina(agora_brasilia=None):
         n = avisar("contas_dia", "Contas do dia", "; ".join(partes) + ".", "/financeiro/alertas", "contas-dia",
                    chave=f"contas_dia:{d.isoformat()}")
         linhas.append(f"contas: {'; '.join(partes)} ({n} aparelho(s))")
+    from erp.services import portal_fornecedor
+    atrasados = portal_fornecedor.atrasados(d)
+    if atrasados:
+        nomes = ", ".join(f"#{c.numero} {c.fornecedor.nome}" for c in atrasados[:5]) + ("…" if len(atrasados) > 5 else "")
+        n = avisar("pedido_atrasado", f"{len(atrasados)} pedido(s) de compra atrasado(s)", f"Passaram do prazo: {nomes}.",
+                   "/compras/?status=atrasada", "pedidos-atrasados", chave=f"pedido_atrasado:{d.isoformat()}")
+        linhas.append(f"pedidos atrasados: {len(atrasados)} ({n} aparelho(s))")
     if d.weekday() == 0:
         from erp.services import sst
         titulo, texto = sst.texto_aviso(d)
@@ -190,4 +200,9 @@ def rotina(agora_brasilia=None):
         if titulo:
             n = avisar("manutencao", titulo, texto, "/maquinas", "manutencao", chave=f"manutencao:{d.isoformat()}")
             linhas.append(f"máquinas: {titulo} ({n} aparelho(s))")
+        from erp.services import previsao_caixa
+        titulo, texto = previsao_caixa.texto_aviso(d)
+        if titulo:
+            n = avisar("caixa", titulo, texto, "/financeiro/previsao", "caixa", chave=f"caixa:{d.isoformat()}")
+            linhas.append(f"caixa: {titulo} ({n} aparelho(s))")
     return linhas
