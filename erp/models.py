@@ -441,6 +441,16 @@ class ConfigFiscal(DaEmpresa, db.Model):
     csc_1 = db.Column(db.Text, default="")  # o código, cifrado com a SECRET_KEY
     csc_id_2 = db.Column(db.String(6), default="")  # em homologação
     csc_2 = db.Column(db.Text, default="")
+    # NFS-e (padrão nacional, Sefin Nacional): ambiente, série e numeração da DPS e o serviço padrão
+    nfse_ambiente = db.Column(db.Integer, default=2, nullable=False, server_default="2")  # 1 produção | 2 produção restrita
+    nfse_serie = db.Column(db.String(5), default="1")
+    nfse_proximo_1 = db.Column(db.Integer, default=1, nullable=False, server_default="1")
+    nfse_proximo_2 = db.Column(db.Integer, default=1, nullable=False, server_default="1")
+    nfse_ctribnac = db.Column(db.String(6), default="")  # código de tributação nacional (item da LC 116, 6 dígitos)
+    nfse_ctribmun = db.Column(db.String(3), default="")  # código de tributação municipal (opcional)
+    nfse_aliquota = db.Column(db.Numeric(5, 2))  # alíquota do ISS (vazio = a do município)
+    nfse_ptottrib_sn = db.Column(db.Numeric(5, 2))  # Simples: % aproximado de tributos (opcional)
+    nfse_descricao = db.Column(db.Text, default="")  # texto padrão da descrição do serviço
     # contingência offline da NFC-e: automática quando a SEFAZ não responde, ou ligada à mão (SEFAZ fora do ar)
     nfce_contingencia_auto = db.Column(db.Boolean, default=True, nullable=False)
     nfce_offline = db.Column(db.Boolean, default=False, nullable=False)
@@ -1077,3 +1087,32 @@ class Treinamento(DaEmpresa, db.Model):
     arquivo = db.deferred(db.Column(db.LargeBinary))
     criado_em = db.Column(db.DateTime, default=agora_utc)
     colaborador = db.relationship("Colaborador")
+
+
+class NotaServico(DaEmpresa, db.Model):
+    """NFS-e no padrão nacional: a DPS enviada e a nota devolvida pela Sefin Nacional."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), index=True)
+    cliente_id = db.Column(db.Integer, db.ForeignKey("cliente.id"), index=True)
+    ambiente = db.Column(db.Integer, nullable=False)
+    serie = db.Column(db.String(5), nullable=False)
+    numero_dps = db.Column(db.Integer, nullable=False)
+    status = db.Column(db.String(12), default="rejeitada")  # autorizada | rejeitada | cancelada | erro
+    chave = db.Column(db.String(50), default="")
+    numero = db.Column(db.String(20), default="")  # número da NFS-e
+    valor = db.Column(db.Numeric(12, 2), nullable=False)
+    aliquota = db.Column(db.Numeric(5, 2))
+    iss_retido = db.Column(db.Boolean, default=False, nullable=False)
+    ctribnac = db.Column(db.String(6), default="")
+    local_prestacao = db.Column(db.String(7), default="")
+    descricao = db.Column(db.Text, default="")
+    competencia = db.Column(db.Date)
+    xml_dps = db.Column(db.Text, default="")
+    xml_nfse = db.Column(db.Text, default="")
+    mensagem = db.Column(db.Text, default="")
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    cancelada_em = db.Column(db.DateTime)
+    os = db.relationship("OrdemServico")
+    cliente = db.relationship("Cliente")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "ambiente", "serie", "numero_dps"),)

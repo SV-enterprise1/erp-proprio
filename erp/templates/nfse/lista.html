@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}NFS-e (serviço){% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb">
+  <span class="tag {{ 'verde' if c.nfse_ambiente == 1 else '' }}">{{ ambientes[c.nfse_ambiente] }}</span>
+  <span class="esp"></span>
+  <a class="btn sec" href="{{ url_for('nfse.config') }}">Configuração</a>
+  {% if not falta %}<a class="btn" href="{{ url_for('nfse.nova') }}">Emitir NFS-e avulsa</a>{% endif %}
+</div>
+{% if falta %}<div class="card"><p class="flash erro">Para emitir, falta: {{ falta|join(', ') }}. Veja em <a href="{{ url_for('nfse.config') }}">Configuração</a>{% if 'certificado A1' in falta %} e no <a href="{{ url_for('fiscal.config') }}">certificado</a>{% endif %}.</p></div>{% endif %}
+<div class="card">
+  <p class="mute mb">Para emitir da OS: no faturamento da OS, use "Emitir NFS-e".</p>
+  <div class="tabela"><table><thead><tr><th>Nota</th><th>Data</th><th>Tomador</th><th>OS</th><th>Valor</th><th>Situação</th></tr></thead><tbody>
+  {% for n in notas %}<tr><td><a href="{{ url_for('nfse.ver', nid=n.id) }}">{{ n.numero or ('DPS ' ~ n.serie ~ '/' ~ n.numero_dps) }}</a>{% if n.ambiente == 2 %} <small class="mute">teste</small>{% endif %}</td>
+    <td>{{ n.criado_em|dt }}</td><td>{{ n.cliente.nome if n.cliente else '' }}</td><td>{% if n.os %}<a href="{{ url_for('almox.ver', oid=n.os.id) }}">OS {{ n.os.numero }}</a>{% endif %}</td>
+    <td>{{ n.valor|brl }}</td><td><span class="tag {{ 'verde' if n.status == 'autorizada' else ('verm' if n.status in ('rejeitada', 'erro') else '') }}">{{ n.status }}</span></td></tr>
+  {% else %}<tr><td colspan="6" class="mute">Nenhuma NFS-e ainda.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Emitir NFS-e{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb">{% if o %}<a href="{{ url_for('almox.ver', oid=o.id) }}#faturamento">← OS {{ o.numero }}</a>{% else %}<a href="{{ url_for('nfse.lista') }}">← NFS-e</a>{% endif %}
+  <span class="tag {{ 'verde' if c.nfse_ambiente == 1 else '' }}">{{ ambientes[c.nfse_ambiente] }}</span></div>
+{% if falta %}<div class="card"><p class="flash erro">Para emitir, falta: {{ falta|join(', ') }}. <a href="{{ url_for('nfse.config') }}">Configurar</a></p></div>
+{% else %}
+<form method="post" class="card">{{ csrf() }}{% if o %}<input type="hidden" name="os" value="{{ o.id }}">{% endif %}
+  {% if o %}<p class="mb"><b>Tomador:</b> {{ o.cliente.nome if o.cliente else 'OS sem cliente' }}{% if o.cliente and not o.cliente.documento %} <span class="flash erro">cadastre o CPF/CNPJ do cliente</span>{% endif %}</p>
+  {% else %}<label class="bloco">Tomador <select name="cliente_id" required><option value="">Escolha o cliente</option>{% for cl in clientes %}<option value="{{ cl.id }}">{{ cl.nome }}</option>{% endfor %}</select></label>{% endif %}
+  <label class="bloco">Descrição do serviço <textarea name="descricao" rows="4" required maxlength="2000">{{ descricao }}</textarea></label>
+  <div class="grade g3">
+    <label class="bloco">Valor do serviço <input name="valor" value="{{ valor|campo if valor else '' }}" inputmode="decimal" required></label>
+    <label class="bloco">Código de tributação nacional <input name="ctribnac" value="{{ c.nfse_ctribnac }}" list="servicos" inputmode="numeric"></label>
+    <datalist id="servicos">{% for k, v in servicos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</datalist>
+    <label class="bloco">Alíquota do ISS % <input name="aliquota" value="{{ c.nfse_aliquota|campo if c.nfse_aliquota is not none else '' }}" inputmode="decimal" placeholder="vazio = a do município"></label>
+    <label class="bloco">Município da prestação (IBGE) <input name="local" value="{{ o.cliente.cod_municipio if o and o.cliente and o.cliente.cod_municipio else '' }}" inputmode="numeric" placeholder="vazio = o da empresa"></label>
+    <label class="bloco">Competência <input name="competencia" type="date" value="{{ hoje.isoformat() }}"></label>
+  </div>
+  <label class="check mt"><input type="checkbox" name="retido" value="1"> ISS retido pelo tomador</label>
+  <button class="btn mt" data-confirma="Emitir a NFS-e em {{ ambientes[c.nfse_ambiente] }}?">Emitir NFS-e</button>
+</form>
+{% endif %}
+{% endblock %}

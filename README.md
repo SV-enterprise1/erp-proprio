@@ -291,6 +291,22 @@ Em **Configurações → Cobrança (PIX e boleto)**:
 Na OS (faturamento) e no contas a receber, o link **Cobrar** abre a tela da parcela (QR, copia e cola, WhatsApp).
 No **portal do cliente** (link de acompanhamento da obra) aparece a seção **Pagamentos** com as parcelas em aberto.
 
+### NFS-e (nota de serviço, padrão nacional)
+
+Em **Nota fiscal → NFS-e (serviço)**: emissão pelo emissor nacional (Sefin Nacional), com o mesmo certificado A1 da
+NF-e. A DPS é montada, assinada e enviada (gzip + base64, TLS mútuo com o certificado); a resposta traz a chave de
+acesso e o número da NFS-e. DANFSe (PDF) e cancelamento (evento 101101) na tela da nota. Da OS: **Faturamento →
+Emitir NFS-e** (valor e descrição já preenchidos). Configure o código de tributação nacional (ex.: 070201), a
+alíquota (ou deixe a do município) e comece em **produção restrita** (teste). O município precisa usar o emissor
+nacional e a empresa precisa estar habilitada no cadastro nacional.
+
+### DRE mês a mês e ponto de equilíbrio
+
+Em **Financeiro → DRE mês a mês**: receita (OS encerradas no mês, vendas da loja, outras receitas), impostos,
+custos diretos (material e terceiros das OS, custo das mercadorias), margem de contribuição, despesas por categoria e
+resultado, com média e planilha. Ponto de equilíbrio = despesas médias ÷ margem de contribuição (últimos 3 meses
+fechados). A mão de obra entra pelos salários (despesas), não pelas horas apontadas.
+
 ### Régua de cobrança
 
 Em **Financeiro → Régua de cobrança**: lembretes ao cliente antes e depois do vencimento das parcelas a receber

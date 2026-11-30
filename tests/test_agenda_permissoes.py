@@ -61,11 +61,13 @@ class TestModulosEPermissoes(Base):
         # o menu mostra as seções; as opções ficam na página de cada seção
         menu = c.get("/painel").get_data(as_text=True) + "".join(
             c.get(f"/secao/{s}").get_data(as_text=True) for s in ("producao", "vendas", "compras", "financeiro", "config"))
-        for some in ("Vendas e orçamentos", "Notas emitidas", "Lucro e curva ABC", "Abrir PDV", "/secao/fiscal"):
+        for some in ("Vendas e orçamentos", "Notas emitidas", "Lucro e curva ABC", "Abrir PDV"):
             self.assertNotIn(some, menu)
         for fica in ("Ordens de serviço", "Saída de material", "Cotações", "Conciliação bancária", "Agenda Google"):
             self.assertIn(fica, menu)
-        self.assertEqual(c.get("/secao/fiscal").status_code, 404)
+        fiscal = c.get("/secao/fiscal").get_data(as_text=True)  # sem NF-e, a seção fica só com a NFS-e
+        self.assertIn("NFS-e (serviço)", fiscal)
+        self.assertNotIn("Notas emitidas", fiscal)
         self.assertEqual(c.get("/vendas").status_code, 302)
         c.post("/config/", data={"nome": "Empresa Um", "modulos_no_form": "1", "modulo_vendas": "1", "_csrf": c.token})
         self.assertIn("Vendas e orçamentos", c.get("/secao/vendas").get_data(as_text=True))

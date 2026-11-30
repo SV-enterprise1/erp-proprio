@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}NFS-e {{ n.numero or ('DPS ' ~ n.numero_dps) }}{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb"><a href="{{ url_for('nfse.lista') }}">← NFS-e</a>
+  <span class="tag {{ 'verde' if n.status == 'autorizada' else ('verm' if n.status in ('rejeitada', 'erro') else '') }}">{{ n.status }}</span>
+  <span class="mute">{{ ambientes[n.ambiente] }}</span><span class="esp"></span>
+  {% if n.status in ('autorizada', 'cancelada') %}<a class="btn sec" href="{{ url_for('nfse.danfse', nid=n.id) }}" target="_blank" rel="noopener">DANFSe (PDF)</a>{% endif %}
+  {% if n.xml_nfse or n.xml_dps %}<a class="btn sec" href="{{ url_for('nfse.xml', nid=n.id) }}">XML</a>{% endif %}
+  {% if n.status in ('rejeitada', 'erro') %}<a class="btn" href="{{ url_for('nfse.nova', os=n.os_id) if n.os_id else url_for('nfse.nova') }}">Corrigir e emitir de novo</a>{% endif %}
+</div>
+{% if n.mensagem %}<div class="card"><p class="{{ 'flash erro' if n.status in ('rejeitada', 'erro') else 'mute' }}">{{ n.mensagem }}</p></div>{% endif %}
+<div class="card">
+  <p><b>Tomador:</b> {{ n.cliente.nome if n.cliente else '—' }}{% if n.os %} · <a href="{{ url_for('almox.ver', oid=n.os.id) }}">OS {{ n.os.numero }}</a>{% endif %}</p>
+  <p><b>Valor:</b> {{ n.valor|brl }}{% if n.aliquota is not none %} · ISS {{ n.aliquota }}%{% endif %}{% if n.iss_retido %} · ISS retido{% endif %}</p>
+  <p><b>Serviço:</b> {{ servicos.get(n.ctribnac, n.ctribnac) }}</p>
+  <p class="mt">{{ n.descricao }}</p>
+  <p class="mute mt">DPS série {{ n.serie }} nº {{ n.numero_dps }}{% if n.chave %} · chave {{ n.chave }}{% endif %} · {{ n.criado_em|dt }} · {{ n.autor }}</p>
+</div>
+{% if n.status == 'autorizada' %}
+<details class="card"><summary>Cancelar esta NFS-e</summary>
+  <form method="post" class="mt">{{ csrf() }}
+    <label class="bloco">Motivo <select name="codigo">{% for k, v in motivos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <label class="bloco">Explicação <input name="motivo" minlength="15" maxlength="255" required></label>
+    <button class="btn perigo mt" data-confirma="Cancelar a NFS-e? Não dá para desfazer.">Cancelar NFS-e</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

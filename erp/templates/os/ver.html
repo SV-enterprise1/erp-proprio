@@ -121,6 +121,11 @@
     <div class="kpi"><small>Recebido</small><b>{{ fat.recebido|brl }}</b></div>
     <div class="kpi"><small>A faturar</small><b class="{{ 'alerta' if fat.a_faturar and o.status == 'encerrada' }}">{{ fat.a_faturar|brl if fat.a_faturar is not none else '—' }}</b></div>
   </div>
+  {% if not o.interna and o.cliente and o.status != 'cancelada' and (g.usuario.pode('fiscal') or g.usuario.pode('financeiro') or g.usuario.pode('config')) %}
+  <p class="barra-acoes mb"><b>NFS-e:</b>
+    {% for n in notas_servico %}<a href="{{ url_for('nfse.ver', nid=n.id) }}">{{ n.numero or ('DPS ' ~ n.numero_dps) }} <small>({{ n.status }}{{ ', teste' if n.ambiente == 2 }})</small></a>{% else %}<span class="mute">nenhuma</span>{% endfor %}
+    <a class="btn sec peq" href="{{ url_for('nfse.nova', os=o.id) }}">Emitir NFS-e</a></p>
+  {% endif %}
   {% if fat.faturas %}<div class="tabela mb"><table>
     <thead><tr><th>Vencimento</th><th>Parcela</th><th>NF / documento</th><th class="num">Valor</th><th>Situação</th><th></th></tr></thead>
     {% for l in fat.faturas %}<tr><td>{{ l.vencimento|dt }}</td><td>{{ l.parcela or 'única' }}</td><td>{{ l.documento }}</td><td class="num">{{ l.valor|brl }}</td>

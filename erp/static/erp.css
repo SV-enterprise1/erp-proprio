@@ -320,3 +320,9 @@ td input.curto{width:5.5em;min-width:0}td input.mini{width:3.5em;min-width:0}.li
 @media(min-width:900px){.insp-campos{grid-template-columns:auto 140px 1fr 200px auto;align-items:center}}
 .kpi.alerta b{color:#912018}
 form.inline{display:inline-block;margin-left:6px}
+.dre td,.dre th{text-align:right;white-space:nowrap}
+.dre td:first-child,.dre th:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
+.dre .dre-total td{font-weight:700;border-top:1px solid var(--line)}
+.dre .dre-pct td{color:var(--mute);font-size:.85rem}
+.dre .dre-resultado td.neg{color:#912018}
+.dre .dre-resultado td.pos{color:#1f7a3f}
