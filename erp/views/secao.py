@@ -23,6 +23,8 @@ def _contadores(chaves):
                                   "abaixo do mínimo"),
         "sst_pendencias": lambda: (len(__import__("erp.services.sst", fromlist=["painel"]).painel()["alertas"]),
                                    "a resolver"),
+        "manutencao_pendencias": lambda: (len(__import__("erp.services.manutencao", fromlist=["x"]).painel()["alertas"]),
+                                          "a resolver"),
         "cotacoes": lambda: (Cotacao.query.filter_by(status="aberta").count(), "abertas"),
         "pedidos_receber": lambda: (Compra.query.filter_by(status="enviada").count(), "a receber"),
         "notas": lambda: (NotaEntrada.query.filter(NotaEntrada.status.in_(("pendente", "resumo"))).count(),

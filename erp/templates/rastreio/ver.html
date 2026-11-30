@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Corrida {{ c.corrida }}{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb"><a href="{{ url_for('rastreio.lista') }}">← Certificados</a><span class="esp"></span>
+  {% if c.arquivo_nome %}<a class="btn sec" href="{{ url_for('rastreio.arquivo', cid=c.id) }}" target="_blank" rel="noopener">Abrir certificado</a>{% endif %}</div>
+<div class="grade g2">
+  <div class="card"><h2>{{ c.produto.nome_tecnico }}</h2>
+    <p><b>Corrida / lote:</b> {{ c.corrida }}</p>
+    {% if c.norma %}<p><b>Norma:</b> {{ c.norma }}</p>{% endif %}
+    {% if c.usina %}<p><b>Usina:</b> {{ c.usina }}</p>{% endif %}
+    {% if c.fornecedor %}<p><b>Fornecedor:</b> {{ c.fornecedor.nome }}</p>{% endif %}
+    {% if c.nota %}<p><b>Nota de entrada:</b> {{ c.nota }}</p>{% endif %}
+    {% if c.data %}<p><b>Data:</b> {{ c.data|dt }}</p>{% endif %}
+    {% if c.obs %}<p class="mute">{{ c.obs }}</p>{% endif %}
+    <p class="mute mt">Cadastrado por {{ c.autor }} em {{ c.criado_em|dt }}</p>
+  </div>
+  <div class="card"><h2>Usado nas OS</h2>
+    {% if usos %}<ul class="resumo-lista">{% for u in usos %}<li><a href="{{ url_for('almox.ver', oid=u.os.id) }}">OS {{ u.os.numero }}</a> · {{ u.os.descricao }}
+      <br><small class="mute">{% if u.qtd is not none %}{{ u.qtd|qtd }} {{ c.produto.unidade }} pela saída{% else %}ligado à mão{% endif %}</small></li>{% endfor %}</ul>
+    {% else %}<p class="mute">Ainda não usado em nenhuma OS.</p>{% endif %}
+    {% if edita %}<form method="post" class="barra-acoes mt">{{ csrf() }}<input name="os_numero" type="number" min="1" placeholder="nº da OS" required aria-label="Número da OS"><button class="btn sec">Ligar à OS</button></form>{% endif %}
+  </div>
+</div>
+{% endblock %}

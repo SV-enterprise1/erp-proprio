@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block titulo %}{{ e.nome }}{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb"><a href="{{ url_for('manut.inicio') }}">← Máquinas e calibração</a>
+  <span class="tag">{{ tipos[e.tipo] }}</span>
+  {% if e.parado %}<span class="tag verm">parado</span>{% endif %}{% if not e.ativo %}<span class="tag">desativado</span>{% endif %}
+  <span class="esp"></span>
+  {% if edita %}<form method="post" class="barra-acoes">{{ csrf() }}
+    {% if e.parado %}<button class="btn sec" name="acao" value="liberar">Liberar para uso</button>
+    {% else %}<input name="motivo" placeholder="motivo" aria-label="Motivo da parada" maxlength="200"><button class="btn sec" name="acao" value="parar">Marcar como parado</button>{% endif %}
+  </form>{% endif %}
+</div>
+{% if e.parado %}<div class="card"><p class="flash erro">Parado: {{ e.parado_motivo }}</p></div>{% endif %}
+<div class="grade g3 mb">
+  <div class="kpi {{ 'alerta' if s.situacao in ('vencido', 'parado') }}"><small>Próximo vencimento</small><b>{{ s.proxima|dt if s.proxima else '—' }}</b></div>
+  <div class="kpi"><small>Último registro</small><b>{{ s.ultima.data|dt if s.ultima else '—' }}</b></div>
+  <div class="kpi"><small>Periodicidade</small><b>{{ (e.periodicidade_dias ~ ' dias') if e.periodicidade_dias else '—' }}</b></div>
+</div>
+<div class="grade g2">
+  {% if edita %}
+  <form method="post" enctype="multipart/form-data" class="card">{{ csrf() }}<input type="hidden" name="acao" value="registro">
+    <h2>Registrar {{ 'calibração ou manutenção' if e.tipo == 'instrumento' else 'manutenção' }}</h2>
+    <div class="grade g2">
+      <label class="bloco">Tipo <select name="tipo">{% for k, v in nomes.items() if e.tipo == 'instrumento' or k != 'calibracao' %}<option value="{{ k }}" {{ 'selected' if (e.tipo == 'instrumento' and k == 'calibracao') or (e.tipo == 'maquina' and k == 'preventiva') }}>{{ v }}</option>{% endfor %}</select></label>
+      <label class="bloco">Data <input name="data" type="date" value="{{ hoje.isoformat() }}"></label>
+      {% if e.tipo == 'instrumento' %}
+      <label class="bloco">Resultado da calibração <select name="resultado"><option value="aprovado">Aprovado</option><option value="reprovado">Reprovado</option></select></label>
+      <label class="bloco">Nº do certificado <input name="certificado_numero" maxlength="60"></label>
+      {% endif %}
+      <label class="bloco">Quem fez / laboratório <input name="responsavel" maxlength="120"></label>
+      <label class="bloco">Custo (R$) <input name="custo" inputmode="decimal"></label>
+      <label class="bloco">Próximo vencimento <input name="proxima" type="date"><small class="mute">vazio = data + {{ e.periodicidade_dias or '?' }} dias</small></label>
+    </div>
+    <label class="bloco">O que foi feito <textarea name="descricao" rows="3"></textarea></label>
+    <label class="bloco">Certificado / nota (PDF ou foto) <input type="file" name="arquivo" accept=".pdf,image/*"></label>
+    {% if g.usuario.pode('financeiro') %}<label class="check mt"><input type="checkbox" name="lancar" value="1"> Lançar o custo em contas a pagar (Manutenção)</label>{% endif %}
+    <button class="btn mt">Salvar registro</button>
+  </form>
+  {% endif %}
+  <div class="card"><h2>Dados</h2>
+    {% if edita %}<form method="post">{{ csrf() }}<input type="hidden" name="acao" value="dados"><input type="hidden" name="tipo" value="{{ e.tipo }}">
+      <label class="bloco">Nome <input name="nome" value="{{ e.nome }}" required maxlength="120"></label>
+      <div class="grade g2">
+        <label class="bloco">Código / patrimônio <input name="codigo" value="{{ e.codigo }}" maxlength="40"></label>
+        <label class="bloco">Fabricante e modelo <input name="modelo" value="{{ e.modelo }}" maxlength="120"></label>
+        <label class="bloco">Nº de série <input name="serie" value="{{ e.serie }}" maxlength="60"></label>
+        <label class="bloco">Local <input name="local" value="{{ e.local }}" maxlength="60"></label>
+        {% if e.tipo == 'instrumento' %}<label class="bloco">Faixa de medição <input name="faixa" value="{{ e.faixa }}" maxlength="60"></label>{% endif %}
+        <label class="bloco">A cada quantos dias <input name="periodicidade_dias" type="number" min="1" value="{{ e.periodicidade_dias or '' }}"></label>
+      </div>
+      <label class="bloco">Observações <textarea name="obs" rows="2">{{ e.obs }}</textarea></label>
+      <div class="barra-acoes mt"><button class="btn sec">Salvar dados</button>
+        <button class="btn sec" name="acao" value="desativar" data-confirma="{{ 'Reativar' if not e.ativo else 'Desativar (vendido ou descartado)' }}?">{{ 'Reativar' if not e.ativo else 'Desativar' }}</button></div>
+    </form>
+    {% else %}<p>{{ e.codigo }} {{ e.modelo }} {{ e.serie }} {{ e.local }}</p>{% endif %}
+  </div>
+</div>
+<div class="card"><h2>Histórico</h2>
+  <div class="tabela"><table><thead><tr><th>Data</th><th>Tipo</th><th>O que foi feito</th><th>Quem</th><th>Custo</th><th>Próximo</th><th></th></tr></thead><tbody>
+  {% for m in registros %}<tr><td>{{ m.data|dt }}</td><td>{{ nomes[m.tipo] }}{% if m.resultado %} · <span class="tag {{ 'verde' if m.resultado == 'aprovado' else 'verm' }}">{{ m.resultado }}</span>{% endif %}</td>
+    <td>{{ m.descricao }}{% if m.certificado_numero %} <small class="mute">cert. {{ m.certificado_numero }}</small>{% endif %}</td><td>{{ m.responsavel }}</td><td>{{ m.custo|brl if m.custo else '' }}</td><td>{{ m.proxima|dt }}</td>
+    <td>{% if m.arquivo_nome %}<a href="{{ url_for('manut.arquivo', mid=m.id) }}" target="_blank" rel="noopener">arquivo</a>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="mute">Nenhum registro ainda.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

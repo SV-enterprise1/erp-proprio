@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titulo %}Máquinas e calibração{% endblock %}
+{% block conteudo %}
+{% set nomes_sit = {'ok': 'em dia', 'vencendo': 'vence logo', 'vencido': 'vencido', 'sem_prazo': 'sem prazo', 'parado': 'parado'} %}
+<div class="grade g2">
+  <div class="card"><h2>A resolver</h2>
+    {% if p.alertas %}<ul class="resumo-lista">{% for a in p.alertas %}
+      <li class="{{ 'alerta' if a.situacao in ('vencido', 'parado') }}"><a href="{{ url_for('manut.ver', eid=a.e.id) }}">{{ a.e.nome }}</a>{% if a.e.codigo %} <small class="mute">{{ a.e.codigo }}</small>{% endif %} ·
+        {% if a.situacao == 'parado' %}parado: {{ a.e.parado_motivo }}{% elif a.proxima %}{{ 'venceu' if a.situacao == 'vencido' else 'vence' }} {{ a.proxima|dt }}{% else %}ainda sem registro{% endif %}</li>{% endfor %}</ul>
+    {% else %}<p class="mute">Tudo em dia.</p>{% endif %}
+  </div>
+  {% if edita %}
+  <form method="post" class="card">{{ csrf() }}<h2>Cadastrar</h2>
+    <label class="bloco">Tipo <select name="tipo">{% for k, v in tipos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <label class="bloco">Nome <input name="nome" list="sugestoes" required maxlength="120" placeholder="ex.: Máquina de solda MIG 250"></label>
+    <datalist id="sugestoes">{% for t, itens in sugestoes.items() %}{% for nome in itens %}<option value="{{ nome }}">{% endfor %}{% endfor %}</datalist>
+    <div class="grade g2">
+      <label class="bloco">Código / patrimônio <input name="codigo" maxlength="40"></label>
+      <label class="bloco">A cada quantos dias (preventiva ou calibração) <input name="periodicidade_dias" type="number" min="1" placeholder="ex.: 90"></label>
+    </div>
+    <p class="mute mt">Sugestões: máquinas de solda e compressor a cada 90 dias; dobradeira e guilhotina 180; trena, paquímetro e esquadro: calibração anual.</p>
+    <button class="btn mt">Cadastrar</button>
+  </form>
+  {% endif %}
+</div>
+{% for tipo, rotulo in tipos.items() %}
+<div class="card"><h2>{{ rotulo }}s</h2>
+  <div class="tabela"><table><thead><tr><th>Nome</th><th>Código</th><th>Local</th><th>Próximo vencimento</th><th>Situação</th></tr></thead><tbody>
+  {% for l in p.linhas if l.e.tipo == tipo %}<tr class="{{ 'linha-alerta' if l.situacao in ('vencido', 'parado') }}"><td><a href="{{ url_for('manut.ver', eid=l.e.id) }}">{{ l.e.nome }}</a></td><td>{{ l.e.codigo }}</td><td>{{ l.e.local }}</td>
+    <td>{{ l.proxima|dt }}</td><td>{{ nomes_sit[l.situacao] }}</td></tr>
+  {% else %}<tr><td colspan="5" class="mute">Nenhum cadastrado.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endfor %}
+{% endblock %}

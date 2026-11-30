@@ -270,7 +270,13 @@ def saida():
                 ret = None
                 if f.get("retalho_id", type=int):
                     ret = achar(Retalho, f.get("retalho_id", type=int))
-                almox.retirar(o, p, qtd, f.get("quem"), autor(), gasto, ret, sobra, f.get("obs"))
+                m = almox.retirar(o, p, qtd, f.get("quem"), autor(), gasto, ret, sobra, f.get("obs"))
+                cid = f.get("certificado_id", type=int)
+                if cid:
+                    from erp.models import CertificadoMaterial
+                    cert = achar(CertificadoMaterial, cid)
+                    if cert.produto_id == p.id:
+                        m.certificado_id = cert.id
                 msg = f"Saída de {p.nome} registrada na OS {o.numero}. Saldo agora: {p.estoque.normalize():f} {p.unidade}."
         except almox.ErroAlmox as e:
             db.session.rollback()
@@ -288,6 +294,7 @@ def saida():
     return render_template("almox/saida.html", p=p, oid=oid, termo=termo, achados=buscar_produtos(termo),
                            abertas=almox.abertas(), retalhos=almox.retalhos(p) if p else [],
                            frac=almox.situacao_fracionada(p) if p else None,
+                           certificados=__import__("erp.services.rastreio", fromlist=["x"]).do_produto(p)[:30] if p else [],
                            colaboradores=Colaborador.query.filter_by(ativo=True).order_by(Colaborador.nome).all())
 
 
@@ -436,6 +443,18 @@ def qualidade(oid):
             elif acao == "modelo":
                 e.inspecao_modelo = svc.normalizar_modelo(f.get("modelo"))
                 flash("Modelo do checklist salvo (vale para as próximas OS).", "ok")
+            elif acao == "ligar_certificado":
+                from erp.models import CertificadoMaterial
+                from erp.services import rastreio
+                rastreio.ligar(o, achar(CertificadoMaterial, f.get("certificado", type=int) or 0), autor())
+                ancora = "#certificados"
+            elif acao == "desligar_certificado":
+                from erp.models import OSCertificado
+                v = achar(OSCertificado, f.get("vinculo", type=int) or 0)
+                if v.os_id != o.id:
+                    abort(404)
+                db.session.delete(v)
+                ancora = "#certificados"
             elif acao == "portal":
                 o.databook_cliente = not o.databook_cliente
                 flash("Data book " + ("liberado no" if o.databook_cliente else "retirado do") + " portal do cliente.",
@@ -445,7 +464,12 @@ def qualidade(oid):
             db.session.rollback()
             flash(str(ex), "erro")
         return redirect(url_for("almox.qualidade", oid=o.id) + ancora)
+    from erp.services import manutencao, rastreio
+    faltam = rastreio.sem_certificado(o)
+    opcoes = [c for p in faltam for c in rastreio.do_produto(p)[:10]]
     return render_template("os/qualidade.html", o=o, r=svc.resumo(o), nomes=svc.RESULTADOS,
+                           certificados=rastreio.da_os(o), faltam=faltam, opcoes_cert=opcoes,
+                           instrumentos=manutencao.instrumentos_validos(),
                            modelo="\n".join(f"{a}: {b}" for a, b in svc.modelo(e)))
 
 

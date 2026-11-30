@@ -31,6 +31,8 @@
     <label>Quantidade ({{ p.unidade }}) <input name="quantidade" inputmode="decimal" placeholder="{{ 'em metros' if p.formato == 'longo' else '' }}"></label>
     <label>Retirado / devolvido por <input name="quem" list="colaboradores" required maxlength="120" autocomplete="off"></label>
     {% if p.exige_troca %}<label>Itens gastos devolvidos <input name="gasto_devolvido" inputmode="decimal" required></label>{% endif %}
+    {% if certificados %}<label>Corrida / lote (certificado) <select name="certificado_id"><option value="">não informar</option>
+      {% for c in certificados %}<option value="{{ c.id }}" {{ 'selected' if loop.first }}>{{ c.corrida }}{% if c.norma %} · {{ c.norma }}{% endif %}{% if c.data %} · {{ c.data|dt }}{% endif %}</option>{% endfor %}</select></label>{% endif %}
     <label class="largo">Observação <input name="obs" maxlength="200"></label>
   </div>
   <datalist id="colaboradores">{% for c in colaboradores %}<option value="{{ c.nome }}">{% endfor %}</datalist>

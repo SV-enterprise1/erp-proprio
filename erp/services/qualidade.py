@@ -273,12 +273,49 @@ def databook_pdf(o):
             if n % 2 == 1 or n == len(quadros[:40]) - 1:
                 pdf.set_xy(pdf.l_margin, y + lado * 0.75 + 14)
 
+    # certificados de material e instrumentos calibrados
+    from erp.services import manutencao, rastreio
+    certs = rastreio.da_os(o)
+    instrumentos = manutencao.instrumentos_validos()
+    if certs or instrumentos:
+        pdf.add_page()
+        titulo("4. Rastreabilidade e instrumentos")
+        if certs:
+            pdf.set_font("Helvetica", "B", 10)
+            pdf.cell(0, 6, "Certificados de material (corrida / lote)", new_x="LMARGIN", new_y="NEXT")
+            with pdf.table(col_widths=(70, 30, 40, 40), line_height=4.6) as t:
+                pdf.set_font("Helvetica", "", 8.5)
+                cab = t.row()
+                for c in ("Material", "Corrida", "Norma", "Usina / nota"):
+                    cab.cell(c)
+                for x in certs:
+                    linha = t.row()
+                    linha.cell(_txt(x["c"].produto.nome_tecnico))
+                    linha.cell(_txt(x["c"].corrida))
+                    linha.cell(_txt(x["c"].norma))
+                    linha.cell(_txt(" · ".join(v for v in (x["c"].usina, f"NF {x['c'].nota}" if x["c"].nota else "") if v)))
+            pdf.ln(4)
+        if instrumentos:
+            pdf.set_font("Helvetica", "B", 10)
+            pdf.cell(0, 6, _txt("Instrumentos de medição com calibração válida"), new_x="LMARGIN", new_y="NEXT")
+            with pdf.table(col_widths=(70, 30, 30, 50), line_height=4.6) as t:
+                pdf.set_font("Helvetica", "", 8.5)
+                cab = t.row()
+                for c in ("Instrumento", "Calibrado em", "Válido até", "Certificado / laboratório"):
+                    cab.cell(c)
+                for x in instrumentos:
+                    linha = t.row()
+                    linha.cell(_txt(x["e"].nome + (f" ({x['e'].codigo})" if x["e"].codigo else "")))
+                    linha.cell(f"{x['cal'].data:%d/%m/%Y}")
+                    linha.cell(f"{x['cal'].proxima:%d/%m/%Y}" if x["cal"].proxima else "")
+                    linha.cell(_txt(" · ".join(v for v in (x["cal"].certificado_numero, x["cal"].responsavel) if v)))
+
     # documentos
     docs = [a for a in OSAnexo.query.filter_by(os_id=o.id).order_by(OSAnexo.id).all() if not a.imagem]
     if docs or o.entrega_em:
         if pdf.get_y() > pdf.h - 70:
             pdf.add_page()
-        titulo("4. Documentos e entrega")
+        titulo("5. Documentos e entrega")
         pdf.set_font("Helvetica", "", 9.5)
         for a in docs:
             pdf.multi_cell(largura, 5, _txt(f"- {a.descricao or a.nome} ({a.nome})"), new_x="LMARGIN", new_y="NEXT")
@@ -289,5 +326,40 @@ def databook_pdf(o):
                 f"Entrega confirmada por {o.entrega_nome}" + (f" ({o.entrega_doc})" if o.entrega_doc else "")
                 + f" em {quando:%d/%m/%Y %H:%M}, com assinatura na tela (termo de entrega nos anexos da OS)."),
                 new_x="LMARGIN", new_y="NEXT")
+    if any(x["c"].arquivo_nome for x in certs):
+        pdf.ln(3)
+        pdf.set_font("Helvetica", "I", 9)
+        pdf.multi_cell(largura, 5, _txt("Os certificados de material seguem anexos nas páginas finais."),
+                       new_x="LMARGIN", new_y="NEXT")
     pdf.alias_nb_pages()
-    return bytes(pdf.output())
+    return _anexar_certificados(bytes(pdf.output()), certs)
+
+
+def _anexar_certificados(principal, certs):
+    """Junta ao fim do data book os arquivos dos certificados (PDF inteiro; foto vira uma página)."""
+    arquivos = [x["c"] for x in certs if x["c"].arquivo_nome]
+    if not arquivos:
+        return principal
+    from fpdf import FPDF
+    from pypdf import PdfReader, PdfWriter
+
+    from erp.services.proposta import _txt
+    w = PdfWriter()
+    w.append(PdfReader(io.BytesIO(principal)))
+    for c in arquivos:
+        try:
+            if c.arquivo_mime == "application/pdf":
+                w.append(PdfReader(io.BytesIO(c.arquivo)))
+            else:
+                p = FPDF(format="A4")
+                p.add_page()
+                p.set_font("Helvetica", "B", 10)
+                p.cell(0, 6, _txt(f"Certificado: {c.produto.nome_tecnico} - corrida {c.corrida}"),
+                       new_x="LMARGIN", new_y="NEXT")
+                p.image(io.BytesIO(c.arquivo), x=10, y=20, w=190, h=260, keep_aspect_ratio=True)
+                w.append(PdfReader(io.BytesIO(bytes(p.output()))))
+        except Exception:  # arquivo que não abre: fica só a linha na tabela
+            continue
+    saida = io.BytesIO()
+    w.write(saida)
+    return saida.getvalue()

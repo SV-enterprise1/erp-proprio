@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Certificados de material{% endblock %}
+{% block conteudo %}
+<p class="mute mb">Guarde o certificado de qualidade da usina de cada corrida/lote que chega. Na saída do almoxarifado, escolha o lote: o certificado fica ligado à OS e entra no data book.</p>
+<div class="grade g2">
+  <form method="get" class="card"><h2>Procurar</h2>
+    <label class="bloco">Corrida, norma, nota ou material <input name="q" value="{{ termo }}"></label>
+    <button class="btn sec mt">Procurar</button></form>
+  {% if edita %}
+  <form method="post" enctype="multipart/form-data" class="card">{{ csrf() }}<h2>Cadastrar certificado</h2>
+    <label class="bloco">Material <select name="produto_id" required><option value="">Escolha</option>{% for p in produtos %}<option value="{{ p.id }}" {{ 'selected' if p.id == pid }}>{{ p.nome_tecnico }}</option>{% endfor %}</select></label>
+    <div class="grade g2">
+      <label class="bloco">Corrida / lote <input name="corrida" required maxlength="60"></label>
+      <label class="bloco">Norma / especificação <input name="norma" maxlength="120" placeholder="ex.: ASTM A36"></label>
+      <label class="bloco">Usina <input name="usina" maxlength="120"></label>
+      <label class="bloco">Nota fiscal de entrada <input name="nota" maxlength="60"></label>
+      <label class="bloco">Fornecedor <select name="fornecedor_id"><option value="">—</option>{% for f in fornecedores %}<option value="{{ f.id }}">{{ f.nome }}</option>{% endfor %}</select></label>
+      <label class="bloco">Data do certificado <input name="data" type="date"></label>
+    </div>
+    <label class="bloco">Arquivo do certificado (PDF ou foto) <input type="file" name="arquivo" accept=".pdf,image/*"></label>
+    <button class="btn mt">Cadastrar</button>
+  </form>
+  {% endif %}
+</div>
+<div class="card">
+  <div class="tabela"><table><thead><tr><th>Material</th><th>Corrida</th><th>Norma</th><th>Usina</th><th>Nota</th><th>Arquivo</th></tr></thead><tbody>
+  {% for c in certs %}<tr><td><a href="{{ url_for('rastreio.ver', cid=c.id) }}">{{ c.produto.nome_tecnico }}</a></td><td>{{ c.corrida }}</td><td>{{ c.norma }}</td><td>{{ c.usina }}</td><td>{{ c.nota }}</td>
+    <td>{% if c.arquivo_nome %}<a href="{{ url_for('rastreio.arquivo', cid=c.id) }}" target="_blank" rel="noopener">abrir</a>{% else %}<span class="mute">sem arquivo</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="mute">Nenhum certificado{{ ' encontrado' if termo }}.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

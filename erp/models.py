@@ -263,6 +263,7 @@ class MovimentoEstoque(DaEmpresa, db.Model):
     os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), index=True)
     colaborador_id = db.Column(db.Integer, db.ForeignKey("colaborador.id"), index=True)  # quem retirou
     gasto_devolvido = db.Column(db.Numeric(14, 3))  # troca: itens gastos devolvidos na retirada
+    certificado_id = db.Column(db.Integer, db.ForeignKey("certificado_material.id", ondelete="SET NULL"), index=True)
     autor = db.Column(db.String(120), default="")  # quem lançou / autorizou
     observacao = db.Column(db.String(200), default="")
     produto = db.relationship("Produto")
@@ -1116,3 +1117,74 @@ class NotaServico(DaEmpresa, db.Model):
     os = db.relationship("OrdemServico")
     cliente = db.relationship("Cliente")
     __table_args__ = (db.UniqueConstraint("empresa_id", "ambiente", "serie", "numero_dps"),)
+
+
+class CertificadoMaterial(DaEmpresa, db.Model):
+    """Certificado de qualidade da usina (corrida/lote) de um material: liga a nota de entrada às OS que o usaram."""
+    id = db.Column(db.Integer, primary_key=True)
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"), nullable=False, index=True)
+    fornecedor_id = db.Column(db.Integer, db.ForeignKey("fornecedor.id"), index=True)
+    nota = db.Column(db.String(60), default="")  # nº da nota fiscal de entrada
+    corrida = db.Column(db.String(60), nullable=False)  # corrida / lote / heat number
+    norma = db.Column(db.String(120), default="")  # ex.: ASTM A36, SAE 1020, NBR 7007 MR250
+    usina = db.Column(db.String(120), default="")
+    data = db.Column(db.Date)
+    obs = db.Column(db.String(300), default="")
+    arquivo_nome = db.Column(db.String(160), default="")
+    arquivo_mime = db.Column(db.String(100), default="")
+    arquivo = db.deferred(db.Column(db.LargeBinary))
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    produto = db.relationship("Produto")
+    fornecedor = db.relationship("Fornecedor")
+
+
+class OSCertificado(DaEmpresa, db.Model):
+    """Certificado ligado à OS à mão (quando a saída não registrou o lote)."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    certificado_id = db.Column(db.Integer, db.ForeignKey("certificado_material.id", ondelete="CASCADE"), nullable=False,
+                               index=True)
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    certificado = db.relationship("CertificadoMaterial")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "os_id", "certificado_id"),)
+
+
+class Equipamento(DaEmpresa, db.Model):
+    """Máquina (manutenção preventiva) ou instrumento de medição (calibração)."""
+    id = db.Column(db.Integer, primary_key=True)
+    tipo = db.Column(db.String(12), nullable=False)  # maquina | instrumento
+    nome = db.Column(db.String(120), nullable=False)
+    codigo = db.Column(db.String(40), default="")  # patrimônio / identificação na peça
+    modelo = db.Column(db.String(120), default="")  # fabricante e modelo
+    serie = db.Column(db.String(60), default="")
+    local = db.Column(db.String(60), default="")
+    faixa = db.Column(db.String(60), default="")  # instrumento: faixa de medição (ex.: 0-150 mm)
+    periodicidade_dias = db.Column(db.Integer)  # a cada quantos dias (preventiva ou calibração)
+    parado = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
+    parado_motivo = db.Column(db.String(200), default="")
+    ativo = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
+    obs = db.Column(db.Text, default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+
+
+class Manutencao(DaEmpresa, db.Model):
+    """Registro de manutenção (preventiva/corretiva) ou de calibração, com o próximo vencimento."""
+    id = db.Column(db.Integer, primary_key=True)
+    equipamento_id = db.Column(db.Integer, db.ForeignKey("equipamento.id"), nullable=False, index=True)
+    tipo = db.Column(db.String(12), nullable=False)  # preventiva | corretiva | calibracao
+    data = db.Column(db.Date, nullable=False)
+    descricao = db.Column(db.Text, default="")
+    responsavel = db.Column(db.String(120), default="")  # quem fez / laboratório
+    custo = db.Column(db.Numeric(12, 2))
+    resultado = db.Column(db.String(10), default="")  # calibração: aprovado | reprovado
+    certificado_numero = db.Column(db.String(60), default="")
+    proxima = db.Column(db.Date)  # próximo vencimento a partir deste registro
+    lancamento_id = db.Column(db.Integer, db.ForeignKey("lancamento.id", ondelete="SET NULL"))
+    arquivo_nome = db.Column(db.String(160), default="")
+    arquivo_mime = db.Column(db.String(100), default="")
+    arquivo = db.deferred(db.Column(db.LargeBinary))
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    equipamento = db.relationship("Equipamento")

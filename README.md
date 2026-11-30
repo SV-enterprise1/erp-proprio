@@ -314,6 +314,20 @@ Em **Financeiro → Régua de cobrança**: lembretes ao cliente antes e depois d
 acompanhamento da obra. Quem tem e-mail recebe sozinho a partir das 8h (precisa do SMTP); quem não tem aparece na
 lista do dia com o botão do WhatsApp com a mensagem pronta. Cada lembrete sai uma vez só; dá para pausar um cliente.
 
+### Rastreabilidade do material (certificados da usina)
+
+Em **Estoque → Certificados de material**: cadastre o certificado de cada corrida/lote que chega (norma, usina,
+nota de entrada e o PDF ou foto). Na **saída do almoxarifado**, escolha a corrida: o certificado fica ligado à OS
+(também dá para ligar à mão). Na tela de Qualidade da OS aparecem os certificados e os materiais ainda sem
+certificado; o **data book** traz a tabela de rastreabilidade e anexa os PDFs dos certificados no fim.
+
+### Máquinas e calibração
+
+Em **Produção → Máquinas e calibração**: cadastro de máquinas (manutenção preventiva) e instrumentos de medição
+(calibração), com periodicidade, histórico, certificado/nota, custo (pode virar conta a pagar em Manutenção) e
+"parado" (reprovado na calibração ou quebrado). Painel do que vence em 15 dias e aviso no celular às segundas. Os
+instrumentos com calibração válida entram no data book.
+
 ### Inspeção de qualidade e data book
 
 Na OS, **Qualidade** abre o checklist por etapa (corte, solda, dimensional, pintura, montagem — o modelo é
