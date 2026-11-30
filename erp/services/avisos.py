@@ -23,6 +23,7 @@ TIPOS = {
     "os_atrasada": ("OS passou da previsão de entrega (de manhã)", ("os",)),
     "contas_dia": ("Contas vencendo hoje e vencidas (de manhã)", ("financeiro",)),
     "sst": ("Treinamentos (NR) e trocas de EPI vencendo (segunda de manhã)", ("os", "almoxarifado")),
+    "manutencao": ("Manutenção e calibração vencendo (segunda de manhã)", ("os", "almoxarifado")),
 }
 HORA_ROTINA = 7  # avisos do dia a partir das 7h (Brasília)
 
@@ -184,4 +185,9 @@ def rotina(agora_brasilia=None):
         if titulo:
             n = avisar("sst", titulo, texto, "/seguranca", "sst", chave=f"sst:{d.isoformat()}")
             linhas.append(f"segurança: {titulo} ({n} aparelho(s))")
+        from erp.services import manutencao
+        titulo, texto = manutencao.texto_aviso(d)
+        if titulo:
+            n = avisar("manutencao", titulo, texto, "/maquinas", "manutencao", chave=f"manutencao:{d.isoformat()}")
+            linhas.append(f"máquinas: {titulo} ({n} aparelho(s))")
     return linhas

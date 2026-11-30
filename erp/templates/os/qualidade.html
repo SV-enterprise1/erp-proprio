@@ -57,6 +57,23 @@
 {% endif %}
 {% endif %}
 
+<div class="grade g2">
+<div class="card" id="certificados"><h2>Certificados de material <small class="mute">· entram no data book</small></h2>
+  {% if certificados %}<ul class="resumo-lista">{% for x in certificados %}<li>{{ x.c.produto.nome_tecnico }} · corrida <a href="{{ url_for('rastreio.ver', cid=x.c.id) }}">{{ x.c.corrida }}</a>{% if x.c.norma %} · {{ x.c.norma }}{% endif %}
+    <br><small class="mute">{{ x.origem }}{% if x.qtd %} · {{ x.qtd|qtd }} {{ x.c.produto.unidade }}{% endif %}{% if not x.c.arquivo_nome %} · sem arquivo{% endif %}</small>
+    {% if x.vinculo and g.usuario.pode('os') %}<form method="post" class="inline">{{ csrf() }}<input type="hidden" name="acao" value="desligar_certificado"><input type="hidden" name="vinculo" value="{{ x.vinculo.id }}"><button class="btn sec peq">Tirar</button></form>{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="mute">Nenhum certificado ligado. Na saída do almoxarifado, escolha a corrida/lote; ou ligue aqui.</p>{% endif %}
+  {% if faltam %}<p class="flash erro mt">Sem certificado ligado: {{ faltam|map(attribute='nome')|join(', ') }}.</p>{% endif %}
+  {% if opcoes_cert and g.usuario.pode('os') %}<form method="post" class="barra-acoes mt">{{ csrf() }}<input type="hidden" name="acao" value="ligar_certificado">
+    <select name="certificado" aria-label="Certificado">{% for c in opcoes_cert %}<option value="{{ c.id }}">{{ c.produto.nome }} · {{ c.corrida }}{% if c.data %} ({{ c.data|dt }}){% endif %}</option>{% endfor %}</select>
+    <button class="btn sec">Ligar à OS</button></form>{% endif %}
+</div>
+<div class="card"><h2>Instrumentos calibrados <small class="mute">· hoje</small></h2>
+  {% if instrumentos %}<ul class="resumo-lista">{% for x in instrumentos %}<li><a href="{{ url_for('manut.ver', eid=x.e.id) }}">{{ x.e.nome }}</a>{% if x.e.codigo %} {{ x.e.codigo }}{% endif %} · calibrado {{ x.cal.data|dt }}{% if x.cal.proxima %}, vale até {{ x.cal.proxima|dt }}{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="mute">Nenhum instrumento com calibração em dia. Cadastre em <a href="{{ url_for('manut.inicio') }}">Máquinas e calibração</a>.</p>{% endif %}
+</div>
+</div>
+
 {% if g.usuario.pode("os") %}
 <details class="card"><summary>Modelo do checklist da empresa</summary>
   <form method="post" class="mt">{{ csrf() }}<input type="hidden" name="acao" value="modelo">

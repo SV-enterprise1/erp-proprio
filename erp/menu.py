@@ -41,6 +41,9 @@ SECOES = [
             lambda u: u.pode("almoxarifado")),
          _o("Plano de corte", "Barras e retalhos com menos sobra", "almox.corte", "📐",
             lambda u: u.pode("almoxarifado") or u.pode("os_ver")),
+         _o("Máquinas e calibração", "Manutenção preventiva e calibração dos instrumentos", "manut.inicio", "🔧",
+            lambda u: u.pode("os") or u.pode("almoxarifado") or u.pode("os_ver"), ("manut.",),
+            contador="manutencao_pendencias"),
          _o("Segurança do trabalho", "EPI com assinatura e treinamentos (NR) com validade", "sst.inicio", "🦺",
             lambda u: u.pode("os") or u.pode("almoxarifado"), ("sst.inicio", "sst.colaborador"),
             contador="sst_pendencias"),
@@ -67,6 +70,8 @@ SECOES = [
          _o("Auditoria do estoque", "Diferenças entre saldo e movimentações", "almox.auditoria", "🔍",
             lambda u: u.pode("estoque_ver")),
          _o("Inventário", "Contagem e ajuste do estoque", "estoque.inventario", "🧮", lambda u: u.pode("estoque")),
+         _o("Certificados de material", "Corrida/lote da usina e em quais OS o material foi usado", "rastreio.lista",
+            "📜", lambda u: u.pode("estoque_ver") or u.pode("compras_ver") or u.pode("os_ver"), ("rastreio.",)),
      ]},
     {"chave": "compras", "nome": "Compras", "icone": "🛒", "desc": "Cotações, pedidos, notas e fornecedores",
      "opcoes": [
