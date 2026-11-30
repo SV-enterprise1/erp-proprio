@@ -19,6 +19,7 @@ TIPOS = {
     "ia_pronta": ("A IA terminou de ler (lista do cliente, projeto)", ("compras", "os")),
     "proposta_resposta": ("Cliente aprovou ou recusou a proposta", ("os", "vendas")),
     "entrega_assinada": ("Cliente assinou a entrega da obra", ("os",)),
+    "resumo_semanal": ("Resumo da semana (segunda de manhã, também por e-mail)", ("relatorios", "config")),
     "os_atrasada": ("OS passou da previsão de entrega (de manhã)", ("os",)),
     "contas_dia": ("Contas vencendo hoje e vencidas (de manhã)", ("financeiro",)),
 }

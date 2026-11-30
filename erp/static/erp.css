@@ -300,3 +300,11 @@ td input.curto{width:5.5em;min-width:0}td input.mini{width:3.5em;min-width:0}.li
 .fotos-cliente a{display:flex;flex-direction:column;gap:4px;color:var(--mute)}
 .fotos-cliente img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:var(--line)}
 .quadro-assinatura{width:100%;height:auto;aspect-ratio:3/1;border:2px dashed #A9B6CF;border-radius:10px;background:#fff;touch-action:none;display:block}
+/* PIX */
+.pix-caixa{max-width:260px;margin:0 0 12px;background:#fff;padding:8px;border-radius:10px;border:1px solid var(--line)}
+.qr-pix{width:100%;height:auto;display:block}
+.resumo-lista{list-style:none;padding:0;display:flex;flex-direction:column;gap:10px}
+.resumo-lista li{padding-left:14px;border-left:3px solid var(--line)}
+.resumo-lista li.alerta{border-left-color:var(--verm)}
+.resumo-lista li.alerta a,.resumo-lista li.alerta{color:#912018;font-weight:600}
+.pagamento+.pagamento{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}

@@ -25,7 +25,8 @@
         {% else %}<form method="post" action="{{ url_for('fin.acao', lid=l.id) }}" class="linha-form">{{ csrf() }}
           <input type="date" name="pago_em" value="{{ hoje }}"><input name="valor_pago" placeholder="{{ l.valor|campo }}" size="7">
           <select name="forma">{% for k, n in formas.items() %}<option value="{{ k }}" {{ 'selected' if l.forma == k }}>{{ n }}</option>{% endfor %}</select>
-          <button class="btn ok peq" name="acao" value="baixar">{{ 'Pagar' if tipo == 'pagar' else 'Receber' }}</button></form>{% endif %}</td>
+          <button class="btn ok peq" name="acao" value="baixar">{{ 'Pagar' if tipo == 'pagar' else 'Receber' }}</button>
+          {% if tipo == 'receber' %}<a class="btn sec peq" href="{{ url_for('fin.cobranca', lid=l.id) }}">{{ 'Cobrança' if l.cobranca_id else 'Cobrar' }}</a>{% endif %}</form>{% endif %}</td>
       <td><form method="post" action="{{ url_for('fin.acao', lid=l.id) }}">{{ csrf() }}
         {% if l.pago_em %}<button class="btn sec peq" name="acao" value="estornar" data-confirma="Desfazer a baixa?">Estornar</button>
         {% elif not l.venda_id and not l.compra_id %}<button class="btn perigo peq" name="acao" value="excluir" data-confirma="Excluir esta conta?">Excluir</button>{% endif %}</form></td></tr>

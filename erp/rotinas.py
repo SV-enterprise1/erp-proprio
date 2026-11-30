@@ -5,7 +5,7 @@ import secrets
 
 from flask import Blueprint, abort, current_app, jsonify, request
 
-from erp.models import AgendaConfig, ContaBancaria, Empresa, PushInscricao, db
+from erp.models import AgendaConfig, ContaBancaria, Empresa, db
 from erp.tenant import usar_empresa
 
 bp = Blueprint("rotinas", __name__)
@@ -54,11 +54,14 @@ def notificacoes():
     """Avisos do dia no celular (OS atrasadas, contas), uma vez por dia, a partir das 7h."""
     from erp.services import avisos
     linhas = []
-    for eid in _empresas(db.select(PushInscricao.empresa_id)):
+    for eid in _empresas(db.select(Empresa.id).where(Empresa.ativa.is_(True))):
         with usar_empresa(eid):
             nome = db.session.get(Empresa, eid).nome
             try:
-                feitas = avisos.rotina()
+                from flask import has_request_context
+                from erp.services import resumo_semanal
+                base = request.host_url.rstrip("/") if has_request_context() else ""
+                feitas = avisos.rotina() + resumo_semanal.rotina(url_base=base)
                 db.session.commit()
                 linhas += [f"{nome}: avisos: {l}" for l in feitas]
             except Exception as e:  # um problema numa empresa não para as outras
@@ -67,11 +70,29 @@ def notificacoes():
     return linhas or ["Nenhum aviso de rotina agora."]
 
 
+def cobrancas():
+    """Confere as cobranças do Asaas em aberto e dá baixa no que foi pago."""
+    from erp.services import asaas
+    linhas = []
+    for eid in _empresas(db.select(Empresa.id).where(Empresa.asaas_chave != "", Empresa.asaas_chave.isnot(None))):
+        with usar_empresa(eid):
+            e = db.session.get(Empresa, eid)
+            try:
+                n = asaas.sincronizar(e)
+                db.session.commit()
+                if n:
+                    linhas.append(f"{e.nome}: cobranças: {n} baixada(s)")
+            except asaas.ErroAsaas as ex:
+                db.session.rollback()
+                linhas.append(f"{e.nome}: cobranças: ERRO {ex}")
+    return linhas or ["Nenhuma cobrança paga agora."]
+
+
 @bp.post("/rotinas/executar")
 def executar():
     esperado = current_app.config.get("ROTINAS_TOKEN") or ""
     enviado = request.headers.get("X-Rotinas-Token") or ""
     if len(esperado) < 24 or not secrets.compare_digest(enviado, esperado):
         abort(404)  # sem a senha, o endereço nem parece existir
-    linhas = banco() + agenda() + notificacoes()
+    linhas = banco() + agenda() + cobrancas() + notificacoes()
     return jsonify(ok=not any("ERRO" in l for l in linhas), resultado=linhas)

@@ -277,6 +277,27 @@ A nota de serviço (NFS-e) ainda não é emitida pelo sistema: registre o númer
 - **Alertas**: vencidos, vencendo hoje e na semana, nº e emissão da nota de cada conta, notas de fornecedor sem
   lançar, extrato sem conciliar e o dia em que o caixa previsto fica negativo (saldo do banco + a receber − a pagar).
 
+### Cobrança: PIX próprio e boleto/PIX pelo Asaas
+
+Em **Configurações → Cobrança (PIX e boleto)**:
+
+- **PIX próprio (grátis):** cadastre a chave PIX da empresa, o nome do recebedor e a cidade. Cada parcela a receber
+  ganha QR code e "copia e cola" com o valor e o identificador (ex.: `OS12P34`), no padrão BR Code do Banco Central.
+  O dinheiro cai direto na conta da chave; a baixa é manual ou pela conciliação bancária.
+- **Asaas (opcional):** com a chave da API (fica cifrada no banco; ambiente *sandbox* para testar), o botão
+  **Criar cobrança no Asaas** gera uma página de pagamento onde o cliente escolhe boleto ou PIX. Quando ele paga, as
+  rotinas de hora em hora dão baixa sozinhas (o botão **Atualizar** confere na hora). O cliente precisa ter CPF/CNPJ.
+
+Na OS (faturamento) e no contas a receber, o link **Cobrar** abre a tela da parcela (QR, copia e cola, WhatsApp).
+No **portal do cliente** (link de acompanhamento da obra) aparece a seção **Pagamentos** com as parcelas em aberto.
+
+### Resumo da semana
+
+Toda segunda, a partir das 7h, quem tem Relatórios ou Configurações recebe no celular (e por e-mail, se o SMTP
+estiver configurado: `SMTP_HOST`, `SMTP_PORTA`, `SMTP_USUARIO`, `SMTP_SENHA`, `SMTP_REMETENTE`) o resumo da semana:
+OS atrasadas e entregas da semana, margem das encerradas, propostas, caixa e compras/estoque — cada parte só para
+quem tem a permissão. A página fica em **Financeiro → Resumo da semana**; dá para desligar em Notificações.
+
 ## Outros módulos
 - **Vendas**: pedidos e orçamentos (orçamento → confirmada → cancelada), impressão do comprovante.
 - **Módulos opcionais** (desligados por padrão; ligue em Configurações > Empresa e módulos): vendas e orçamentos,

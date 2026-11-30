@@ -28,6 +28,23 @@
   </div>
   {% endif %}
 
+  {% if pagamentos %}
+  <div class="card" id="pagamentos"><h2>Pagamentos</h2>
+    {% for x in pagamentos %}
+    <div class="pagamento">
+      <p><b>{{ x.l.valor|brl }}</b> · vence {{ x.l.vencimento|dt }}{% if x.l.parcela %} <small class="mute">(parcela {{ x.l.parcela }})</small>{% endif %}</p>
+      {% if x.pix %}
+      <div class="pix-caixa">{{ x.pix.svg|safe }}</div>
+      <label class="bloco">PIX copia e cola <textarea id="pix-{{ x.l.id }}" rows="3" readonly>{{ x.pix.copia_cola }}</textarea></label>
+      <div class="barra-acoes mt"><button type="button" class="btn sec" data-copiar="pix-{{ x.l.id }}">Copiar código PIX</button>
+      {% endif %}
+      {% if x.link %}{% if not x.pix %}<div class="barra-acoes mt">{% endif %}<a class="btn" href="{{ x.link }}" target="_blank" rel="noopener">Pagar com boleto ou PIX</a>{% endif %}
+      {% if x.pix or x.link %}</div>{% else %}<p class="mute">Fale com {{ e.nome }} para receber a forma de pagamento.</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
   {% if p.diario %}
   <div class="card"><h2>Novidades</h2>
     <ul class="passos">{% for ev in p.diario %}<li><small class="mute">{{ ev.quando|dt('%d/%m/%Y %H:%M') }}</small> · {{ ev.texto }}</li>{% endfor %}</ul>

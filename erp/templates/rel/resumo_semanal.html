@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titulo %}Resumo da semana{% endblock %}
+{% block conteudo %}
+<p class="mute mb">Semana passada: {{ r.de|dt }} a {{ r.ate|dt }} · e o que vem nesta semana. Chega toda segunda de manhã no celular e por e-mail (Notificações → Resumo da semana).</p>
+<div class="grade g2">
+  {% for p in r.partes %}
+  <div class="card"><h2><a href="{{ p.link }}">{{ p.titulo }}</a></h2>
+    <ul class="resumo-lista">{% for i in p['itens'] %}
+      <li class="{{ 'alerta' if i.alerta }}">{% if i.link %}<a href="{{ i.link }}">{{ i.texto }}</a>{% else %}{{ i.texto }}{% endif %}
+        {% if i.detalhe %}<br><small class="mute">{{ i.detalhe }}</small>{% endif %}</li>{% endfor %}</ul>
+  </div>
+  {% else %}<div class="card"><p class="mute">Nada para mostrar com as suas permissões.</p></div>{% endfor %}
+</div>
+{% endblock %}

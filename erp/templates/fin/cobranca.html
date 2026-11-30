@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block titulo %}Cobrança · {{ l.valor|brl }}{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb">
+  {% if o %}<a href="{{ url_for('almox.ver', oid=o.id) }}#faturamento">← OS {{ o.numero }}</a>{% else %}<a href="{{ url_for('fin.inicio', tipo='receber') }}">← Contas a receber</a>{% endif %}
+  <span class="mute">{{ l.cliente.nome if l.cliente else '' }} · {{ l.descricao }}{% if l.parcela %} ({{ l.parcela }}){% endif %} · vence {{ l.vencimento|dt }}</span>
+</div>
+{% if l.pago_em %}<div class="card"><p><span class="tag verde">Recebida</span> em {{ l.pago_em|dt }} · {{ (l.valor_pago or l.valor)|brl }}</p></div>
+{% else %}
+<div class="grade g2">
+  <div class="card">
+    <h2>PIX da empresa <small class="mute">· grátis, cai direto na conta da chave</small></h2>
+    {% if pix %}
+    <div class="pix-caixa">{{ pix.svg|safe }}</div>
+    <p class="mb"><b class="numero-grande">{{ l.valor|brl }}</b> <small class="mute">identificador {{ pix.txid }}</small></p>
+    <label class="bloco">PIX copia e cola <textarea id="pix-copia" rows="3" readonly>{{ pix.copia_cola }}</textarea></label>
+    <div class="barra-acoes mt"><button type="button" class="btn sec" data-copiar="pix-copia">Copiar código</button>
+      <a class="btn sec" href="{{ whatsapp }}" target="_blank" rel="noopener">Mandar pelo WhatsApp</a></div>
+    <p class="mute mt">Quando o cliente pagar, dê baixa aqui ou pela conciliação bancária (o valor e o identificador aparecem no extrato).</p>
+    {% elif pix_erro %}<p class="flash erro">{{ pix_erro }}</p>
+    {% else %}<p class="mute">Cadastre a chave PIX da empresa em <a href="{{ url_for('cfg.cobranca') }}">Configurações → Cobrança</a>.</p>{% endif %}
+  </div>
+  <form method="post" class="card">{{ csrf() }}
+    <h2>Boleto e PIX pelo Asaas <small class="mute">· baixa automática</small></h2>
+    {% if not asaas_ligado %}<p class="mute">Opcional: com uma conta no Asaas, a parcela vira boleto/PIX e é baixada sozinha quando o cliente paga. Configure em <a href="{{ url_for('cfg.cobranca') }}">Configurações → Cobrança</a>.</p>
+    {% elif l.cobranca_id and l.cobranca_status != 'DELETED' %}
+      <p class="mb">Situação: <span class="tag {{ 'verde' if l.cobranca_status in pagos else ('verm' if l.cobranca_status == 'OVERDUE' else 'amarela') }}">{{ situacoes.get(l.cobranca_status, l.cobranca_status) }}</span></p>
+      {% if l.cobranca_url %}<label class="bloco">Link de pagamento (boleto ou PIX) <input id="link-cobranca" value="{{ l.cobranca_url }}" readonly></label>
+      <div class="barra-acoes mt"><button type="button" class="btn sec" data-copiar="link-cobranca">Copiar link</button>
+        <a class="btn sec" href="{{ l.cobranca_url }}" target="_blank" rel="noopener">Abrir</a>
+        {% if l.boleto_url %}<a class="btn sec" href="{{ l.boleto_url }}" target="_blank" rel="noopener">Boleto PDF</a>{% endif %}
+        <a class="btn sec" href="{{ whatsapp }}" target="_blank" rel="noopener">WhatsApp</a></div>{% endif %}
+      <div class="barra-acoes mt"><button class="btn sec" name="acao" value="atualizar">Atualizar situação</button>
+        <button class="btn perigo" name="acao" value="cancelar" data-confirma="Cancelar a cobrança no Asaas?">Cancelar cobrança</button></div>
+      <p class="mute mt">O sistema confere as cobranças de hora em hora e dá baixa sozinho quando o cliente paga.</p>
+    {% else %}
+      <p class="mb">Cria a cobrança de {{ l.valor|brl }} no Asaas para {{ l.cliente.nome if l.cliente else 'o cliente' }}: ele escolhe boleto ou PIX numa página de pagamento.</p>
+      <button class="btn" name="acao" value="emitir">Gerar boleto/PIX no Asaas</button>
+    {% endif %}
+  </form>
+</div>
+{% endif %}
+{% endblock %}

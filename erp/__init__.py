@@ -180,7 +180,7 @@ def create_app(config=None):
     def rotinas_cmd():
         """Extrato dos bancos conectados e depois a Agenda do Google (uma tarefa agendada só, a cada hora)."""
         from erp import rotinas
-        click.echo("\n".join(rotinas.banco() + rotinas.agenda() + rotinas.notificacoes()))
+        click.echo("\n".join(rotinas.banco() + rotinas.agenda() + rotinas.cobrancas() + rotinas.notificacoes()))
 
     @app.cli.command("demo")
     def demo():

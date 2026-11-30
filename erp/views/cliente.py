@@ -72,7 +72,26 @@ def acompanhar(token):
     o.acomp_aberto_em = agora_utc()
     db.session.commit()
     e = db.session.get(Empresa, o.empresa_id)
-    return render_template("cliente/acompanhar.html", o=o, e=e, p=portal.publico(o), token=token), 200, CABECALHOS
+    return render_template("cliente/acompanhar.html", o=o, e=e, p=portal.publico(o), token=token,
+                           pagamentos=_pagamentos(o, e)), 200, CABECALHOS
+
+
+def _pagamentos(o, e):
+    """Parcelas em aberto da OS, com o PIX da empresa e o link do Asaas (quando houver)."""
+    from erp.models import Lancamento
+    from erp.services import pix
+    saida = []
+    for l in (Lancamento.query.filter_by(os_id=o.id, tipo="receber").filter(Lancamento.pago_em.is_(None))
+              .order_by(Lancamento.vencimento).all()):
+        x = {"l": l, "pix": None,
+             "link": l.cobranca_url if l.cobranca_url and l.cobranca_status not in ("DELETED", "REFUNDED") else ""}
+        if pix.da_empresa(e):
+            try:
+                x["pix"] = pix.cobranca(e, l, o.numero)
+            except pix.ErroPix:
+                pass
+        saida.append(x)
+    return saida
 
 
 @bp.get("/acompanhar/<token>/arquivo/<int:aid>")
