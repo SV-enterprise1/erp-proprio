@@ -16,7 +16,7 @@ PAGINAS = ["/painel", "/dono", "/os", "/os/cronograma", "/os/propostas", "/secao
            "/financeiro/ler-conta", "/relatorios/dre-mensal", "/relatorios/resumo-semanal", "/compras/",
            "/compras/cotacoes/", "/estoque/", "/estoque/certificados/", "/maquinas/", "/seguranca/", "/visitas",
            "/fiscal/nfse/", "/config/backup", "/config/cobranca", "/assistente", "/avisos", "/primeiros-passos",
-           "/config/auditoria", "/config/saude", "/config/minha-senha"]
+           "/config/auditoria", "/config/saude", "/config/minha-senha", "/os/avaliacoes", "/agenda/", "/agenda/minha"]
 
 
 def commit_publicado():

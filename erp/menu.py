@@ -25,6 +25,10 @@ SECOES = [
          _o("Ordens de serviço", "Abrir e acompanhar as OS, orçamento, anexos e projeto", "almox.lista", "📋",
             lambda u: u.pode("os_ver"), ("almox.lista", "almox.ver", "almox.imprimir", "orc.ver", "projeto.ver", "almox.qualidade"),
             contador="os_abertas"),
+         _o("Avaliações dos clientes", "Nota de 0 a 10 depois da entrega (NPS) e as notas baixas para tratar",
+            "almox.avaliacoes", "⭐", lambda u: u.pode("os_ver") or u.pode("vendas")),
+         _o("Agenda da equipe", "Quem vai para qual obra, com carro e ferramentas", "agenda.semana", "👷",
+            lambda u: u.pode("os_ver"), ("agenda.",)),
          _o("Visitas técnicas", "Medidas, fotos e croqui na obra (funciona sem internet)", "visita.lista", "📏",
             lambda u: u.pode("os") or u.pode("vendas") or u.pode("os_ver"), ("visita.",)),
          _o("Funil de propostas", "Propostas enviadas, aprovadas e recusadas", "orc.funil", "📈",
@@ -152,6 +156,7 @@ SECOES = [
      "opcoes": [
          _o("Instalar o app", "Ícone no celular e no computador", "app.instalar", "📲", lambda u: True),
          _o("Notificações", "Avisos no celular", "avisos.inicio", "🔔", lambda u: True),
+         _o("Minha agenda", "Onde vou trabalhar nos próximos dias", "agenda.minha", "🗓️", lambda u: True),
          _o("Modo campo", "Horas e saída de material sem internet", "campo.tela", "📶",
             lambda u: u.pode("os") or u.pode("almoxarifado")),
      ]},

@@ -58,6 +58,17 @@ def acompanhar(token):
     o = portal.achar(token)
     if o is None:
         abort(404)
+    if request.method == "POST" and request.form.get("acao") == "avaliar":
+        from erp.services import avaliacao
+        try:
+            avaliacao.registrar(o, request.form.get("nota"), request.form.get("comentario"), request.form.get("nome"),
+                                request.form.get("publicar"))
+            db.session.commit()
+            flash("Obrigado pela avaliação!", "ok")
+        except avaliacao.ErroAvaliacao as e:
+            db.session.rollback()
+            flash(str(e), "erro")
+        return redirect(url_for("cliente.acompanhar", token=token) + "#avaliar")
     if request.method == "POST":
         try:
             portal.assinar(o, request.form.get("nome"), request.form.get("doc"), request.form.get("obs"),
@@ -73,7 +84,13 @@ def acompanhar(token):
     db.session.commit()
     e = db.session.get(Empresa, o.empresa_id)
     return render_template("cliente/acompanhar.html", o=o, e=e, p=portal.publico(o), token=token,
-                           pagamentos=_pagamentos(o, e)), 200, CABECALHOS
+                           pagamentos=_pagamentos(o, e), avaliacao=_avaliacao(o)), 200, CABECALHOS
+
+
+def _avaliacao(o):
+    from erp.models import AvaliacaoCliente
+    from erp.services import avaliacao
+    return {"pode": avaliacao.pode_avaliar(o), "feita": AvaliacaoCliente.query.filter_by(os_id=o.id).first()}
 
 
 def _pagamentos(o, e):

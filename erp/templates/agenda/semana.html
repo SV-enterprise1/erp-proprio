@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block titulo %}Agenda da equipe{% endblock %}
+{% block conteudo %}
+{{ ajuda('agenda') }}
+<div class="barra-acoes mb">
+  <a class="btn sec" href="{{ url_for('agenda.semana', semana=anterior) }}">← Semana anterior</a>
+  <b>{{ s.dias[0]|dt('%d/%m') }} a {{ s.dias[-1]|dt('%d/%m') }}</b>
+  <a class="btn sec" href="{{ url_for('agenda.semana', semana=proxima) }}">Próxima →</a>
+  <span class="esp"></span>
+  {% if g.usuario.pode('os') %}<form method="post">{{ csrf() }}<input type="hidden" name="semana" value="{{ s.inicio.isoformat() }}"><button class="btn sec" name="acao" value="copiar" data-confirma="Repetir a escala da semana anterior nos dias vazios?">Copiar a semana anterior</button></form>{% endif %}
+</div>
+{% if s.conflitos or s.sem_equipe %}<div class="card">
+  {% for c in s.conflitos %}<p class="flash erro">Carro em dois lugares: {{ c }}</p>{% endfor %}
+  {% if s.sem_equipe %}<p class="txt-verm">Entrega até sábado sem ninguém escalado: {% for o in s.sem_equipe %}<a href="{{ url_for('almox.ver', oid=o.id) }}">OS {{ o.numero }}</a> ({{ o.previsao|dt('%d/%m') }}){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+</div>{% endif %}
+<div class="card">
+  <div class="tabela"><table class="agenda"><thead><tr><th>Equipe</th>{% for d in s.dias %}<th class="{{ 'hoje' if d == hoje }}">{{ ['seg','ter','qua','qui','sex','sáb'][loop.index0] }} {{ d|dt('%d/%m') }}</th>{% endfor %}</tr></thead><tbody>
+  {% for c in s.colaboradores %}<tr><td><b>{{ c.nome }}</b>{% if c.setor %}<br><small class="mute">{{ c.setor }}</small>{% endif %}</td>
+    {% for d in s.dias %}<td class="{{ 'hoje' if d == hoje }}">{% for a in s.grade.get((c.id, d), []) %}
+      <div class="chip-agenda {{ 'oficina' if not a.os_id }}">{% if a.turno != 'dia' %}<small>{{ turnos[a.turno] }}</small> {% endif %}{% if a.os %}<a href="{{ url_for('almox.ver', oid=a.os_id) }}">OS {{ a.os.numero }}</a>{% else %}{{ a.local }}{% endif %}
+        {% if a.veiculo or a.saida %}<br><small>{{ a.veiculo }}{{ ' · ' if a.veiculo and a.saida }}{{ a.saida }}</small>{% endif %}
+        {% if g.usuario.pode('os') %}<form method="post" class="inline">{{ csrf() }}<input type="hidden" name="semana" value="{{ s.inicio.isoformat() }}"><input type="hidden" name="alocacao" value="{{ a.id }}"><button class="x-chip" name="acao" value="remover" aria-label="Tirar">×</button></form>{% endif %}</div>
+    {% endfor %}</td>{% endfor %}</tr>
+  {% else %}<tr><td colspan="7" class="mute">Nenhum colaborador. Cadastre em Segurança do trabalho ou na saída de material.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% if g.usuario.pode('os') %}
+<form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="alocar"><input type="hidden" name="semana" value="{{ s.inicio.isoformat() }}">
+  <h2>Escalar</h2>
+  <div class="checks-equipe">{% for c in s.colaboradores %}<label class="check"><input type="checkbox" name="colaborador" value="{{ c.id }}"> {{ c.nome }}</label>{% endfor %}</div>
+  <div class="grade g3 mt">
+    <label class="bloco">OS <select name="os_id"><option value="">— sem OS (oficina, folga…) —</option>{% for o in abertas %}<option value="{{ o.id }}">OS {{ o.numero }} · {{ o.descricao[:40] }}</option>{% endfor %}</select></label>
+    <label class="bloco">Local <input name="local" maxlength="200" placeholder="vazio = local da obra; ou: Oficina, Folga, Curso"></label>
+    <label class="bloco">Turno <select name="turno">{% for k, v in turnos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <label class="bloco">De <input type="date" name="de" value="{{ (hoje if hoje >= s.dias[0] and hoje <= s.dias[-1] else s.dias[0]).isoformat() }}" required></label>
+    <label class="bloco">Até <input type="date" name="ate"></label>
+    <label class="bloco">Carro <input name="veiculo" list="veiculos" maxlength="60"></label>
+    <datalist id="veiculos">{% for v in veiculos %}<option value="{{ v }}">{% endfor %}</datalist>
+    <label class="bloco">Saída <input name="saida" maxlength="5" placeholder="07:00"></label>
+    <label class="bloco">Ferramentas <input name="ferramentas" maxlength="300" placeholder="máquina de solda, andaime…"></label>
+    <label class="bloco">Observação <input name="obs" maxlength="300"></label>
+  </div>
+  <label class="check mt"><input type="checkbox" name="sabado" value="1"> Incluir sábado</label>
+  <button class="btn mt">Escalar</button>
+</form>
+<details class="card"><summary>Avisos no celular de cada um</summary>
+  <p class="mute mt mb">Ligue cada colaborador ao usuário dele: na véspera, às 17h, ele recebe no celular a agenda do dia seguinte (obra, carro, horário e o que levar).</p>
+  {% for c in s.colaboradores %}<form method="post" class="linha-form">{{ csrf() }}<input type="hidden" name="acao" value="vincular"><input type="hidden" name="semana" value="{{ s.inicio.isoformat() }}"><input type="hidden" name="colaborador" value="{{ c.id }}">
+    <span class="cresce">{{ c.nome }}</span><select name="usuario" aria-label="Usuário de {{ c.nome }}"><option value="">sem aviso</option>{% for u in usuarios %}<option value="{{ u.id }}" {{ 'selected' if c.usuario_id == u.id }}>{{ u.nome }}</option>{% endfor %}</select><button class="btn sec peq">Salvar</button></form>{% endfor %}
+</details>
+{% endif %}
+{% endblock %}

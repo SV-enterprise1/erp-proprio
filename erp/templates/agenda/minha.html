@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titulo %}Minha agenda{% endblock %}
+{% block conteudo %}
+{% if not c %}<div class="card"><p class="mute">Seu usuário ainda não está ligado a um colaborador da agenda. Peça para quem monta a escala ligar em Agenda da equipe → Avisos no celular.</p></div>
+{% else %}
+<div class="card"><h2>{{ c.nome }} · próximos 7 dias</h2>
+  {% if alocs %}<ul class="resumo-lista">{% for a in alocs %}<li class="{{ 'alerta' if a.data == hoje }}"><b>{{ a.data|dt('%d/%m') }}{{ ' (hoje)' if a.data == hoje }}</b> · {% if a.os %}<a href="{{ url_for('almox.ver', oid=a.os_id) }}">{{ onde(a) }}</a>{% else %}{{ onde(a) }}{% endif %}
+    <br><small>{{ texto(a)|replace(onde(a) ~ ' · ', '') if texto(a) != onde(a) else '' }}</small></li>{% endfor %}</ul>
+  {% else %}<p class="mute">Nada escalado nos próximos dias.</p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
