@@ -67,6 +67,14 @@ def ver(oid):
                 ev.visivel_cliente = bool(request.form.get("cliente")) and g.usuario.pode("os")
                 db.session.commit()
             return redirect(url_for("almox.ver", oid=o.id) + "#diario")
+        if acao == "garantia":
+            if not g.usuario.pode("os"):
+                abort(403)
+            n = request.form.get("meses", type=int)
+            o.garantia_meses = n if n is not None and 0 <= n <= 120 else None
+            db.session.commit()
+            flash("Garantia desta OS salva.", "ok")
+            return redirect(url_for("almox.ver", oid=o.id))
         if acao == "pedir_avaliacao":
             from erp.services import avaliacao, portal
             if not g.usuario.pode("os"):
@@ -133,7 +141,7 @@ def ver(oid):
     return render_template("os/ver.html", o=o, r=almox.resumo_os(o), diario=almox.diario(o), nomes=almox.STATUS_OS,
                            qual=qualidade.resumo(o), notas_servico=_notas_servico(o), fat_hoje=hoje(),
                            avaliacao_os=__import__("erp.models", fromlist=["x"]).AvaliacaoCliente.query.filter_by(os_id=o.id).first(),
-                           escala=_escala_os(o),
+                           escala=_escala_os(o), garantia_os=__import__("erp.services.garantia", fromlist=["x"]).situacao(o),
                            fat=fat, tamanho=anexos.tamanho_legivel, pode_excluir_anexo=anexos.pode_excluir,
                            reservas=almox.reservas_da_os(o), rotulo_produto=_rotulo,
                            produtos=Produto.query.filter(Produto.ativo.is_(True)).order_by(Produto.nome).limit(2000).all()
@@ -529,3 +537,46 @@ def avaliacoes():
         return redirect(url_for("almox.avaliacoes"))
     e = db.session.get(Empresa, g.usuario.empresa_id)
     return render_template("os/avaliacoes.html", r=avaliacao.painel(), e=e, classe=avaliacao.classe)
+
+
+# ---------- pós-obra e garantia ----------
+@bp.route("/os/chamados", methods=["GET", "POST"])
+@login_obrigatorio()
+def chamados():
+    from erp.models import ChamadoGarantia, Empresa
+    from erp.services import garantia
+    if not (g.usuario.pode("os_ver") or g.usuario.pode("vendas")):
+        abort(403)
+    if request.method == "POST":
+        f, acao = request.form, request.form.get("acao")
+        try:
+            if acao == "padrao" and g.usuario.pode("config"):
+                n = f.get("meses", type=int)
+                if n is None or not 0 <= n <= 120:
+                    raise garantia.ErroGarantia("Garantia: de 0 a 120 meses.")
+                db.session.get(Empresa, g.usuario.empresa_id).garantia_meses = n
+                flash("Garantia padrão salva.", "ok")
+            elif acao in ("responder", "abrir_os"):
+                if not g.usuario.pode("os"):
+                    abort(403)
+                c = achar(ChamadoGarantia, f.get("chamado", type=int) or 0)
+                if acao == "responder":
+                    garantia.responder(c, f.get("status"), f.get("resposta"), autor())
+                    flash("Resposta salva: o cliente vê no portal.", "ok")
+                else:
+                    o = garantia.abrir_os(c, autor())
+                    db.session.commit()
+                    flash(f"OS {o.numero} aberta para o chamado.", "ok")
+                    return redirect(url_for("almox.ver", oid=o.id))
+            db.session.commit()
+        except garantia.ErroGarantia as e:
+            db.session.rollback()
+            flash(str(e), "erro")
+        return redirect(url_for("almox.chamados"))
+    abertos = (ChamadoGarantia.query.filter(ChamadoGarantia.status.in_(("aberto", "agendado")))
+               .order_by(ChamadoGarantia.criado_em).all())
+    fechados = (ChamadoGarantia.query.filter(ChamadoGarantia.status.in_(("resolvido", "recusado")))
+                .order_by(ChamadoGarantia.id.desc()).limit(50).all())
+    return render_template("os/chamados.html", abertos=abertos, fechados=fechados, status=garantia.STATUS,
+                           oportunidades=garantia.oportunidades(), whatsapp=garantia.whatsapp,
+                           e=db.session.get(Empresa, g.usuario.empresa_id))

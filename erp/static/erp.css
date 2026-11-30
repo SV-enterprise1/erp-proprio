@@ -441,3 +441,21 @@ form.inline{display:inline-block;margin-left:6px}
 .chip-agenda.oficina{background:#f1f1f1}
 .x-chip{position:absolute;top:0;right:2px;border:0;background:none;cursor:pointer;color:var(--mute);font-size:1rem}
 .checks-equipe{display:flex;flex-wrap:wrap;gap:10px 18px}
+/* painel da oficina (TV) */
+.tv{background:#0b1220;color:#e8edf6;min-height:100vh;padding:24px 32px;font-size:1.35rem}
+.tv-topo{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #24324d;padding-bottom:10px;margin-bottom:14px}
+.tv-topo h1{font-size:2rem;margin:0;color:#fff}
+.tv-hora{font-size:1.6rem;color:#9fb3d9}
+.tv-alertas{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.tv-alertas span{background:#5c1a14;color:#ffd7d2;border-radius:8px;padding:6px 12px;font-size:1.1rem}
+.tv-grade{display:grid;grid-template-columns:2fr 1fr 1fr;gap:18px}
+.tv-bloco{background:#121c30;border-radius:12px;padding:16px 18px}
+.tv-largo{grid-row:span 2}
+.tv-bloco h2{font-size:1.3rem;text-transform:uppercase;letter-spacing:.06em;color:#9fb3d9;margin:0 0 10px}
+.tv-sub{margin-top:16px !important}
+.tv-linha{display:flex;flex-direction:column;padding:8px 0;border-bottom:1px solid #1e2a44}
+.tv-linha b{color:#fff}
+.tv-linha small{color:#9fb3d9;font-size:1rem}
+.tv-ruim{outline:3px solid #b42318}
+.tv-vazio{color:#6f82a8}
+@media(max-width:1000px){.tv-grade{grid-template-columns:1fr}.tv-largo{grid-row:auto}}

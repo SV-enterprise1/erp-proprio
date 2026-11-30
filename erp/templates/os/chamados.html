@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Pós-obra e garantia{% endblock %}
+{% block conteudo %}
+{{ ajuda('chamados') }}
+<div class="card"><h2>Chamados em aberto <span class="tag">{{ abertos|length }}</span></h2>
+  {% for c in abertos %}
+  <div class="erro-item">
+    <p><b>#{{ c.id }}</b> · <a href="{{ url_for('almox.ver', oid=c.os_id) }}">OS {{ c.os.numero }}</a> {{ c.os.cliente.nome if c.os.cliente else '' }} · {{ c.criado_em|dt }}
+      {% if not c.dentro_garantia %}<span class="tag">fora da garantia</span>{% endif %} <span class="tag {{ 'amarela' if c.status == 'agendado' else 'verm' }}">{{ status[c.status] }}</span></p>
+    <p class="mt">{{ c.descricao }}</p>
+    <p class="mute">{{ c.nome }} {{ c.telefone }}{% if c.os_servico %} · atendimento: <a href="{{ url_for('almox.ver', oid=c.os_servico_id) }}">OS {{ c.os_servico.numero }}</a>{% endif %} · <a href="{{ url_for('almox.ver', oid=c.os_id) }}#anexos">fotos</a></p>
+    {% if g.usuario.pode('os') %}
+    <form method="post" class="linha-form mt">{{ csrf() }}<input type="hidden" name="chamado" value="{{ c.id }}">
+      <label>Situação <select name="status">{% for k, v in status.items() %}<option value="{{ k }}" {{ 'selected' if k == c.status }}>{{ v }}</option>{% endfor %}</select></label>
+      <label class="cresce">Resposta para o cliente <input name="resposta" value="{{ c.resposta }}" maxlength="4000" placeholder="ex.: vamos na quinta às 9h ajustar o trilho"></label>
+      <button class="btn sec" name="acao" value="responder">Responder</button>
+      {% if not c.os_servico_id %}<button class="btn sec" name="acao" value="abrir_os">Abrir OS de atendimento</button>{% endif %}
+    </form>{% endif %}
+  </div>
+  {% else %}<p class="mute">Nenhum chamado em aberto.</p>{% endfor %}
+</div>
+<div class="card"><h2>Oferecer manutenção <small class="mute">· aniversários e fim de garantia nos próximos 60 dias</small></h2>
+  {% if oportunidades %}<ul class="resumo-lista">{% for x in oportunidades %}<li><a href="{{ url_for('almox.ver', oid=x.os.id) }}">OS {{ x.os.numero }}</a> {{ x.os.cliente.nome }} · {{ x.motivo }} em {{ x.data|dt }}
+    <a class="btn sec peq" href="{{ whatsapp(x) }}" target="_blank" rel="noopener">Oferecer pelo WhatsApp</a></li>{% endfor %}</ul>
+  {% else %}<p class="mute">Nada nos próximos 60 dias.</p>{% endif %}
+</div>
+{% if fechados %}<div class="card"><h2>Resolvidos</h2>
+  <ul class="passos">{% for c in fechados %}<li>#{{ c.id }} · OS {{ c.os.numero }} · {{ status[c.status] }} · {{ c.descricao[:80] }}{% if c.resposta %} <small class="mute">— {{ c.resposta[:80] }}</small>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+{% if g.usuario.pode('config') %}
+<form method="post" class="card linha-form">{{ csrf() }}<input type="hidden" name="acao" value="padrao">
+  <label class="cresce">Garantia padrão das obras (meses) <input name="meses" type="number" min="0" max="120" value="{{ e.garantia_meses if e.garantia_meses is not none else 12 }}"></label>
+  <button class="btn sec">Salvar</button></form>
+{% endif %}
+{% endblock %}

@@ -524,6 +524,21 @@ bloqueio após 5 senhas erradas, CSP sem scripts embutidos.
 7. Em produção (`PRODUCAO=1`): cookie só por https, HSTS, cadastro fechado e `SECRET_KEY` de 32+ caracteres
    obrigatória (sem ela o sistema não sobe). Backup: o Neon guarda o histórico do banco (restauração por data).
 
+### Pós-obra e garantia
+
+Cada obra entregue tem garantia (12 meses por padrão, em Produção → Pós-obra e garantia; ajustável na OS). No portal do
+cliente aparece a validade e o botão para **abrir chamado** com descrição e fotos; quem cuida das OS recebe aviso,
+responde (o cliente vê no portal) e pode **abrir a OS de atendimento**. A tela lista também as obras fazendo
+aniversário ou com a garantia acabando nos próximos 60 dias, com **Oferecer pelo WhatsApp**, e de manhã vai um
+lembrete no celular.
+
+### Painel da oficina (TV)
+
+Em **Produção → Painel da oficina (TV)**: gere o link e abra na TV do galpão (sem login; dá para trocar o link). A tela
+escura, em letras grandes, se atualiza a cada 2 minutos: quem está em qual obra hoje (carro e saída, da agenda da
+equipe), entregas de hoje e amanhã, atrasadas, o resto da semana e alertas (qualidade, material atrasado, chamados de
+cliente, máquina parada).
+
 ### Avaliação do cliente (NPS)
 
 Depois da entrega (ou OS encerrada), o portal do cliente pergunta "de 0 a 10, quanto recomendaria?" com comentário. Na

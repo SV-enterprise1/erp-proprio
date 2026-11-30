@@ -30,6 +30,8 @@ TIPOS = {
     "erro_sistema": ("Erro no sistema (tela com erro, checagem depois da publicação)", ("config",)),
     "avaliacao_cliente": ("Cliente avaliou a obra (nota baixa avisa na hora)", ("os", "config")),
     "agenda_amanha": ("Minha agenda de amanhã (obra, carro e horário, à tarde)", ("os_ver",)),
+    "chamado_garantia": ("Cliente abriu chamado depois da entrega (garantia)", ("os",)),
+    "pos_obra": ("Oferecer manutenção: aniversário ou fim da garantia de uma obra", ("os", "vendas")),
 }
 HORA_ROTINA = 7  # avisos do dia a partir das 7h (Brasília)
 
@@ -187,6 +189,8 @@ def rotina(agora_brasilia=None):
         linhas.append(f"contas: {'; '.join(partes)} ({n} aparelho(s))")
     from erp.services import agenda_equipe
     linhas += agenda_equipe.rotina(agora_brasilia)
+    from erp.services import garantia
+    linhas += garantia.rotina(d)
     from erp.services import portal_fornecedor
     atrasados = portal_fornecedor.atrasados(d)
     if atrasados:

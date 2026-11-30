@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Painel da oficina (TV){% endblock %}
+{% block conteudo %}
+<div class="card">
+  <p class="mb">Uma tela para a TV do galpão, que se atualiza sozinha a cada 2 minutos: quem está em qual obra hoje (com carro e horário), entregas de hoje e amanhã, atrasadas, o resto da semana e os alertas (qualidade, material atrasado, chamados, máquina parada).</p>
+  <p class="mute mb">Abra o link no navegador da TV (Smart TV, TV box ou um computador ligado nela) e deixe em tela cheia. O link não pede login: se ele vazar, troque.</p>
+  {% if link %}
+  <div class="barra-acoes"><input id="link-tv" value="{{ link }}" readonly class="cresce" aria-label="Link da TV"><button type="button" class="btn sec" data-copiar="link-tv">Copiar</button>
+    <a class="btn sec" href="{{ link }}" target="_blank" rel="noopener">Abrir</a></div>
+  <form method="post" class="mt">{{ csrf() }}<button class="btn sec" name="acao" value="trocar" data-confirma="Trocar o link? A TV precisa abrir o link novo.">Trocar o link</button></form>
+  {% else %}
+  <form method="post">{{ csrf() }}<button class="btn">Criar o link da TV</button></form>
+  {% endif %}
+</div>
+{% endblock %}

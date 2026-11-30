@@ -25,6 +25,8 @@ def _contadores(chaves):
                                    "a resolver"),
         "manutencao_pendencias": lambda: (len(__import__("erp.services.manutencao", fromlist=["x"]).painel()["alertas"]),
                                           "a resolver"),
+        "chamados_abertos": lambda: (__import__("erp.models", fromlist=["x"]).ChamadoGarantia.query.filter(
+            __import__("erp.models", fromlist=["x"]).ChamadoGarantia.status == "aberto").count(), "abertos"),
         "cotacoes": lambda: (Cotacao.query.filter_by(status="aberta").count(), "abertas"),
         "pedidos_receber": lambda: (Compra.query.filter_by(status="enviada").count(), "a receber"),
         "notas": lambda: (NotaEntrada.query.filter(NotaEntrada.status.in_(("pendente", "resumo"))).count(),
