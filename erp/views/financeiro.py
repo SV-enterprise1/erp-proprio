@@ -244,3 +244,32 @@ def regua():
     pausados = Cliente.query.filter_by(regua_pausada=True).order_by(Cliente.nome).all()
     return render_template("fin/regua.html", e=e, hoje_lista=hoje_lista, historico=historico, pausados=pausados,
                            quando=svc_regua.quando, email_ligado=correio.ligado(), hora=svc_regua.HORA)
+
+
+@bp.route("/previsao", methods=["GET", "POST"])
+@login_obrigatorio("financeiro")
+def previsao():
+    """Previsão de caixa por semana, com o aviso de saldo apertado e o que fazer."""
+    from erp.models import Empresa
+    from erp.services import previsao_caixa as svc_prev
+    from erp.util import numero
+    e = db.session.get(Empresa, g.usuario.empresa_id)
+    if request.method == "POST":
+        try:
+            if (request.form.get("saldo") or "").strip():
+                e.caixa_saldo = numero(request.form.get("saldo"))
+                e.caixa_saldo_em = hoje()
+            e.caixa_minimo = numero(request.form.get("minimo"), padrao=None) if (request.form.get("minimo") or "").strip() else None
+            db.session.commit()
+            flash("Previsão atualizada.", "ok")
+        except ValueError:
+            db.session.rollback()
+            flash("Valor inválido.", "erro")
+        return redirect(url_for("fin.previsao"))
+    a = request.args
+    filtros = {"vencidas": a.get("vencidas", "1") == "1", "a_faturar": a.get("a_faturar", "1") == "1",
+               "propostas": a.get("propostas") == "1"}
+    r = svc_prev.calcular(e, **filtros)
+    from erp.models import ContaBancaria
+    tem_banco = ContaBancaria.query.filter(ContaBancaria.ativa.is_(True), ContaBancaria.saldo.isnot(None)).count()
+    return render_template("fin/previsao.html", r=r, e=e, f=filtros, tem_banco=tem_banco)

@@ -326,3 +326,30 @@ form.inline{display:inline-block;margin-left:6px}
 .dre .dre-pct td{color:var(--mute);font-size:.85rem}
 .dre .dre-resultado td.neg{color:#912018}
 .dre .dre-resultado td.pos{color:#1f7a3f}
+/* previsão de caixa */
+.alerta-caixa{border-left:4px solid var(--verm)}
+.previsao .barra-celula{width:30%}
+.barra-saldo{display:block;height:10px;border-radius:4px;background:#1f7a3f}
+.barra-saldo.neg{background:#b42318}
+.barra-saldo.b0{width:1%}
+.barra-saldo.b5{width:5%}
+.barra-saldo.b10{width:10%}
+.barra-saldo.b15{width:15%}
+.barra-saldo.b20{width:20%}
+.barra-saldo.b25{width:25%}
+.barra-saldo.b30{width:30%}
+.barra-saldo.b35{width:35%}
+.barra-saldo.b40{width:40%}
+.barra-saldo.b45{width:45%}
+.barra-saldo.b50{width:50%}
+.barra-saldo.b55{width:55%}
+.barra-saldo.b60{width:60%}
+.barra-saldo.b65{width:65%}
+.barra-saldo.b70{width:70%}
+.barra-saldo.b75{width:75%}
+.barra-saldo.b80{width:80%}
+.barra-saldo.b85{width:85%}
+.barra-saldo.b90{width:90%}
+.barra-saldo.b95{width:95%}
+.barra-saldo.b100{width:100%}
+.previsao tr.detalhe td{background:transparent;padding-top:0}

@@ -6,6 +6,20 @@
   <span class="mute">criada em {{ c.criada_em|dt }} por {{ c.autor }}</span>
   {% if c.recebida_em %}<span class="mute">· recebida em {{ c.recebida_em|dt }}</span>{% endif %}
   {% if c.os %}<span>· <a href="{{ url_for('almox.ver', oid=c.os_id) }}"><b>OS {{ c.os.numero }}</b></a> {{ c.os.descricao }}</span>{% endif %}</div>
+{% if c.status == 'enviada' or c.token %}
+<div class="card" id="fornecedor"><h2>Fornecedor <small class="mute">· link para confirmar o prazo e mandar nota e certificados</small></h2>
+  <p class="mb">{% if atrasado %}<span class="tag verm">atrasado</span> {% endif %}
+    Entrega: {% if c.prazo_confirmado %}<b>{{ c.prazo_confirmado|dt }}</b> (confirmada pelo fornecedor em {{ c.confirmado_em|dt }}){% elif c.previsao %}{{ c.previsao|dt }} (pedida; fornecedor ainda não confirmou){% else %}sem data{% endif %}
+    {% if c.fornecedor_obs %}<br><small class="mute">Fornecedor: {{ c.fornecedor_obs }}</small>{% endif %}
+    {% if c.token %}<br><small class="mute">Link {{ 'aberto pelo fornecedor em ' ~ (c.aberto_em|dt) if c.aberto_em else 'ainda não aberto' }}</small>{% endif %}</p>
+  {% if c.chave_nfe %}<p>Nota {{ c.nota }} recebida pelo link{% if nota_forn %} · <a href="{{ url_for('entrada.ver', nid=nota_forn.id) }}">{{ 'dar entrada' if nota_forn.status == 'pendente' else 'ver nota' }}</a>{% endif %}</p>{% endif %}
+  {% if certs %}<p>Certificados: {% for x in certs %}<a href="{{ url_for('rastreio.ver', cid=x.id) }}">{{ x.produto.nome }} · {{ x.corrida }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  {% if c.status == 'enviada' and g.usuario.pode('compras') %}
+  <form method="post" class="barra-acoes mt">{{ csrf() }}<button class="btn sec" name="acao" value="link" formtarget="_blank">Mandar o link pelo WhatsApp</button>
+    {% if link_fornecedor %}<input id="link-forn" value="{{ link_fornecedor }}" readonly aria-label="Link do fornecedor"><button type="button" class="btn sec" data-copiar="link-forn">Copiar link</button>{% endif %}</form>
+  {% endif %}
+</div>
+{% endif %}
 {% if not c.os and aberta %}
 <form method="post" class="card linha-form">{{ csrf() }}<input type="hidden" name="acao" value="os">
   <span class="tag verm">sem OS</span>

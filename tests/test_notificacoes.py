@@ -106,7 +106,7 @@ class TestNotificacoes(BaseAlmox):
         h.post("/avisos", data={"_csrf": h.token, "acao": "preferencias", "tipo": ["os_atrasada"]})
         with usar_empresa(self.e1):
             u = Usuario.query.filter_by(email="um@x.com").one()
-            self.assertEqual(avisos.desligados(u), {"cotacao_resposta", "ia_pronta", "contas_dia", "proposta_resposta", "entrega_assinada", "resumo_semanal", "sst", "manutencao"})
+            self.assertEqual(avisos.desligados(u), {"cotacao_resposta", "ia_pronta", "contas_dia", "proposta_resposta", "entrega_assinada", "resumo_semanal", "sst", "manutencao", "caixa", "pedido_atrasado", "fornecedor_pedido"})
         with mock.patch.object(webpush.requests, "post", return_value=Resposta(201)) as post:
             r = h.post("/avisos", data={"_csrf": h.token, "acao": "teste"}, follow_redirects=True)
         self.assertIn("teste enviada para 1 aparelho", r.get_data(as_text=True))
@@ -143,7 +143,9 @@ class TestNotificacoes(BaseAlmox):
                                       vencimento=hoje() - timedelta(days=5)))
             db.session.commit()
             cedo = datetime.combine(hoje(), datetime.min.time()) + timedelta(hours=6)
-            with mock.patch.object(webpush.requests, "post", return_value=Resposta(201)) as post:
+            from erp.services import previsao_caixa
+            with mock.patch.object(webpush.requests, "post", return_value=Resposta(201)) as post, \
+                    mock.patch.object(previsao_caixa, "texto_aviso", return_value=("", "")):  # o aviso de segunda tem teste próprio
                 self.assertEqual(avisos.rotina(cedo), [])  # antes das 7h, nada
                 linhas = avisos.rotina(cedo + timedelta(hours=2))
                 db.session.commit()
