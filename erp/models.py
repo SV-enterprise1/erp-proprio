@@ -50,6 +50,12 @@ class Empresa(db.Model):
     custo_hora = db.Column(db.Numeric(10, 2))
     custo_hora_em = db.Column(db.DateTime)
     custo_hora_config = db.Column(db.Text, default="")  # escolhas da tela (JSON): categorias, extras, meses
+    # cobrança: PIX próprio (QR "copia e cola" com a chave da empresa) e, opcional, boleto/PIX pelo Asaas
+    pix_chave = db.Column(db.String(77), default="")
+    pix_nome = db.Column(db.String(25), default="")  # nome do recebedor como aparece no app do banco
+    pix_cidade = db.Column(db.String(15), default="")
+    asaas_chave = db.Column(db.Text, default="")  # chave da API, cifrada com a SECRET_KEY
+    asaas_ambiente = db.Column(db.String(10), default="producao")  # producao | sandbox
     criada_em = db.Column(db.DateTime, default=agora_utc)
 
     def tem(self, modulo):
@@ -188,6 +194,7 @@ class Produto(DaEmpresa, db.Model):
 class Cliente(DaEmpresa, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     nome = db.Column(db.String(160), nullable=False)
+    asaas_id = db.Column(db.String(40), default="")  # cadastro do cliente no Asaas (cobranças)
     documento = db.Column(db.String(14), default="")
     telefone = db.Column(db.String(30), default="")
     email = db.Column(db.String(120), default="")
@@ -377,6 +384,11 @@ class Lancamento(DaEmpresa, db.Model):
     observacao = db.Column(db.String(300), default="")
     documento = db.Column(db.String(60), default="")  # nº da nota ou do boleto
     data_emissao = db.Column(db.Date)  # emissão da nota fiscal
+    # cobrança pelo Asaas (boleto/PIX com baixa automática)
+    cobranca_id = db.Column(db.String(40), default="")
+    cobranca_url = db.Column(db.String(300), default="")  # página de pagamento (boleto ou PIX)
+    boleto_url = db.Column(db.String(300), default="")
+    cobranca_status = db.Column(db.String(30), default="")
     criado_em = db.Column(db.DateTime, default=agora_utc)
     venda = db.relationship("Venda", back_populates="lancamentos")
     compra = db.relationship("Compra")

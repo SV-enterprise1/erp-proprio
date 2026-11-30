@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titulo %}Cobrança: PIX e boleto{% endblock %}
+{% block conteudo %}
+<form method="post" class="card">{{ csrf() }}
+  <h2>PIX da empresa <small class="mute">· grátis: QR code e "copia e cola" nas faturas e no link do cliente</small></h2>
+  <div class="campos">
+    <label>Chave PIX <input name="pix_chave" value="{{ e.pix_chave }}" maxlength="77" placeholder="CNPJ, e-mail, +55 celular ou aleatória"></label>
+    <label>Nome do recebedor <input name="pix_nome" value="{{ e.pix_nome or e.nome[:25] }}" maxlength="25"></label>
+    <label>Cidade <input name="pix_cidade" value="{{ e.pix_cidade }}" maxlength="15" placeholder="ex.: CAMPINAS"></label>
+  </div>
+  <h2 class="mt">Asaas <small class="mute">· opcional: boleto e PIX com baixa automática</small></h2>
+  <p class="mute mb">Crie a conta em asaas.com, depois em Integrações → Chave de API copie a chave e cole aqui. Sem mensalidade; o Asaas cobra uma taxa por boleto/PIX recebido. Use "Teste (sandbox)" para experimentar sem cobrar de verdade.</p>
+  <div class="campos">
+    <label class="largo">Chave da API {% if asaas_ligado %}<small class="mute">(já cadastrada; deixe vazio para manter)</small>{% endif %}<input name="asaas_chave" type="password" autocomplete="off" placeholder="{{ '••••••••' if asaas_ligado else '$aact_...' }}"></label>
+    <label>Ambiente <select name="asaas_ambiente"><option value="producao" {{ 'selected' if e.asaas_ambiente != 'sandbox' }}>Produção</option><option value="sandbox" {{ 'selected' if e.asaas_ambiente == 'sandbox' }}>Teste (sandbox)</option></select></label>
+    {% if asaas_ligado %}<label class="check"><input type="checkbox" name="asaas_remover" value="1"> remover a chave</label>{% endif %}
+  </div>
+  <div class="barra-acoes mt"><button class="btn">Salvar</button>
+    {% if asaas_ligado %}<button class="btn sec" name="acao" value="testar">Testar conexão com o Asaas</button>{% endif %}</div>
+</form>
+{% endblock %}

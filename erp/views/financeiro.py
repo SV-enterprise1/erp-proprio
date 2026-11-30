@@ -149,3 +149,53 @@ def custo_hora():
             flash(str(ex), "erro")
         return redirect(url_for("fin.custo_hora"))
     return render_template("fin/custo_hora.html", r=svc_ch.calcular(e), e=e)
+
+
+@bp.route("/cobranca/<int:lid>", methods=["GET", "POST"])
+@login_obrigatorio()
+def cobranca(lid):
+    """PIX próprio (QR e copia e cola) e, se ligado, boleto/PIX pelo Asaas de uma parcela a receber."""
+    from erp.models import Empresa, OrdemServico
+    from erp.services import asaas, pix
+    if not (g.usuario.pode("financeiro") or g.usuario.pode("os")):
+        flash("Seu usuário não tem acesso às cobranças.", "erro")
+        return redirect(url_for("painel.inicio"))
+    l = achar(Lancamento, lid)
+    if l.tipo != "receber":
+        flash("Cobrança é de conta a receber.", "erro")
+        return redirect(url_for("fin.inicio", tipo="pagar"))
+    e = db.session.get(Empresa, g.usuario.empresa_id)
+    o = db.session.get(OrdemServico, l.os_id) if l.os_id else None
+    if request.method == "POST":
+        acao = request.form.get("acao")
+        try:
+            if acao == "emitir":
+                asaas.emitir(e, l)
+                flash("Cobrança criada no Asaas: mande o link ao cliente.", "ok")
+            elif acao == "atualizar":
+                flash("Pagamento confirmado: parcela baixada." if asaas.atualizar(e, l)
+                      else f"Situação no Asaas: {asaas.SITUACOES.get(l.cobranca_status, l.cobranca_status)}.", "ok")
+            elif acao == "cancelar":
+                asaas.cancelar(e, l)
+                flash("Cobrança cancelada no Asaas.", "ok")
+            db.session.commit()
+        except asaas.ErroAsaas as ex:
+            db.session.rollback()
+            flash(str(ex), "erro")
+        return redirect(url_for("fin.cobranca", lid=l.id))
+    pix_dados, pix_erro = None, None
+    if pix.da_empresa(e) and not l.pago_em:
+        try:
+            pix_dados = pix.cobranca(e, l, o.numero if o else None)
+        except pix.ErroPix as ex:
+            pix_erro = str(ex)
+    from urllib.parse import quote
+    from erp.services import pedido_preco
+    texto = f"Olá! Segue a cobrança de {brl(l.valor)} (vencimento {l.vencimento:%d/%m/%Y})" + (
+        f" da OS {o.numero}" if o else "") + ".\n" + (
+        f"Pagar por boleto ou PIX: {l.cobranca_url}\n" if l.cobranca_url else "") + (
+        f"PIX copia e cola:\n{pix_dados['copia_cola']}" if pix_dados else "")
+    tel = pedido_preco.numero_whatsapp(l.cliente.telefone if l.cliente else "")
+    return render_template("fin/cobranca.html", l=l, o=o, e=e, pix=pix_dados, pix_erro=pix_erro,
+                           asaas_ligado=asaas.ligado(e), situacoes=asaas.SITUACOES, pagos=asaas.PAGO,
+                           whatsapp=f"https://wa.me/{tel}?text={quote(texto)}" if tel else f"https://wa.me/?text={quote(texto)}")

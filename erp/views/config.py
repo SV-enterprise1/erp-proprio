@@ -151,3 +151,33 @@ def agenda():
         return redirect(request.url)
     proximos, total = svc.resumo_proximos(c)
     return render_template("cfg/agenda.html", c=c, proximos=proximos, total=total, avisos=svc.avisos(c.dias_antes))
+
+
+@bp.route("/cobranca", methods=["GET", "POST"])
+@login_obrigatorio("config")
+def cobranca():
+    from erp.services import asaas, pix
+    e = db.session.get(Empresa, g.usuario.empresa_id)
+    if request.method == "POST":
+        f = request.form
+        try:
+            if f.get("acao") == "testar":
+                flash(f"Asaas conectado: {asaas.testar(e)}.", "ok")
+            else:
+                chave = (f.get("pix_chave") or "").strip()
+                e.pix_chave = pix.normalizar_chave(chave) if chave else ""
+                e.pix_nome = " ".join((f.get("pix_nome") or "").split())[:25]
+                e.pix_cidade = " ".join((f.get("pix_cidade") or "").split())[:15]
+                if e.pix_chave:
+                    pix.payload(e.pix_chave, e.pix_nome, e.pix_cidade, 1)  # confere se gera um PIX válido
+                if f.get("asaas_remover"):
+                    e.asaas_chave = ""
+                else:
+                    asaas.salvar_chave(e, f.get("asaas_chave"), f.get("asaas_ambiente"))
+                flash("Cobrança salva.", "ok")
+            db.session.commit()
+        except (pix.ErroPix, asaas.ErroAsaas) as ex:
+            db.session.rollback()
+            flash(str(ex), "erro")
+        return redirect(url_for("cfg.cobranca"))
+    return render_template("cfg/cobranca.html", e=e, asaas_ligado=asaas.ligado(e))

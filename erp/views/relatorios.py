@@ -29,3 +29,15 @@ def lucro():
                         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         headers={"Content-Disposition": f"attachment; filename=lucro_{de}_{ate}.xlsx"})
     return render_template("rel/lucro.html", r=r, de=de, ate=ate, grupo=grupo)
+
+
+@bp.get("/resumo-semanal")
+@login_obrigatorio()
+def resumo_semanal():
+    from flask import flash, g, redirect, url_for
+
+    from erp.services import resumo_semanal as svc
+    if not (g.usuario.pode("relatorios") or g.usuario.pode("config")):
+        flash("O resumo da semana é para o dono e a gerência.", "erro")
+        return redirect(url_for("painel.inicio"))
+    return render_template("rel/resumo_semanal.html", r=svc.montar(g.usuario))
