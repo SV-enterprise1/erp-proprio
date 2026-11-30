@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block titulo %}{{ c.nome }} · segurança{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb">
+  <a href="{{ url_for('sst.inicio') }}">← Segurança do trabalho</a>
+  <form method="post" class="barra-acoes">{{ csrf() }}<input type="hidden" name="acao" value="setor"><input name="setor" value="{{ c.setor }}" placeholder="Setor" aria-label="Setor"><button class="btn sec peq">Salvar setor</button></form>
+  <span class="esp"></span>
+  <a class="btn sec" href="{{ url_for('sst.ficha', cid=c.id) }}" target="_blank" rel="noopener">Ficha de EPI (PDF)</a>
+</div>
+
+<div class="grade g2">
+  <div class="card" id="epi"><h2>EPIs em uso</h2>
+    {% if s.epis %}<ul class="resumo-lista">{% for e in s.epis %}
+      <li class="{{ 'alerta' if e.situacao != 'ok' }}">{{ e.x.item }}{% if e.x.ca %} <small class="mute">CA {{ e.x.ca }}</small>{% endif %} · entregue {{ e.x.entregue_em|dt }}
+        {% if e.troca %}<br><small>troca {{ 'atrasada desde' if e.situacao == 'atrasada' else 'prevista' }} {{ e.troca|dt }}</small>{% endif %}
+        <form method="post" class="inline">{{ csrf() }}<input type="hidden" name="acao" value="devolver"><input type="hidden" name="entrega" value="{{ e.x.id }}"><button class="btn sec peq" data-confirma="Registrar a devolução de {{ e.x.item }}?">Devolvido</button></form></li>{% endfor %}</ul>
+    {% else %}<p class="mute">Nenhum EPI registrado.</p>{% endif %}
+  </div>
+  <div class="card" id="treinamentos"><h2>Treinamentos</h2>
+    {% if s.treinamentos %}<ul class="resumo-lista">{% for t in s.treinamentos %}
+      <li class="{{ 'alerta' if t.situacao != 'ok' }}">{{ t.t.nome }} · feito {{ t.t.realizado_em|dt }}
+        <br><small>{% if t.vence %}{{ 'venceu' if t.situacao == 'vencido' else 'vence' }} {{ t.vence|dt }}{% else %}não vence{% endif %}{% if t.t.instituicao %} · {{ t.t.instituicao }}{% endif %}</small>
+        {% if t.t.arquivo_nome %}<a href="{{ url_for('sst.certificado', tid=t.t.id) }}" target="_blank" rel="noopener">certificado</a>{% endif %}
+        {% if g.usuario.pode('os') %}<form method="post" class="inline">{{ csrf() }}<input type="hidden" name="acao" value="excluir_treinamento"><input type="hidden" name="treinamento" value="{{ t.t.id }}"><button class="btn sec peq" data-confirma="Apagar este registro de treinamento?">Apagar</button></form>{% endif %}</li>{% endfor %}</ul>
+    {% else %}<p class="mute">Nenhum treinamento registrado.</p>{% endif %}
+  </div>
+</div>
+
+<div class="grade g2">
+  <form method="post" class="card" data-assinatura>{{ csrf() }}<input type="hidden" name="acao" value="epi">
+    <h2>Entregar EPI</h2>
+    <label class="bloco">EPI <input name="item" list="lista-epi" required placeholder="ex.: Luva de vaqueta"></label>
+    <datalist id="lista-epi">{% for nome in epis %}<option value="{{ nome }}">{% endfor %}</datalist>
+    <div class="grade g3">
+      <label class="bloco">CA <input name="ca" inputmode="numeric" placeholder="nº do CA"></label>
+      <label class="bloco">Quantidade <input name="quantidade" type="number" min="1" value="1"></label>
+      <label class="bloco">Troca a cada (dias) <input name="troca_dias" type="number" min="1" placeholder="ex.: 30"></label>
+    </div>
+    <div class="grade g2">
+      <label class="bloco">Data <input name="entregue_em" type="date" value="{{ hoje.isoformat() }}"></label>
+      <label class="bloco">Motivo <select name="motivo">{% for k, v in motivos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    </div>
+    <p class="mute mt">Sugestão de troca: {% for nome, dias in epis.items() %}{{ nome }} {{ dias }}d{{ ', ' if not loop.last }}{% endfor %}.</p>
+    <p class="mb mt"><b>Assinatura de {{ c.nome }}</b> <button type="button" class="btn sec peq" data-limpar-assinatura>Limpar</button></p>
+    <canvas class="quadro-assinatura" width="900" height="300" aria-label="Quadro para assinar com o dedo"></canvas>
+    <input type="hidden" name="assinatura" value="">
+    <button class="btn mt">Registrar entrega</button>
+  </form>
+  {% if g.usuario.pode('os') %}
+  <form method="post" class="card" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="acao" value="treinamento">
+    <h2>Registrar treinamento</h2>
+    <label class="bloco">Treinamento <input name="nome" list="lista-nr" required placeholder="ex.: NR-35 Trabalho em altura"></label>
+    <datalist id="lista-nr">{% for nome in treinos %}<option value="{{ nome }}">{% endfor %}</datalist>
+    <div class="grade g3">
+      <label class="bloco">Realizado em <input name="realizado_em" type="date" required></label>
+      <label class="bloco">Validade (meses) <input name="validade_meses" type="number" min="1" placeholder="vazio = não vence"></label>
+      <label class="bloco">Carga horária <input name="carga_horaria" type="number" min="1"></label>
+    </div>
+    <label class="bloco">Instituição / instrutor <input name="instituicao"></label>
+    <label class="bloco">Certificado (PDF ou foto) <input type="file" name="certificado" accept=".pdf,image/*"></label>
+    <p class="mute mt">Validades usuais: {% for nome, m in treinos.items() if m %}{{ nome.split(' ')[0] }} {{ m }} meses{{ ', ' if not loop.last }}{% endfor %}.</p>
+    <button class="btn mt">Registrar</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card"><h2>Histórico de entregas</h2>
+  <div class="tabela"><table><thead><tr><th>Data</th><th>EPI</th><th>CA</th><th>Qtd.</th><th>Motivo</th><th>Entregue por</th><th>Devolvido</th></tr></thead><tbody>
+  {% for x in entregas %}<tr><td>{{ x.entregue_em|dt }}</td><td>{{ x.item }}</td><td>{{ x.ca }}</td><td>{{ x.quantidade }}</td><td>{{ motivos.get(x.motivo, x.motivo) }}</td><td>{{ x.entregue_por }}</td><td>{{ x.devolvido_em|dt }}</td></tr>
+  {% else %}<tr><td colspan="7" class="mute">Nenhuma entrega ainda.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+<script src="{{ url_for('static', filename='assinatura.js') }}"></script>
+{% endblock %}

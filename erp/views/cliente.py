@@ -94,6 +94,16 @@ def _pagamentos(o, e):
     return saida
 
 
+@bp.get("/acompanhar/<token>/databook.pdf")
+def acompanhar_databook(token):
+    from erp.services import portal, qualidade
+    o = portal.achar(token)
+    if o is None or not o.databook_cliente:
+        abort(404)
+    return Response(qualidade.databook_pdf(o), mimetype="application/pdf",
+                    headers={**CABECALHOS, "Content-Disposition": f'inline; filename="databook_os_{o.numero}.pdf"'})
+
+
 @bp.get("/acompanhar/<token>/arquivo/<int:aid>")
 def acompanhar_arquivo(token, aid):
     from urllib.parse import quote

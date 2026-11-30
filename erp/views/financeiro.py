@@ -196,6 +196,51 @@ def cobranca(lid):
         f"Pagar por boleto ou PIX: {l.cobranca_url}\n" if l.cobranca_url else "") + (
         f"PIX copia e cola:\n{pix_dados['copia_cola']}" if pix_dados else "")
     tel = pedido_preco.numero_whatsapp(l.cliente.telefone if l.cliente else "")
+    from erp.models import CobrancaLembrete
+    lembretes = CobrancaLembrete.query.filter_by(lancamento_id=l.id).order_by(CobrancaLembrete.enviado_em).all()
+    from erp.services import regua as svc_regua
     return render_template("fin/cobranca.html", l=l, o=o, e=e, pix=pix_dados, pix_erro=pix_erro,
+                           lembretes=lembretes, quando=svc_regua.quando,
                            asaas_ligado=asaas.ligado(e), situacoes=asaas.SITUACOES, pagos=asaas.PAGO,
                            whatsapp=f"https://wa.me/{tel}?text={quote(texto)}" if tel else f"https://wa.me/?text={quote(texto)}")
+
+
+@bp.route("/regua", methods=["GET", "POST"])
+@login_obrigatorio("financeiro")
+def regua():
+    """Régua de cobrança: configuração, lembretes de hoje (WhatsApp para quem não tem e-mail) e o que já foi."""
+    from erp.models import CobrancaLembrete, Empresa
+    from erp.services import correio
+    from erp.services import regua as svc_regua
+    e = db.session.get(Empresa, g.usuario.empresa_id)
+    if request.method == "POST":
+        acao = request.form.get("acao")
+        try:
+            if acao == "config":
+                e.regua_ligada = bool(request.form.get("ligada"))
+                e.regua_dias = svc_regua.normalizar_dias(request.form.get("dias"))
+                flash("Régua de cobrança salva.", "ok")
+            elif acao in ("pausar", "retomar"):
+                c = achar(Cliente, int(request.form.get("cliente") or 0))
+                c.regua_pausada = acao == "pausar"
+                flash(f"Lembretes {'pausados' if c.regua_pausada else 'retomados'} para {c.nome}.", "ok")
+            elif acao == "whatsapp":
+                l = achar(Lancamento, int(request.form.get("lancamento") or 0))
+                n = int(request.form.get("dias") or 0)
+                svc_regua.registrar(l, n, "whatsapp", l.cliente.telefone if l.cliente else "", g.usuario.nome)
+                db.session.commit()
+                return redirect(svc_regua.whatsapp(e, l, n, request.host_url.rstrip("/")))
+            elif acao == "feito":
+                l = achar(Lancamento, int(request.form.get("lancamento") or 0))
+                svc_regua.registrar(l, int(request.form.get("dias") or 0), "manual", "", g.usuario.nome)
+                flash("Lembrete marcado como feito.", "ok")
+            db.session.commit()
+        except (svc_regua.ErroRegua, ValueError) as ex:
+            db.session.rollback()
+            flash(str(ex) if isinstance(ex, svc_regua.ErroRegua) else "Dado inválido.", "erro")
+        return redirect(url_for("fin.regua"))
+    hoje_lista = svc_regua.pendentes(e) if svc_regua.dias(e) else []
+    historico = CobrancaLembrete.query.order_by(CobrancaLembrete.enviado_em.desc()).limit(60).all()
+    pausados = Cliente.query.filter_by(regua_pausada=True).order_by(Cliente.nome).all()
+    return render_template("fin/regua.html", e=e, hoje_lista=hoje_lista, historico=historico, pausados=pausados,
+                           quando=svc_regua.quando, email_ligado=correio.ligado(), hora=svc_regua.HORA)

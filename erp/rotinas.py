@@ -88,11 +88,31 @@ def cobrancas():
     return linhas or ["Nenhuma cobrança paga agora."]
 
 
+def regua():
+    """Lembretes de cobrança por e-mail (régua), uma vez por parcela e dia da régua."""
+    from flask import has_request_context
+
+    from erp.services import regua as svc
+    base = request.host_url.rstrip("/") if has_request_context() else ""
+    linhas = []
+    for eid in _empresas(db.select(Empresa.id).where(Empresa.regua_ligada.is_(True))):
+        with usar_empresa(eid):
+            nome = db.session.get(Empresa, eid).nome
+            try:
+                feitas = svc.rotina(url_base=base)
+                db.session.commit()
+                linhas += [f"{nome}: {l}" for l in feitas]
+            except Exception as e:
+                db.session.rollback()
+                linhas.append(f"{nome}: régua: ERRO {type(e).__name__}")
+    return linhas or ["Nenhum lembrete de cobrança agora."]
+
+
 @bp.post("/rotinas/executar")
 def executar():
     esperado = current_app.config.get("ROTINAS_TOKEN") or ""
     enviado = request.headers.get("X-Rotinas-Token") or ""
     if len(esperado) < 24 or not secrets.compare_digest(enviado, esperado):
         abort(404)  # sem a senha, o endereço nem parece existir
-    linhas = banco() + agenda() + cobrancas() + notificacoes()
+    linhas = banco() + agenda() + cobrancas() + regua() + notificacoes()
     return jsonify(ok=not any("ERRO" in l for l in linhas), resultado=linhas)

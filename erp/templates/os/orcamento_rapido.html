@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titulo %}Orçamento rápido por kg{% endblock %}
+{% block conteudo %}
+<form method="post" class="card">{{ csrf() }}
+  <p class="mute mb">Descreva o serviço e informe o peso do aço (kg). O preço sai do R$/kg das OS encerradas mais parecidas: o quanto foi faturado dividido pelo aço consumido.{% if ia_ligada %} Sem o peso? A IA estima pela descrição.{% endif %}</p>
+  <label class="bloco">Serviço <textarea name="descricao" rows="3" placeholder="ex.: Escada marinheiro 6 m com gaiola, degraus em barra redonda 3/4&quot;, galvanizada">{{ descricao }}</textarea></label>
+  <div class="barra-acoes mt">
+    <label class="bloco">Peso do aço (kg) <input name="peso" value="{{ peso }}" inputmode="decimal" placeholder="ex.: 350"></label>
+    <button class="btn" name="acao" value="calcular">Calcular preço</button>
+    {% if ia_ligada %}<button class="btn sec" name="acao" value="ia">Estimar peso com IA e calcular</button>{% endif %}
+  </div>
+</form>
+{% if erro %}<p class="flash erro">{{ erro }}</p>{% endif %}
+
+{% if ia %}
+<div class="card"><h2>Peso estimado pela IA: {{ ia.peso|qtd }} kg <small class="mute">· confira antes de mandar a proposta</small></h2>
+  <div class="tabela"><table><thead><tr><th>Peça</th><th>Qtd.</th><th>Peso (kg)</th></tr></thead><tbody>
+  {% for i in ia['itens'] %}<tr><td>{{ i.descricao }}</td><td>{{ i.quantidade }} {{ i.unidade }}</td><td>{{ i.peso_kg }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if ia.premissas %}<p class="mute mt">Premissas: {{ ia.premissas|join('; ') }}</p>{% endif %}
+</div>
+{% endif %}
+
+{% if r %}
+<div class="grade g4 mb">
+  <div class="kpi"><small>R$ por kg (mediana)</small><b>{{ r.preco_kg|brl }}</b></div>
+  <div class="kpi"><small>Faixa usual</small><b>{{ r.preco_kg_min|brl }} – {{ r.preco_kg_max|brl }}</b></div>
+  <div class="kpi"><small>Custo por kg</small><b>{{ r.custo_kg|brl }}</b></div>
+  <div class="kpi"><small>Base</small><b>{{ r.n }} OS {{ 'parecidas' if r.base == 'parecidas' else '(todas)' }}</b></div>
+</div>
+{% if r.peso %}
+<div class="card"><h2>Preço sugerido para {{ r.peso|qtd }} kg: {{ r.preco|brl }}</h2>
+  <p>Faixa: {{ r.preco_min|brl }} a {{ r.preco_max|brl }} · custo estimado {{ r.custo|brl }}{% if r.margem is not none %} · margem {{ r.margem }}%{% endif %}</p>
+  <p class="mute mt">É um ponto de partida: confira o orçamento detalhado da OS (material, horas e terceiros) antes de fechar.</p>
+  {% if g.usuario.pode('os') and descricao %}
+  <form method="post" action="{{ url_for('almox.nova') }}" class="mt">{{ csrf() }}<input type="hidden" name="descricao" value="{{ descricao[:300] }}">
+    <input type="hidden" name="observacoes" value="Orçamento rápido: {{ r.peso|qtd }} kg × {{ r.preco_kg|brl }}/kg = {{ r.preco|brl }} (faixa {{ r.preco_min|brl }} a {{ r.preco_max|brl }})">
+    <button class="btn sec">Abrir OS com esta descrição</button></form>
+  {% endif %}
+</div>
+{% else %}<div class="card"><p class="mute">Informe o peso para ver o preço.</p></div>{% endif %}
+{% if r.parecidas %}
+<div class="card"><h2>OS parecidas</h2>
+  <div class="tabela"><table><thead><tr><th>OS</th><th>Peso</th><th>Faturado</th><th>R$/kg</th><th>Margem</th></tr></thead><tbody>
+  {% for l in r.parecidas %}<tr><td><a href="{{ url_for('almox.ver', oid=l.os.id) }}">OS {{ l.os.numero }}</a> {{ l.os.descricao }}</td><td>{{ l.peso|qtd }} kg</td>
+    <td>{{ l.receita|brl }}</td><td>{{ l.preco_kg|brl }}</td><td>{% if l.margem is not none %}{{ '%.0f'|format(l.margem) }}%{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block titulo %}Qualidade · OS {{ o.numero }}{% endblock %}
+{% block conteudo %}
+{% set edita = g.usuario.pode("os") and o.status != 'cancelada' %}
+<div class="barra-acoes mb">
+  <a href="{{ url_for('almox.ver', oid=o.id) }}">← OS {{ o.numero }}</a>
+  <span class="mute">{{ o.descricao }}{% if o.cliente %} · {{ o.cliente.nome }}{% endif %}</span>
+  <span class="esp"></span>
+  <a class="btn sec" href="{{ url_for('almox.databook', oid=o.id) }}" target="_blank" rel="noopener">Data book (PDF)</a>
+  {% if g.usuario.pode("os") and o.cliente %}
+  <form method="post">{{ csrf() }}<button class="btn sec" name="acao" value="portal">{{ 'Tirar do portal do cliente' if o.databook_cliente else 'Mostrar no portal do cliente' }}</button></form>
+  {% endif %}
+</div>
+
+{% if not r.total %}
+<div class="card"><h2>Inspeção de qualidade</h2>
+  <p class="mute mb">Checklist por etapa (corte, solda, dimensional, pintura, montagem), com resultado, medida, foto e quem inspecionou. No fim, o data book em PDF para o cliente.</p>
+  {% if edita %}<form method="post">{{ csrf() }}<button class="btn" name="acao" value="iniciar">Começar o checklist</button></form>{% endif %}
+</div>
+{% else %}
+<div class="grade g4 mb">
+  <div class="kpi"><small>Situação</small><b>{{ r.situacao }}</b></div>
+  <div class="kpi"><small>Conformes</small><b>{{ r.ok }}</b></div>
+  <div class="kpi {{ 'alerta' if r.nc }}"><small>Não conformes</small><b>{{ r.nc }}</b></div>
+  <div class="kpi"><small>Pendentes</small><b>{{ r.pend }}</b></div>
+</div>
+{% for et in r.etapas %}
+<div class="card"><h2>{{ et.nome }} <small class="mute">· {{ et.itens|length - et.pend }}/{{ et.itens|length }} inspecionados{% if et.nc %} · <span class="txt-verm">{{ et.nc }} não conforme(s)</span>{% endif %}</small></h2>
+  {% for it in et.itens %}
+  <form method="post" enctype="multipart/form-data" class="inspecao {{ 'insp-' ~ (it.resultado or 'pend') }}" id="i{{ it.id }}">{{ csrf() }}<input type="hidden" name="item" value="{{ it.id }}">
+    <div class="insp-cab"><b>{{ it.item }}</b>
+      {% if it.resultado %}<small class="mute">{{ nomes[it.resultado] }} · {{ it.inspetor }} · {{ it.quando|dt }}</small>{% endif %}
+      {% if it.anexo %}<a href="{{ url_for('almox.anexo', aid=it.anexo.id) }}" target="_blank" rel="noopener">foto</a>{% endif %}</div>
+    {% if edita %}
+    <div class="insp-campos">
+      <div class="opcoes-insp">
+        {% for k in ('ok', 'nc', 'na') %}<label class="check"><input type="radio" name="resultado" value="{{ k }}" {{ 'checked' if it.resultado == k }}> {{ nomes[k] }}</label>{% endfor %}
+      </div>
+      <input name="medida" value="{{ it.medida }}" placeholder="medida (opcional)" maxlength="60">
+      <input name="obs" value="{{ it.obs }}" placeholder="observação (obrigatória se não conforme)">
+      <input type="file" name="foto" accept="image/*" capture="environment" aria-label="Foto">
+      <div class="barra-acoes"><button class="btn peq" name="acao" value="salvar">Salvar</button>
+        {% if not it.resultado %}<button class="btn sec peq" name="acao" value="excluir" data-confirma="Tirar este item do checklist?">Excluir</button>{% endif %}</div>
+    </div>
+    {% else %}{% if it.medida or it.obs %}<p class="mute">{{ it.medida }} {{ it.obs }}</p>{% endif %}{% endif %}
+  </form>
+  {% endfor %}
+</div>
+{% endfor %}
+{% if edita %}
+<form method="post" class="card barra-acoes">{{ csrf() }}<input type="hidden" name="acao" value="adicionar">
+  <input name="etapa" list="etapas" placeholder="Etapa (ex.: Solda)" required>
+  <datalist id="etapas">{% for et in r.etapas %}<option value="{{ et.nome }}">{% endfor %}</datalist>
+  <input name="novo_item" placeholder="Item a inspecionar" required>
+  <button class="btn sec">Acrescentar item</button>
+</form>
+{% endif %}
+{% endif %}
+
+{% if g.usuario.pode("os") %}
+<details class="card"><summary>Modelo do checklist da empresa</summary>
+  <form method="post" class="mt">{{ csrf() }}<input type="hidden" name="acao" value="modelo">
+    <p class="mute mb">Uma linha por item, no formato "Etapa: item". Vale para as próximas OS que começarem o checklist.</p>
+    <textarea name="modelo" rows="12">{{ modelo }}</textarea>
+    <button class="btn sec mt">Salvar modelo</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

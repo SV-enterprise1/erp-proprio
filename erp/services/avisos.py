@@ -22,6 +22,7 @@ TIPOS = {
     "resumo_semanal": ("Resumo da semana (segunda de manhã, também por e-mail)", ("relatorios", "config")),
     "os_atrasada": ("OS passou da previsão de entrega (de manhã)", ("os",)),
     "contas_dia": ("Contas vencendo hoje e vencidas (de manhã)", ("financeiro",)),
+    "sst": ("Treinamentos (NR) e trocas de EPI vencendo (segunda de manhã)", ("os", "almoxarifado")),
 }
 HORA_ROTINA = 7  # avisos do dia a partir das 7h (Brasília)
 
@@ -177,4 +178,10 @@ def rotina(agora_brasilia=None):
         n = avisar("contas_dia", "Contas do dia", "; ".join(partes) + ".", "/financeiro/alertas", "contas-dia",
                    chave=f"contas_dia:{d.isoformat()}")
         linhas.append(f"contas: {'; '.join(partes)} ({n} aparelho(s))")
+    if d.weekday() == 0:
+        from erp.services import sst
+        titulo, texto = sst.texto_aviso(d)
+        if titulo:
+            n = avisar("sst", titulo, texto, "/seguranca", "sst", chave=f"sst:{d.isoformat()}")
+            linhas.append(f"segurança: {titulo} ({n} aparelho(s))")
     return linhas

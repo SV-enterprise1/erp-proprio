@@ -56,6 +56,9 @@ class Empresa(db.Model):
     pix_cidade = db.Column(db.String(15), default="")
     asaas_chave = db.Column(db.Text, default="")  # chave da API, cifrada com a SECRET_KEY
     asaas_ambiente = db.Column(db.String(10), default="producao")  # producao | sandbox
+    regua_ligada = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())  # lembretes de cobrança automáticos
+    regua_dias = db.Column(db.String(40), default="-3,0,3,10")  # dias em relação ao vencimento
+    inspecao_modelo = db.Column(db.Text, default="")  # checklist de qualidade ("Etapa: item" por linha)
     criada_em = db.Column(db.DateTime, default=agora_utc)
 
     def tem(self, modulo):
@@ -195,6 +198,7 @@ class Cliente(DaEmpresa, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     nome = db.Column(db.String(160), nullable=False)
     asaas_id = db.Column(db.String(40), default="")  # cadastro do cliente no Asaas (cobranças)
+    regua_pausada = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())  # não manda lembrete de cobrança
     documento = db.Column(db.String(14), default="")
     telefone = db.Column(db.String(30), default="")
     email = db.Column(db.String(120), default="")
@@ -561,6 +565,7 @@ class OrdemServico(DaEmpresa, db.Model):
     local_obra = db.Column(db.String(300), default="")  # endereço da obra (vazio = o do cliente)
     # acompanhamento pelo cliente (link sem login) e entrega assinada na tela
     acomp_token = db.Column(db.String(48), unique=True)
+    databook_cliente = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())  # data book no portal do cliente
     acomp_etapa = db.Column(db.String(20), default="")  # etapa mostrada ao cliente (ver services/portal.py)
     acomp_aberto_em = db.Column(db.DateTime)  # última vez que o cliente abriu o link
     entrega_em = db.Column(db.DateTime)
@@ -1010,3 +1015,65 @@ def proximo_numero(nome):
     s.ultimo += 1
     db.session.flush()
     return s.ultimo
+
+
+class CobrancaLembrete(DaEmpresa, db.Model):
+    """Lembrete da régua de cobrança enviado (um por parcela e por dia da régua)."""
+    id = db.Column(db.Integer, primary_key=True)
+    lancamento_id = db.Column(db.Integer, db.ForeignKey("lancamento.id"), nullable=False, index=True)
+    dias = db.Column(db.Integer, nullable=False)  # -3 = três dias antes do vencimento; 5 = cinco dias depois
+    canal = db.Column(db.String(10), nullable=False)  # email | whatsapp
+    para = db.Column(db.String(160), default="")
+    autor = db.Column(db.String(120), default="")
+    enviado_em = db.Column(db.DateTime, default=agora_utc)
+    lancamento = db.relationship("Lancamento")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "lancamento_id", "dias"),)
+
+
+class InspecaoItem(DaEmpresa, db.Model):
+    """Item do checklist de qualidade da OS (corte, solda, dimensional, pintura, montagem...)."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    etapa = db.Column(db.String(40), nullable=False)
+    item = db.Column(db.String(200), nullable=False)
+    ordem = db.Column(db.Integer, default=0)
+    resultado = db.Column(db.String(3), default="")  # ok | nc (não conforme) | na (não se aplica) | "" pendente
+    medida = db.Column(db.String(60), default="")
+    obs = db.Column(db.Text, default="")
+    inspetor = db.Column(db.String(120), default="")
+    quando = db.Column(db.DateTime)
+    anexo_id = db.Column(db.Integer, db.ForeignKey("os_anexo.id", ondelete="SET NULL"))
+    anexo = db.relationship("OSAnexo")
+
+
+class EpiEntrega(DaEmpresa, db.Model):
+    """EPI entregue ao colaborador (ficha de EPI, NR-6), com o CA e a assinatura de quem recebeu."""
+    id = db.Column(db.Integer, primary_key=True)
+    colaborador_id = db.Column(db.Integer, db.ForeignKey("colaborador.id"), nullable=False, index=True)
+    item = db.Column(db.String(120), nullable=False)
+    ca = db.Column(db.String(20), default="")  # Certificado de Aprovação do EPI
+    quantidade = db.Column(db.Integer, default=1, nullable=False)
+    entregue_em = db.Column(db.Date, nullable=False)
+    troca_dias = db.Column(db.Integer)  # prazo para trocar (vazio = sem prazo)
+    motivo = db.Column(db.String(30), default="entrega")  # entrega | troca | perda | dano
+    entregue_por = db.Column(db.String(120), default="")
+    assinatura = db.deferred(db.Column(db.LargeBinary))  # PNG
+    devolvido_em = db.Column(db.Date)
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    colaborador = db.relationship("Colaborador")
+
+
+class Treinamento(DaEmpresa, db.Model):
+    """Treinamento do colaborador (NR-12, NR-35, NR-10...), com validade e o certificado."""
+    id = db.Column(db.Integer, primary_key=True)
+    colaborador_id = db.Column(db.Integer, db.ForeignKey("colaborador.id"), nullable=False, index=True)
+    nome = db.Column(db.String(120), nullable=False)
+    realizado_em = db.Column(db.Date, nullable=False)
+    validade_meses = db.Column(db.Integer)  # vazio = não vence
+    carga_horaria = db.Column(db.Integer)
+    instituicao = db.Column(db.String(120), default="")
+    arquivo_nome = db.Column(db.String(160), default="")
+    arquivo_mime = db.Column(db.String(100), default="")
+    arquivo = db.deferred(db.Column(db.LargeBinary))
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    colaborador = db.relationship("Colaborador")

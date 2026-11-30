@@ -79,11 +79,11 @@ def create_app(config=None):
     seguranca.ligar(app)
 
     from erp.views import (almox, app as app_pwa, apontamento, avisos as avisos_view, campo as modo_campo, cliente, secao, assistente, auth, banco, cadastros, compras, config as cfg, cotacoes, entradas, estoque,
-                           financeiro, fiscal, fornecedor, importacao, orcamento, painel, projeto, relatorios, vendas)
+                           financeiro, fiscal, fornecedor, importacao, orcamento, painel, projeto, relatorios, sst, vendas)
     for bp in (auth.bp, painel.bp, cadastros.bp, estoque.bp, compras.bp, vendas.bp, financeiro.bp, relatorios.bp,
                cfg.bp, fiscal.bp, almox.bp, cotacoes.bp, entradas.bp, banco.bp, importacao.bp, orcamento.bp, apontamento.bp,
                projeto.bp, fornecedor.bp, app_pwa.bp, modo_campo.bp,
-               avisos_view.bp, cliente.bp, secao.bp, assistente.bp):
+               avisos_view.bp, cliente.bp, secao.bp, assistente.bp, sst.bp):
         app.register_blueprint(bp)
     from erp import rotinas
     app.register_blueprint(rotinas.bp)
@@ -180,7 +180,7 @@ def create_app(config=None):
     def rotinas_cmd():
         """Extrato dos bancos conectados e depois a Agenda do Google (uma tarefa agendada só, a cada hora)."""
         from erp import rotinas
-        click.echo("\n".join(rotinas.banco() + rotinas.agenda() + rotinas.cobrancas() + rotinas.notificacoes()))
+        click.echo("\n".join(rotinas.banco() + rotinas.agenda() + rotinas.cobrancas() + rotinas.regua() + rotinas.notificacoes()))
 
     @app.cli.command("demo")
     def demo():

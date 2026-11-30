@@ -1,0 +1,293 @@
+"""Inspeção de qualidade da OS: checklist por etapa (corte, solda, dimensional, pintura, montagem), com resultado,
+medida, observação, foto e quem inspecionou. No fim sai o data book em PDF para o cliente: capa, inspeções,
+materiais aplicados, fotos, documentos e o termo de entrega."""
+import io
+from datetime import timedelta
+
+from erp.models import Empresa, InspecaoItem, OSAnexo, agora_utc, db
+from erp.services import almox
+
+MODELO = """Corte: Material conforme especificação (perfil, bitola, espessura)
+Corte: Medidas de corte conforme desenho
+Solda: Cordões sem trincas, porosidade ou mordedura
+Solda: Dimensão do filete conforme projeto
+Solda: Limpeza de escória e respingos
+Dimensional: Medidas gerais conforme desenho
+Dimensional: Esquadro, alinhamento e empeno
+Pintura: Preparação da superfície (limpeza, desengraxe, jateamento)
+Pintura: Espessura da camada seca (µm)
+Pintura: Aspecto (sem escorrimento, falhas ou bolhas)
+Montagem: Fixação, parafusos e chumbadores conforme projeto
+Montagem: Prumo, nível e acabamento final"""
+
+RESULTADOS = {"ok": "Conforme", "nc": "Não conforme", "na": "Não se aplica", "": "Pendente"}
+
+
+class ErroQualidade(Exception):
+    pass
+
+
+def modelo(e):
+    linhas = []
+    for linha in ((e.inspecao_modelo if e else "") or MODELO).splitlines():
+        if ":" in linha:
+            etapa, item = linha.split(":", 1)
+            etapa, item = " ".join(etapa.split())[:40], " ".join(item.split())[:200]
+            if etapa and item:
+                linhas.append((etapa, item))
+    return linhas
+
+
+def normalizar_modelo(texto):
+    linhas = [" ".join(l.split()) for l in (texto or "").splitlines() if l.strip()]
+    ruins = [l for l in linhas if ":" not in l or not l.split(":", 1)[1].strip()]
+    if ruins:
+        raise ErroQualidade(f'Use uma linha por item, no formato "Etapa: item". Confira: {ruins[0][:60]}')
+    return "\n".join(linhas)
+
+
+def itens(o):
+    return InspecaoItem.query.filter_by(os_id=o.id).order_by(InspecaoItem.ordem, InspecaoItem.id).all()
+
+
+def iniciar(o, autor=""):
+    if o.status == "cancelada":
+        raise ErroQualidade("OS cancelada.")
+    if InspecaoItem.query.filter_by(os_id=o.id).first():
+        return 0
+    e = db.session.get(Empresa, o.empresa_id)
+    for n, (etapa, item) in enumerate(modelo(e)):
+        db.session.add(InspecaoItem(os_id=o.id, etapa=etapa, item=item, ordem=n))
+    almox.registrar(o, "qualidade", "Checklist de inspeção iniciado", autor)
+    db.session.flush()
+    return len(modelo(e))
+
+
+def adicionar(o, etapa, item):
+    etapa, item = " ".join((etapa or "").split())[:40], " ".join((item or "").split())[:200]
+    if not etapa or not item:
+        raise ErroQualidade("Informe a etapa e o item a inspecionar.")
+    ultimo = db.session.query(db.func.max(InspecaoItem.ordem)).filter(InspecaoItem.os_id == o.id,
+                                                                       InspecaoItem.etapa == etapa).scalar()
+    if ultimo is None:
+        ultimo = db.session.query(db.func.coalesce(db.func.max(InspecaoItem.ordem), 0)).filter(
+            InspecaoItem.os_id == o.id).scalar() + 100
+    # reabre espaço para entrar logo depois dos itens da mesma etapa
+    InspecaoItem.query.filter(InspecaoItem.os_id == o.id, InspecaoItem.ordem > ultimo).update(
+        {InspecaoItem.ordem: InspecaoItem.ordem + 1}, synchronize_session=False)
+    it = InspecaoItem(os_id=o.id, etapa=etapa, item=item, ordem=ultimo + 1)
+    db.session.add(it)
+    db.session.flush()
+    return it
+
+
+def registrar(o, it, resultado, medida="", obs="", inspetor="", foto=None):
+    """Grava o resultado do item. foto = (nome_arquivo, bytes) ou None."""
+    if resultado not in RESULTADOS:
+        raise ErroQualidade("Resultado inválido.")
+    obs = (obs or "").strip()[:2000]
+    if resultado == "nc" and not obs:
+        raise ErroQualidade(f"{it.item}: descreva a não conformidade (o que está errado e o que será feito).")
+    if resultado and not (inspetor or "").strip():
+        raise ErroQualidade("Informe quem inspecionou.")
+    anterior = it.resultado
+    it.resultado, it.medida, it.obs = resultado, " ".join((medida or "").split())[:60], obs
+    it.inspetor = " ".join((inspetor or "").split())[:120] if resultado else ""
+    it.quando = agora_utc() if resultado else None
+    if foto and foto[1]:
+        from erp.services import anexos
+        a = anexos.anexar(o, foto[0], foto[1], f"Inspeção · {it.etapa}: {it.item}"[:200], inspetor)
+        db.session.flush()
+        it.anexo_id = a.id
+    if resultado != anterior and resultado:
+        texto = f"Qualidade · {it.etapa}: {it.item} → {RESULTADOS[resultado].lower()}"
+        if resultado == "nc" or (anterior == "nc" and resultado == "ok"):
+            texto += f" ({obs[:200]})" if obs else ""
+        if anterior == "nc" and resultado == "ok":
+            texto += " · não conformidade corrigida"
+        almox.registrar(o, "qualidade", texto, inspetor)
+    return it
+
+
+def excluir(it):
+    if it.resultado:
+        raise ErroQualidade("Item já inspecionado não pode ser excluído; marque como \"não se aplica\".")
+    db.session.delete(it)
+
+
+def resumo(o, lista=None):
+    lista = itens(o) if lista is None else lista
+    etapas = {}
+    for it in lista:
+        etapas.setdefault(it.etapa, []).append(it)
+    cont = {k: sum(1 for it in lista if it.resultado == k) for k in RESULTADOS}
+    if not lista:
+        situacao = "sem checklist"
+    elif cont["nc"]:
+        situacao = "com não conformidade"
+    elif cont[""]:
+        situacao = "em andamento"
+    else:
+        situacao = "aprovada"
+    return {"etapas": [{"nome": k, "itens": v, "pend": sum(1 for x in v if not x.resultado),
+                        "nc": sum(1 for x in v if x.resultado == "nc")} for k, v in etapas.items()],
+            "total": len(lista), "ok": cont["ok"], "nc": cont["nc"], "na": cont["na"], "pend": cont[""],
+            "situacao": situacao}
+
+
+# ---------- data book ----------
+def databook_pdf(o):
+    from fpdf import FPDF
+
+    from erp.services.proposta import _cliente, _empresa, _txt
+    e = db.session.get(Empresa, o.empresa_id)
+    nome_empresa, linhas_empresa = _empresa(e)
+    lista = itens(o)
+    r = resumo(o, lista)
+
+    class PDF(FPDF):
+        def footer(self):
+            self.set_y(-12)
+            self.set_font("Helvetica", "", 8)
+            self.set_text_color(120)
+            self.cell(0, 5, _txt(f"Data book · OS {o.numero} · {nome_empresa}"), align="L")
+            self.cell(0, 5, f"{self.page_no()}/{{nb}}", align="R")
+            self.set_text_color(0)
+
+    pdf = PDF(format="A4")
+    pdf.set_margins(16, 14, 16)
+    pdf.set_auto_page_break(True, 16)
+    largura = pdf.w - pdf.l_margin - pdf.r_margin
+
+    def titulo(t):
+        pdf.ln(3)
+        pdf.set_font("Helvetica", "B", 12)
+        pdf.set_fill_color(10, 42, 107)
+        pdf.set_text_color(255)
+        pdf.cell(0, 8, _txt(" " + t), fill=True, new_x="LMARGIN", new_y="NEXT")
+        pdf.set_text_color(0)
+        pdf.ln(2)
+
+    def par(rotulo, valor):
+        if not valor:
+            return
+        pdf.set_font("Helvetica", "B", 10)
+        pdf.cell(42, 6, _txt(rotulo))
+        pdf.set_font("Helvetica", "", 10)
+        pdf.multi_cell(largura - 42, 6, _txt(valor), new_x="LMARGIN", new_y="NEXT")
+
+    # capa
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(0, 9, _txt(nome_empresa), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 9)
+    for l in linhas_empresa:
+        pdf.cell(0, 4.5, _txt(l), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(30)
+    pdf.set_font("Helvetica", "B", 26)
+    pdf.cell(0, 14, "DATA BOOK", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 13)
+    pdf.cell(0, 8, _txt(f"Ordem de serviço {o.numero}"), align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(4)
+    pdf.set_font("Helvetica", "B", 13)
+    pdf.multi_cell(largura, 7, _txt(o.descricao), align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(20)
+    if o.cliente:
+        linhas_cliente = _cliente(o.cliente)
+        par("Cliente", linhas_cliente[0])
+        for l in linhas_cliente[1:]:
+            par("", l)
+    par("Local da obra", getattr(o, "local_obra", "") or "")
+    par("Abertura", f"{(o.aberta_em - timedelta(hours=3)):%d/%m/%Y}" if o.aberta_em else "")
+    par("Encerramento", f"{(o.encerrada_em - timedelta(hours=3)):%d/%m/%Y}" if o.encerrada_em else "")
+    if o.entrega_em:
+        par("Entrega", f"{(o.entrega_em - timedelta(hours=3)):%d/%m/%Y} · recebido por {o.entrega_nome}")
+    par("Inspeção", f"{r['situacao']} · {r['ok']} conforme(s), {r['nc']} não conforme(s), {r['na']} não se aplica, "
+                    f"{r['pend']} pendente(s)" if lista else "sem checklist de inspeção")
+    par("Emitido em", f"{(agora_utc() - timedelta(hours=3)):%d/%m/%Y %H:%M}")
+
+    # inspeções
+    if lista:
+        pdf.add_page()
+        titulo("1. Inspeção de qualidade")
+        for etapa in r["etapas"]:
+            pdf.set_font("Helvetica", "B", 11)
+            pdf.cell(0, 7, _txt(etapa["nome"]), new_x="LMARGIN", new_y="NEXT")
+            with pdf.table(col_widths=(70, 24, 24, 60), text_align=("LEFT", "CENTER", "CENTER", "LEFT"),
+                           line_height=4.6, first_row_as_headings=True) as t:
+                pdf.set_font("Helvetica", "", 8.5)
+                cab = t.row()
+                for c in ("Item", "Resultado", "Medida", "Inspetor / data / observação"):
+                    cab.cell(c)
+                for it in etapa["itens"]:
+                    linha = t.row()
+                    linha.cell(_txt(it.item))
+                    linha.cell(_txt(RESULTADOS[it.resultado]))
+                    linha.cell(_txt(it.medida))
+                    det = it.inspetor + (f" · {(it.quando - timedelta(hours=3)):%d/%m/%Y}" if it.quando else "")
+                    if it.obs:
+                        det += f"\n{it.obs}"
+                    linha.cell(_txt(det))
+            pdf.ln(3)
+
+    # materiais
+    materiais = [l for l in almox.resumo_os(o)["itens"] if l["consumo"] > 0]
+    if materiais:
+        if not lista:
+            pdf.add_page()
+        titulo("2. Materiais aplicados")
+        with pdf.table(col_widths=(130, 25, 25), text_align=("LEFT", "RIGHT", "CENTER"), line_height=4.6) as t:
+            pdf.set_font("Helvetica", "", 8.5)
+            cab = t.row()
+            for c in ("Material", "Quantidade", "Unidade"):
+                cab.cell(c)
+            for l in materiais:
+                linha = t.row()
+                linha.cell(_txt(l["p"].nome_tecnico))
+                linha.cell(f"{l['consumo']:.2f}".replace(".", ","))
+                linha.cell(_txt(l["p"].unidade))
+
+    # fotos
+    fotos = [it for it in lista if it.anexo_id]
+    ids = {it.anexo_id for it in fotos}
+    extras = [a for a in OSAnexo.query.filter_by(os_id=o.id, visivel_cliente=True).order_by(OSAnexo.id).all()
+              if a.imagem and a.id not in ids]
+    quadros = [(it.anexo, f"{it.etapa}: {it.item}") for it in fotos if it.anexo and it.anexo.imagem]
+    quadros += [(a, a.descricao or a.nome) for a in extras]
+    if quadros:
+        pdf.add_page()
+        titulo("3. Registro fotográfico")
+        lado = (largura - 6) / 2
+        for n, (a, legenda) in enumerate(quadros[:40]):
+            if n % 2 == 0 and pdf.get_y() + lado + 14 > pdf.h - pdf.b_margin:
+                pdf.add_page()
+            x = pdf.l_margin + (n % 2) * (lado + 6)
+            y = pdf.get_y()
+            try:
+                pdf.image(io.BytesIO(a.conteudo), x=x, y=y, w=lado, h=lado * 0.75, keep_aspect_ratio=True)
+            except Exception:  # foto que o leitor de PDF não abre: fica só a legenda
+                pass
+            pdf.set_xy(x, y + lado * 0.75 + 1)
+            pdf.set_font("Helvetica", "", 8)
+            pdf.multi_cell(lado, 4, _txt(legenda[:140]), new_x="RIGHT", new_y="TOP")
+            if n % 2 == 1 or n == len(quadros[:40]) - 1:
+                pdf.set_xy(pdf.l_margin, y + lado * 0.75 + 14)
+
+    # documentos
+    docs = [a for a in OSAnexo.query.filter_by(os_id=o.id).order_by(OSAnexo.id).all() if not a.imagem]
+    if docs or o.entrega_em:
+        if pdf.get_y() > pdf.h - 70:
+            pdf.add_page()
+        titulo("4. Documentos e entrega")
+        pdf.set_font("Helvetica", "", 9.5)
+        for a in docs:
+            pdf.multi_cell(largura, 5, _txt(f"- {a.descricao or a.nome} ({a.nome})"), new_x="LMARGIN", new_y="NEXT")
+        if o.entrega_em:
+            pdf.ln(2)
+            quando = o.entrega_em - timedelta(hours=3)
+            pdf.multi_cell(largura, 5, _txt(
+                f"Entrega confirmada por {o.entrega_nome}" + (f" ({o.entrega_doc})" if o.entrega_doc else "")
+                + f" em {quando:%d/%m/%Y %H:%M}, com assinatura na tela (termo de entrega nos anexos da OS)."),
+                new_x="LMARGIN", new_y="NEXT")
+    pdf.alias_nb_pages()
+    return bytes(pdf.output())

@@ -291,6 +291,33 @@ Em **Configurações → Cobrança (PIX e boleto)**:
 Na OS (faturamento) e no contas a receber, o link **Cobrar** abre a tela da parcela (QR, copia e cola, WhatsApp).
 No **portal do cliente** (link de acompanhamento da obra) aparece a seção **Pagamentos** com as parcelas em aberto.
 
+### Régua de cobrança
+
+Em **Financeiro → Régua de cobrança**: lembretes ao cliente antes e depois do vencimento das parcelas a receber
+(padrão: 3 dias antes, no dia, 3 e 10 dias depois), com valor, PIX da empresa, link do Asaas e o link de
+acompanhamento da obra. Quem tem e-mail recebe sozinho a partir das 8h (precisa do SMTP); quem não tem aparece na
+lista do dia com o botão do WhatsApp com a mensagem pronta. Cada lembrete sai uma vez só; dá para pausar um cliente.
+
+### Inspeção de qualidade e data book
+
+Na OS, **Qualidade** abre o checklist por etapa (corte, solda, dimensional, pintura, montagem — o modelo é
+editável), com resultado, medida, observação, foto pelo celular e quem inspecionou. Não conformidade exige descrição
+e fica no diário até ser corrigida. **Data book (PDF)** junta capa, inspeções, materiais aplicados, fotos,
+documentos e a entrega assinada; pode ser liberado no portal do cliente.
+
+### Segurança do trabalho (EPI e treinamentos)
+
+Em **Produção → Segurança do trabalho**: ficha de cada colaborador com a entrega de EPI (CA, quantidade, motivo e
+assinatura com o dedo na tela), prazo de troca e devolução; treinamentos (NR-35, NR-12, NR-10...) com validade e o
+certificado. O painel mostra o que está vencido ou vence em 30 dias, e toda segunda vai um aviso no celular. A
+**Ficha de EPI (PDF)** sai no modelo da NR-6, com as assinaturas.
+
+### Orçamento rápido por kg
+
+Em **Produção → Orçamento rápido por kg**: informe a descrição e o peso do aço; o sistema pega o R$/kg das OS
+encerradas mais parecidas (faturado ÷ aço consumido) e sugere o preço, a faixa usual, o custo e a margem. Sem o
+peso, **Estimar peso com IA** monta a lista de peças com o peso aproximado e as premissas.
+
 ### Resumo da semana
 
 Toda segunda, a partir das 7h, quem tem Relatórios ou Configurações recebe no celular (e por e-mail, se o SMTP

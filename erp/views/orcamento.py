@@ -220,3 +220,35 @@ def funil():
     cliente_id = request.args.get("cliente", type=int)
     return render_template("os/funil.html", r=svc_funil.painel(de, ate, cliente_id), etapas=svc_funil.ETAPAS,
                            cliente_id=cliente_id, clientes=Cliente.query.order_by(Cliente.nome).all())
+
+
+@bp.route("/os/orcamento-rapido", methods=["GET", "POST"])
+@login_obrigatorio()
+def rapido():
+    """Preço por kg a partir do histórico das OS encerradas; a IA estima o peso pela descrição."""
+    from erp.services import correspondencia
+    from erp.services import orcamento_rapido as svc
+    from erp.util import numero
+    if not (g.usuario.pode("os") or g.usuario.pode("vendas")):
+        flash("Seu usuário não faz orçamentos.", "erro")
+        return redirect(url_for("painel.inicio"))
+    f = request.form
+    descricao = " ".join((f.get("descricao") or "").split())[:3000]
+    peso_txt = (f.get("peso") or "").strip()
+    r = ia = erro = None
+    if request.method == "POST":
+        try:
+            if f.get("acao") == "ia":
+                ia = svc.peso_ia(descricao)
+                peso_txt = str(ia["peso"]).replace(".", ",")
+            peso = numero(peso_txt, padrao=0) or None
+            if peso is not None and peso <= 0:
+                raise svc.ErroOrcamentoRapido("Peso precisa ser maior que zero.")
+            r = svc.estimar(descricao, peso)
+        except ValueError:
+            erro = "Peso inválido: use só números (ex.: 350 ou 350,5)."
+        except (svc.ErroOrcamentoRapido, correspondencia.ErroIA) as ex:
+            erro = str(ex)
+    return render_template("os/orcamento_rapido.html", r=r, ia=ia, erro=erro, descricao=descricao,
+                           peso=peso_txt,
+                           ia_ligada=correspondencia.ia_ligada())
