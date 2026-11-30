@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}Cópia de segurança{% endblock %}
+{% block conteudo %}
+<div class="grade g2">
+  <div class="card"><h2>Baixar agora</h2>
+    <p class="mb">Um arquivo ZIP com todos os dados da empresa: planilha para consulta (OS, clientes, fornecedores, materiais, contas, compras) e todas as tabelas em JSON, para restaurar ou levar para outro sistema.</p>
+    <div class="barra-acoes">
+      <a class="btn" href="{{ url_for('cfg.backup', baixar=1) }}">Baixar os dados</a>
+      <a class="btn sec" href="{{ url_for('cfg.backup', baixar=1, arquivos=1) }}">Baixar completo (com anexos e fotos)</a>
+    </div>
+    <p class="mute mt">A cópia completa pode demorar e ficar grande (todos os anexos, fotos, certificados e XML). Senhas, chaves de API, certificado digital e os códigos dos links não vão na cópia.</p>
+  </div>
+  <div class="card"><h2>Cópia automática diária</h2>
+    {% if e.backup_em %}<p><span class="tag verde">ligada</span> Última cópia: <b>{{ e.backup_em|dt('%d/%m/%Y %H:%M') }}</b></p>
+    {% else %}<p><span class="tag amarela">ainda não rodou</span></p>{% endif %}
+    <p class="mt">Toda madrugada o GitHub (onde está o código do sistema) baixa a cópia dos dados e guarda por 30 dias, fora do banco de dados. Para pegar: no GitHub, aba <b>Actions</b> → <b>copia-de-seguranca</b> → a execução do dia → <b>Artifacts</b>.</p>
+    <p class="mute mt">Usa os mesmos secrets das rotinas (ERP_URL e ROTINAS_TOKEN). Guarde de vez em quando uma cópia completa no seu computador ou Google Drive.</p>
+  </div>
+</div>
+{% endblock %}

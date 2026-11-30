@@ -1,0 +1,45 @@
+name: copia-de-seguranca
+
+# Toda madrugada: baixa a cópia de segurança (dados de cada empresa, sem senhas nem chaves) e guarda aqui por 30 dias.
+# Para pegar: aba Actions > copia-de-seguranca > a execução do dia > Artifacts.
+# Usa os mesmos secrets das rotinas: ERP_URL e ROTINAS_TOKEN.
+on:
+  schedule:
+    - cron: "41 6 * * *"  # 03:41 em Brasília
+  workflow_dispatch:
+    inputs:
+      arquivos:
+        description: "Incluir anexos e fotos (fica grande)"
+        type: boolean
+        default: false
+
+jobs:
+  copia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Baixar as cópias
+        env:
+          ERP_URL: ${{ secrets.ERP_URL }}
+          ROTINAS_TOKEN: ${{ secrets.ROTINAS_TOKEN }}
+          ARQUIVOS: ${{ inputs.arquivos && '1' || '0' }}
+        run: |
+          mkdir -p copias
+          if [ -z "$ERP_URL" ] || [ -z "$ROTINAS_TOKEN" ]; then
+            echo "Configure os secrets ERP_URL e ROTINAS_TOKEN para ligar a cópia automática."; exit 0
+          fi
+          ids=$(curl -fsS --retry 3 --retry-delay 30 --max-time 120 -X POST -H "X-Rotinas-Token: $ROTINAS_TOKEN" \
+            "$ERP_URL/rotinas/backup/empresas" | python3 -c "import json,sys; print(' '.join(map(str, json.load(sys.stdin)['empresas'])))")
+          for id in $ids; do
+            curl -fsS --retry 3 --retry-delay 30 --max-time 900 -X POST -H "X-Rotinas-Token: $ROTINAS_TOKEN" \
+              -o "copias/empresa_${id}.zip" "$ERP_URL/rotinas/backup/${id}?arquivos=${ARQUIVOS}"
+            unzip -tq "copias/empresa_${id}.zip"
+          done
+          ls -la copias
+      - name: Guardar por 30 dias
+        uses: actions/upload-artifact@v4
+        with:
+          name: copia-${{ github.run_number }}
+          path: copias/
+          retention-days: 30
+          if-no-files-found: ignore

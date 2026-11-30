@@ -314,6 +314,28 @@ Em **Financeiro → Régua de cobrança**: lembretes ao cliente antes e depois d
 acompanhamento da obra. Quem tem e-mail recebe sozinho a partir das 8h (precisa do SMTP); quem não tem aparece na
 lista do dia com o botão do WhatsApp com a mensagem pronta. Cada lembrete sai uma vez só; dá para pausar um cliente.
 
+### Visita técnica (funciona sem internet)
+
+Em **Produção → Visitas técnicas → Nova visita** (no celular): cliente, contato, endereço, o que o cliente quer,
+medidas, fotos (reduzidas no aparelho) e croqui desenhado com o dedo. Sem internet, a visita fica guardada no
+aparelho e sobe sozinha quando a conexão volta. No sistema: **Abrir OS com esta visita** (fotos e croqui vão para os
+anexos), **Orçamento rápido por kg** já com a descrição e as medidas, e a visita entra na proposta com IA.
+
+### Proposta comercial com IA
+
+No orçamento da OS → Proposta → **Escrever com IA**: a IA usa a descrição da OS, a visita técnica, os itens do
+orçamento, o projeto do cliente e o estilo das últimas propostas da empresa, e preenche escopo, prazo, pagamento,
+validade, garantia e observações (o que não está incluso). Mostra os pontos a confirmar; nada vai ao cliente sem
+revisão. Custos, margem e taxas não aparecem.
+
+### Cópia de segurança
+
+Em **Configurações → Cópia de segurança**: baixa um ZIP com todos os dados (planilha para consulta e todas as
+tabelas em JSON) ou a cópia completa com anexos, fotos e certificados. Toda madrugada o GitHub Actions
+(`copia-de-seguranca`) baixa a cópia dos dados de cada empresa e guarda por 30 dias (Actions → a execução →
+Artifacts), com os mesmos secrets das rotinas. Senhas, chaves de API, certificado digital e códigos dos links não vão
+na cópia.
+
 ### Previsão de caixa (13 semanas)
 
 Em **Financeiro → Previsão de caixa**: saldo de hoje (das contas bancárias pelo último extrato, ou informado à mão)

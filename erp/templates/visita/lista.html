@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}Visitas técnicas{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb"><p class="mute">Na obra, pelo celular: o que o cliente quer, medidas, fotos e croqui. Funciona sem internet e sobe quando a conexão volta.</p>
+  <span class="esp"></span><a class="btn" href="{{ url_for('visita.campo') }}">Nova visita</a></div>
+<div class="card">
+  <div class="tabela"><table><thead><tr><th>Data</th><th>Cliente</th><th>Serviço</th><th>Técnico</th><th>Fotos</th><th>OS</th></tr></thead><tbody>
+  {% for v in visitas %}<tr><td><a href="{{ url_for('visita.ver', vid=v.id) }}">{{ v.data|dt }}</a></td><td>{{ v.cliente.nome if v.cliente else v.cliente_nome }}</td><td>{{ v.servico }}</td><td>{{ v.tecnico }}</td><td>{{ v.fotos|length }}</td>
+    <td>{% if v.os %}<a href="{{ url_for('almox.ver', oid=v.os.id) }}">OS {{ v.os.numero }}</a>{% else %}<span class="tag amarela">sem OS</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="mute">Nenhuma visita ainda.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

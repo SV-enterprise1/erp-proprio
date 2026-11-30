@@ -118,6 +118,10 @@
     <label>Garantia <input name="proposta_garantia" value="{{ o.proposta_garantia or '' }}" maxlength="200" placeholder="ex.: 12 meses contra defeitos de fabricação" {{ dis }}></label>
     <label class="largo">Observações <textarea name="proposta_obs" rows="3" maxlength="4000" {{ dis }}>{{ o.proposta_obs or '' }}</textarea></label>
   </div>
+  {% if edita and ia_ligada %}<details class="mt"><summary>Escrever com IA</summary>
+    <p class="mute mt">A IA usa a descrição da OS, a visita técnica, o orçamento, o projeto do cliente e o estilo das suas últimas propostas. Os textos acima são trocados; nada vai para o cliente sem você revisar.</p>
+    <div class="linha-form mt"><label class="cresce">Pedido para a IA (opcional) <input name="pedido_ia" maxlength="1000" placeholder="ex.: pagamento 50% no aceite; incluir pintura eletrostática"></label>
+      <button class="btn sec" name="acao" value="proposta_ia" data-confirma="Trocar os textos da proposta pelos da IA?">Escrever proposta com IA</button></div></details>{% endif %}
   {% if edita %}<div class="barra-acoes mt"><button class="btn" name="acao" value="salvar_proposta">Salvar proposta</button>
     {% if o.status == 'aberta' and o.proposta_resposta != 'aceita' %}<button class="btn sec" name="acao" value="link_proposta" data-confirma="Salvar os textos e preparar o link para o cliente aprovar, com o valor de agora?">{{ 'Atualizar o link do cliente' if link and not o.proposta_resposta else 'Enviar para o cliente aprovar' }}</button>{% endif %}</div>{% endif %}
   {% if edita and o.status == 'aberta' and not o.proposta_resposta and (o.proposta_token or o.proposta_emitida_em) %}

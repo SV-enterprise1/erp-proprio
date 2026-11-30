@@ -62,6 +62,7 @@ class Empresa(db.Model):
     caixa_minimo = db.Column(db.Numeric(14, 2))  # previsão de caixa: avisa abaixo deste saldo (vazio = abaixo de zero)
     caixa_saldo = db.Column(db.Numeric(14, 2))  # saldo informado à mão (quando não há conta bancária com saldo)
     caixa_saldo_em = db.Column(db.Date)
+    backup_em = db.Column(db.DateTime)  # última cópia de segurança automática
     criada_em = db.Column(db.DateTime, default=agora_utc)
 
     def tem(self, modulo):
@@ -1198,3 +1199,37 @@ class Manutencao(DaEmpresa, db.Model):
     autor = db.Column(db.String(120), default="")
     criado_em = db.Column(db.DateTime, default=agora_utc)
     equipamento = db.relationship("Equipamento")
+
+
+class VisitaTecnica(DaEmpresa, db.Model):
+    """Visita técnica na obra antes da proposta: medidas, fotos, croqui e o que o cliente quer (feita até sem
+    internet; sobe quando a conexão volta)."""
+    id = db.Column(db.Integer, primary_key=True)
+    chave = db.Column(db.String(40), nullable=False)  # gerada no aparelho: o mesmo envio não duplica
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), index=True)
+    cliente_id = db.Column(db.Integer, db.ForeignKey("cliente.id"), index=True)
+    cliente_nome = db.Column(db.String(160), default="")
+    contato = db.Column(db.String(120), default="")
+    telefone = db.Column(db.String(30), default="")
+    endereco = db.Column(db.String(300), default="")
+    data = db.Column(db.Date, nullable=False)
+    tecnico = db.Column(db.String(120), default="")
+    servico = db.Column(db.String(300), default="")  # o que o cliente quer
+    medidas = db.Column(db.Text, default="[]")  # JSON: [{"descricao", "valor", "unidade"}]
+    observacoes = db.Column(db.Text, default="")
+    croqui = db.deferred(db.Column(db.LargeBinary))  # PNG desenhado na tela
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    os = db.relationship("OrdemServico")
+    cliente = db.relationship("Cliente")
+    fotos = db.relationship("VisitaFoto", cascade="all, delete-orphan", order_by="VisitaFoto.id")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "chave"),)
+
+
+class VisitaFoto(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    visita_id = db.Column(db.Integer, db.ForeignKey("visita_tecnica.id", ondelete="CASCADE"), nullable=False, index=True)
+    legenda = db.Column(db.String(200), default="")
+    mime = db.Column(db.String(40), default="image/jpeg")
+    conteudo = db.deferred(db.Column(db.LargeBinary, nullable=False))
+    criado_em = db.Column(db.DateTime, default=agora_utc)

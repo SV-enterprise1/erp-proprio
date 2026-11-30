@@ -108,6 +108,34 @@ def regua():
     return linhas or ["Nenhum lembrete de cobrança agora."]
 
 
+def _token_ok():
+    esperado = current_app.config.get("ROTINAS_TOKEN") or ""
+    enviado = request.headers.get("X-Rotinas-Token") or ""
+    return len(esperado) >= 24 and secrets.compare_digest(enviado, esperado)
+
+
+@bp.post("/rotinas/backup/empresas")
+def backup_empresas():
+    if not _token_ok():
+        abort(404)
+    return jsonify(empresas=[i for i in _empresas(db.select(Empresa.id).where(Empresa.ativa.is_(True)))])
+
+
+@bp.post("/rotinas/backup/<int:eid>")
+def backup(eid):
+    """A cópia de uma empresa, para a cópia automática diária (GitHub Actions)."""
+    from flask import send_file
+
+    from erp.services import backup as svc
+    if not _token_ok():
+        abort(404)
+    if db.session.execute(db.select(Empresa.id).where(Empresa.id == eid)).scalar() is None:
+        abort(404)
+    arquivo, nome, _ = svc.gerar(eid, arquivos=request.args.get("arquivos") == "1")
+    svc.registrar_automatica(eid)
+    return send_file(arquivo, mimetype="application/zip", as_attachment=True, download_name=nome)
+
+
 @bp.post("/rotinas/executar")
 def executar():
     esperado = current_app.config.get("ROTINAS_TOKEN") or ""
