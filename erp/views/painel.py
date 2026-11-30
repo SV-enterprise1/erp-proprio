@@ -42,3 +42,31 @@ def inicio():
         dados["valor_estoque"] = estoque.valor_em_estoque()
         dados["compras_abertas"] = Compra.query.filter(Compra.status.in_(("rascunho", "enviada"))).count()
     return render_template("painel.html", **dados)
+
+
+@bp.route("/dono", methods=["GET", "POST"])
+@login_obrigatorio()
+def dono():
+    """Painel do dono: o mês, o caixa, quem deve, a produção e o que precisa de atenção, numa tela só."""
+    from flask import flash, redirect, request, url_for
+
+    from erp.models import Empresa, db
+    from erp.services import painel_dono
+    from erp.util import numero
+    u = g.usuario
+    if not (u.pode("relatorios") or u.pode("config")) or not u.pode("financeiro"):
+        flash("O painel do dono é para o dono e a gerência.", "erro")
+        return redirect(url_for("painel.inicio"))
+    e = db.session.get(Empresa, u.empresa_id)
+    if request.method == "POST":
+        try:
+            f = request.form
+            e.meta_faturamento = numero(f.get("meta"), padrao=None) if (f.get("meta") or "").strip() else None
+            e.meta_margem = numero(f.get("meta_margem"), padrao=None) if (f.get("meta_margem") or "").strip() else None
+            db.session.commit()
+            flash("Metas salvas.", "ok")
+        except ValueError:
+            db.session.rollback()
+            flash("Valor inválido.", "erro")
+        return redirect(url_for("painel.dono"))
+    return render_template("painel_dono.html", r=painel_dono.montar(e), e=e)

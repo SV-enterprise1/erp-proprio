@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Lançar conta pela foto{% endblock %}
+{% block conteudo %}
+<form method="post" enctype="multipart/form-data" class="card">{{ csrf() }}
+  <h2>Boleto, nota ou recibo</h2>
+  <p class="mute mb">Tire a foto ou escolha o PDF (até 5 de uma vez). {% if ia_ligada %}A IA lê fornecedor, valor, vencimento, parcelas e a linha digitável; o boleto é conferido pelos dígitos do código de barras. Você confere antes de lançar.{% else %}<b>IA desligada:</b> configure a chave da Anthropic para a leitura automática.{% endif %}</p>
+  <label class="bloco">Arquivo <input type="file" name="arquivos" accept="image/*,.pdf" capture="environment" multiple required></label>
+  <button class="btn mt">Ler</button>
+</form>
+{% if pendentes %}
+<div class="card"><h2>Para conferir</h2>
+  <ul class="resumo-lista">{% for doc in pendentes %}{% set x = dados(doc) %}
+    <li class="{{ 'alerta' if doc.status == 'erro' }}"><a href="{{ url_for('fin.conta_lida', did=doc.id) }}">{{ x.fornecedor_nome or doc.nome }}</a>
+      {% if x.valor_total %} · {{ x.valor_total|brl }}{% endif %}{% if doc.status == 'erro' %} · não leu: {{ doc.erro }}{% endif %}
+      <small class="mute"> · {{ doc.criado_em|dt }}</small></li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if recentes %}
+<div class="card"><h2>Lançados recentemente</h2>
+  <ul class="passos">{% for doc in recentes %}{% set x = dados(doc) %}<li><a href="{{ url_for('fin.conta_lida', did=doc.id) }}">{{ x.fornecedor_nome or doc.nome }}</a>{% if x.valor_total %} · {{ x.valor_total|brl }}{% endif %} <small class="mute">{{ doc.criado_em|dt }}</small></li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% endblock %}

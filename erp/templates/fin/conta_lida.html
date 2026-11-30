@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block titulo %}Conferir conta{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb"><a href="{{ url_for('fin.ler_conta') }}">← Lançar conta pela foto</a>
+  <span class="esp"></span><a class="btn sec" href="{{ url_for('fin.conta_arquivo', did=doc.id) }}" target="_blank" rel="noopener">Abrir o arquivo</a></div>
+<div class="grade g2">
+  <div class="card previa-doc">
+    {% if doc.mime.startswith('image/') %}<img class="doc-img" src="{{ url_for('fin.conta_arquivo', did=doc.id) }}" alt="Documento enviado">
+    {% else %}<p class="mute">PDF: <a href="{{ url_for('fin.conta_arquivo', did=doc.id) }}" target="_blank" rel="noopener">abrir para conferir</a>.</p>{% endif %}
+    {% if doc.status == 'erro' %}<p class="flash erro mt">A IA não leu: {{ doc.erro }}</p>{% endif %}
+    {% if d.observacao %}<p class="mute mt">{{ d.observacao }}</p>{% endif %}
+  </div>
+  {% if doc.status == 'lancado' %}
+  <div class="card"><h2>Lançado</h2>
+    <ul class="passos">{% for l in lancados %}<li>{{ l.descricao }} {{ l.parcela }} · {{ l.valor|brl }} · vence {{ l.vencimento|dt }}{% if l.pago_em %} · pago{% endif %}</li>{% endfor %}</ul></div>
+  {% else %}
+  <form method="post" class="card">{{ csrf() }}
+    <h2>Conferir e lançar</h2>
+    {% if d.linha_digitavel %}<p class="mb">{% if d.linha_conferida %}<span class="tag verde">código de barras conferido</span> valor e vencimento vêm da linha digitável{% else %}<span class="tag amarela">linha digitável não confere</span> confira com o boleto{% endif %}</p>{% endif %}
+    <label class="bloco">Fornecedor <input name="fornecedor_nome" value="{{ forn.nome if forn else d.fornecedor_nome or '' }}" maxlength="160"></label>
+    {% if forn %}<p class="mute">já cadastrado{% if forn.documento %} ({{ forn.documento }}){% endif %}</p>{% elif d.fornecedor_nome %}<p class="mute">novo fornecedor: será cadastrado</p>{% endif %}
+    <div class="grade g2">
+      <label class="bloco">CNPJ/CPF <input name="fornecedor_cnpj" value="{{ d.fornecedor_cnpj or '' }}" maxlength="20"></label>
+      <label class="bloco">Categoria <select name="categoria">{% for c in categorias %}<option {{ 'selected' if c == d.categoria }}>{{ c }}</option>{% endfor %}</select></label>
+      <label class="bloco">Nº do documento <input name="numero_documento" value="{{ d.numero_documento or '' }}" maxlength="60"></label>
+      <label class="bloco">Emissão <input name="emissao" type="date" value="{{ d.emissao or '' }}"></label>
+    </div>
+    <label class="bloco">Descrição <input name="descricao" value="{{ d.descricao or ((d.fornecedor_nome or '') ~ (' - nota ' ~ d.numero_documento if d.numero_documento else '')) }}" maxlength="160" required></label>
+    <label class="bloco">Linha digitável <input name="linha_digitavel" value="{{ d.linha_digitavel or '' }}" inputmode="numeric" maxlength="60"></label>
+    <h2 class="mt">Vencimentos</h2>
+    {% for p in parcelas %}<div class="grade g2">
+      <label class="bloco">Vencimento {{ loop.index }} <input name="vencimento_{{ loop.index }}" type="date" value="{{ p.vencimento or '' }}"></label>
+      <label class="bloco">Valor {{ loop.index }} <input name="valor_{{ loop.index }}" value="{{ (p.valor|campo) if p.valor else '' }}" inputmode="decimal"></label></div>{% endfor %}
+    <div class="grade g2">
+      <label class="bloco">Vencimento {{ parcelas|length + 1 }} <input name="vencimento_{{ parcelas|length + 1 }}" type="date"></label>
+      <label class="bloco">Valor {{ parcelas|length + 1 }} <input name="valor_{{ parcelas|length + 1 }}" inputmode="decimal" placeholder="mais uma parcela (opcional)"></label></div>
+    <label class="check mt"><input type="checkbox" name="confirmar_duplicada" value="1"> Lançar mesmo se parecer repetida</label>
+    <div class="barra-acoes mt"><button class="btn ok" name="acao" value="lancar">Lançar conta a pagar</button>
+      <button class="btn sec" name="acao" value="reler">Ler de novo</button>
+      <button class="btn perigo" name="acao" value="descartar" data-confirma="Descartar este documento?">Descartar</button></div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

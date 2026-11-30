@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block titulo %}Painel do dono{% endblock %}
+{% block conteudo %}
+{% set m = r.mes %}
+<div class="grade g4 mb">
+  <a class="kpi kpi-link" href="{{ url_for('rel.dre_mensal') }}"><small>Faturamento {{ m.rotulo }}</small><b>{{ m.receita|brl }}</b>
+    <small class="mute">{% if m.variacao is not none %}{{ '+' if m.variacao > 0 }}{{ m.variacao }}% sobre o mês passado{% else %}mês passado: {{ m.anterior|brl }}{% endif %}</small></a>
+  <a class="kpi kpi-link {{ 'alerta' if m.meta_margem and m.margem_pct is not none and m.margem_pct < m.meta_margem }}" href="{{ url_for('rel.dre_mensal') }}"><small>Margem de contribuição</small>
+    <b>{{ (m.margem_pct ~ '%') if m.margem_pct is not none else '—' }}</b><small class="mute">{% if m.meta_margem %}meta {{ m.meta_margem|campo }}%{% else %}sem meta{% endif %}</small></a>
+  <a class="kpi kpi-link {{ 'alerta' if m.resultado < 0 }}" href="{{ url_for('rel.dre_mensal') }}"><small>Resultado do mês</small><b>{{ m.resultado|brl }}</b>
+    <small class="mute">{% if m.equilibrio %}equilíbrio: {{ m.equilibrio|brl }}/mês{% else %}{{ m.os }} OS encerrada(s){% endif %}</small></a>
+  <a class="kpi kpi-link {{ 'alerta' if r.caixa.aperto }}" href="{{ url_for('fin.previsao') }}"><small>Caixa hoje</small><b>{{ r.caixa.saldo|brl }}</b>
+    <small class="mute">menor previsto {{ r.caixa.menor|brl }} ({{ r.caixa.menor_semana|dt('%d/%m') }})</small></a>
+</div>
+
+{% if m.meta %}
+<div class="card"><h2>Meta do mês: {{ m.meta|brl }} <small class="mute">· {{ m.meta_pct }}% atingido, {{ m.esperado_pct }}% do mês passou</small></h2>
+  <div class="trilho"><span class="progresso b{{ m.barra }} {{ 'atrasado' if m.meta_pct < m.esperado_pct }}"></span></div>
+  <p class="mute mt">{% if m.meta_pct >= m.esperado_pct %}No ritmo.{% else %}Abaixo do ritmo: faltam {{ (m.meta - m.receita)|brl }}. Faturamento conta pelas OS encerradas, vendas e outras receitas do mês.{% endif %}</p>
+</div>
+{% endif %}
+
+<div class="grade g2">
+  <div class="card"><h2>Precisa de atenção</h2>
+    {% if r.atencao %}<ul class="resumo-lista">{% for a in r.atencao %}<li class="{{ 'alerta' if a.grave }}"><a href="{{ a.link }}">{{ a.texto }}</a></li>{% endfor %}</ul>
+    {% else %}<p class="mute">Nada pendente.</p>{% endif %}
+    {% if r.caixa.aperto %}<p class="flash erro mt">Caixa {{ 'negativo' if r.caixa.aperto.final < 0 else 'abaixo do mínimo' }} na semana de {{ r.caixa.aperto.de|dt }}. <a href="{{ url_for('fin.previsao') }}">Ver o que fazer</a></p>{% endif %}
+  </div>
+  <div class="card"><h2>Dinheiro</h2>
+    <ul class="resumo-lista">
+      <li class="{{ 'alerta' if r.receber.vencido }}"><a href="{{ url_for('fin.alertas') }}">A receber vencido: {{ r.receber.vencido|brl }}</a> <small class="mute">({{ r.receber.n_vencidas }})</small>
+        {% if r.receber.devedores %}<br><small class="mute">{% for nome, v in r.receber.devedores %}{{ nome }} {{ v|brl }}{{ '; ' if not loop.last }}{% endfor %}</small>{% endif %}</li>
+      <li>A receber em 30 dias: {{ r.receber.proximos_30|brl }}</li>
+      <li class="{{ 'alerta' if r.pagar.vencido }}">A pagar em 30 dias: {{ r.pagar.proximos_30|brl }}{% if r.pagar.vencido %} <small>(vencido {{ r.pagar.vencido|brl }})</small>{% endif %}</li>
+    </ul>
+  </div>
+  <div class="card"><h2>Produção</h2>
+    <ul class="resumo-lista">
+      <li><a href="{{ url_for('almox.lista') }}">{{ r.prod.abertas }} OS aberta(s)</a></li>
+      <li class="{{ 'alerta' if r.prod.atrasadas }}"><a href="{{ url_for('almox.cronograma') }}">{{ r.prod.atrasadas|length }} atrasada(s)</a>{% if r.prod.atrasadas %} <small class="mute">{% for o in r.prod.atrasadas[:5] %}OS {{ o.numero }}{{ ', ' if not loop.last }}{% endfor %}</small>{% endif %}</li>
+      <li>{{ r.prod.proximas|length }} entrega(s) nos próximos 7 dias</li>
+      <li>{{ r.prod.encerradas_mes }} encerrada(s) no mês</li>
+    </ul>
+  </div>
+  <div class="card"><h2>Propostas na mesa</h2>
+    <ul class="resumo-lista">
+      <li><a href="{{ url_for('orc.funil') }}">{{ r.propostas.n }} aguardando o cliente: {{ r.propostas.valor|brl }}</a></li>
+      <li>Taxa de aprovação (90 dias): {{ (r.propostas.conversao ~ '%') if r.propostas.conversao is not none else '—' }}</li>
+    </ul>
+  </div>
+</div>
+
+<div class="card"><h2>Últimos 6 meses</h2>
+  <div class="barras-meses">
+    {% for h in r.historico %}<div class="mes-col">
+      <div class="barras-par"><span class="barra-v receita b{{ h.b_receita }}" title="Faturamento {{ h.receita|brl }}"></span><span class="barra-v resultado {{ 'neg' if h.negativo }} b{{ h.b_resultado }}" title="Resultado {{ h.resultado|brl }}"></span></div>
+      <small>{{ h.rotulo }}</small><small class="mute">{{ h.receita|brl }}</small></div>{% endfor %}
+  </div>
+  <p class="mute mt"><span class="legenda receita"></span> faturamento · <span class="legenda resultado"></span> resultado (vermelho = prejuízo)</p>
+</div>
+
+{% if g.usuario.pode('config') %}
+<details class="card"><summary>Metas</summary>
+  <form method="post" class="grade g3 mt">{{ csrf() }}
+    <label class="bloco">Meta de faturamento por mês (R$) <input name="meta" inputmode="decimal" value="{{ e.meta_faturamento|campo if e.meta_faturamento is not none else '' }}"></label>
+    <label class="bloco">Margem de contribuição desejada (%) <input name="meta_margem" inputmode="decimal" value="{{ e.meta_margem|campo if e.meta_margem is not none else '' }}"></label>
+    <div><button class="btn mt">Salvar metas</button></div>
+  </form>
+</details>
+{% endif %}
+{% endblock %}
