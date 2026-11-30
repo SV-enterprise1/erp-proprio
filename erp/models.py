@@ -65,6 +65,7 @@ class Empresa(db.Model):
     backup_em = db.Column(db.DateTime)  # última cópia de segurança automática
     meta_faturamento = db.Column(db.Numeric(14, 2))  # meta mensal (painel do dono)
     meta_margem = db.Column(db.Numeric(5, 2))  # margem de contribuição desejada, em %
+    google_avaliacao_url = db.Column(db.String(300), default="")  # link "avalie no Google" (perfil da empresa)
     criada_em = db.Column(db.DateTime, default=agora_utc)
 
     def tem(self, modulo):
@@ -735,6 +736,7 @@ class Colaborador(DaEmpresa, db.Model):
     nome = db.Column(db.String(120), nullable=False)
     setor = db.Column(db.String(60), default="")
     valor_hora = db.Column(db.Numeric(10, 2))  # custo da hora, para o apontamento (vazio = ainda não definido)
+    usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id", ondelete="SET NULL"))  # para avisar no celular dele
     ativo = db.Column(db.Boolean, default=True, nullable=False)
     __table_args__ = (db.UniqueConstraint("empresa_id", "nome"),)
 
@@ -1312,3 +1314,37 @@ class Auditoria(DaEmpresa, db.Model):
     mudancas = db.Column(db.Text, default="")  # JSON {campo: [antes, depois]}
     ip = db.Column(db.String(45), default="")
     __table_args__ = (db.Index("ix_auditoria_entidade", "entidade", "entidade_id"),)
+
+
+class AvaliacaoCliente(DaEmpresa, db.Model):
+    """Pesquisa de satisfação depois da entrega: nota de 0 a 10 (NPS) e comentário, pelo portal do cliente."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    nota = db.Column(db.Integer, nullable=False)
+    comentario = db.Column(db.Text, default="")
+    nome = db.Column(db.String(120), default="")
+    pode_publicar = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
+    tratada = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())  # nota baixa: já falamos com o cliente
+    tratativa = db.Column(db.Text, default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    os = db.relationship("OrdemServico")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "os_id"),)
+
+
+class AlocacaoEquipe(DaEmpresa, db.Model):
+    """Escala: quem vai para qual obra (ou fica na oficina) em cada dia, com o carro e as ferramentas."""
+    id = db.Column(db.Integer, primary_key=True)
+    data = db.Column(db.Date, nullable=False, index=True)
+    turno = db.Column(db.String(6), default="dia", nullable=False)  # dia | manha | tarde
+    colaborador_id = db.Column(db.Integer, db.ForeignKey("colaborador.id", ondelete="CASCADE"), nullable=False, index=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id", ondelete="SET NULL"), index=True)
+    local = db.Column(db.String(200), default="")  # vazio com OS = o local da obra; sem OS: oficina, folga, curso...
+    veiculo = db.Column(db.String(60), default="")
+    saida = db.Column(db.String(5), default="")  # hora de saída (ex.: 07:00)
+    ferramentas = db.Column(db.String(300), default="")
+    obs = db.Column(db.String(300), default="")
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    colaborador = db.relationship("Colaborador")
+    os = db.relationship("OrdemServico")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "data", "turno", "colaborador_id"),)

@@ -67,6 +67,17 @@ def ver(oid):
                 ev.visivel_cliente = bool(request.form.get("cliente")) and g.usuario.pode("os")
                 db.session.commit()
             return redirect(url_for("almox.ver", oid=o.id) + "#diario")
+        if acao == "pedir_avaliacao":
+            from erp.services import avaliacao, portal
+            if not g.usuario.pode("os"):
+                abort(403)
+            try:
+                portal.gerar_link(o, autor())
+            except portal.ErroPortal as ex:
+                flash(str(ex), "erro")
+                return redirect(url_for("almox.ver", oid=o.id))
+            db.session.commit()
+            return redirect(avaliacao.whatsapp(o, url_for("cliente.acompanhar", token=o.acomp_token, _external=True)))
         if acao in ("acomp_link", "acomp_etapa", "acomp_ocultar"):
             from erp.services import portal
             if not g.usuario.pode("os"):
@@ -121,6 +132,8 @@ def ver(oid):
     from erp.services import qualidade
     return render_template("os/ver.html", o=o, r=almox.resumo_os(o), diario=almox.diario(o), nomes=almox.STATUS_OS,
                            qual=qualidade.resumo(o), notas_servico=_notas_servico(o), fat_hoje=hoje(),
+                           avaliacao_os=__import__("erp.models", fromlist=["x"]).AvaliacaoCliente.query.filter_by(os_id=o.id).first(),
+                           escala=_escala_os(o),
                            fat=fat, tamanho=anexos.tamanho_legivel, pode_excluir_anexo=anexos.pode_excluir,
                            reservas=almox.reservas_da_os(o), rotulo_produto=_rotulo,
                            produtos=Produto.query.filter(Produto.ativo.is_(True)).order_by(Produto.nome).limit(2000).all()
@@ -402,6 +415,12 @@ def auditoria():
     return render_template("estoque/auditoria.html", r=almox.auditoria(), tipos=almox.TIPOS_PRODUTO)
 
 
+def _escala_os(o):
+    from erp.models import AlocacaoEquipe
+    return (AlocacaoEquipe.query.filter(AlocacaoEquipe.os_id == o.id, AlocacaoEquipe.data >= hoje())
+            .order_by(AlocacaoEquipe.data).limit(30).all())
+
+
 def _notas_servico(o):
     from erp.models import NotaServico
     return NotaServico.query.filter_by(os_id=o.id).order_by(NotaServico.id).all()
@@ -482,3 +501,31 @@ def databook(oid):
     o = achar(OrdemServico, oid)
     return Response(svc.databook_pdf(o), mimetype="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="databook_os_{o.numero}.pdf"'})
+
+
+# ---------- avaliações dos clientes ----------
+@bp.route("/os/avaliacoes", methods=["GET", "POST"])
+@login_obrigatorio()
+def avaliacoes():
+    from erp.models import AvaliacaoCliente, Empresa
+    from erp.services import avaliacao
+    if not (g.usuario.pode("os_ver") or g.usuario.pode("vendas")):
+        abort(403)
+    if request.method == "POST":
+        f = request.form
+        if f.get("acao") == "google" and g.usuario.pode("config"):
+            url = (f.get("url") or "").strip()[:300]
+            if url and not url.startswith("https://"):
+                flash("O link do Google começa com https://", "erro")
+            else:
+                db.session.get(Empresa, g.usuario.empresa_id).google_avaliacao_url = url
+                db.session.commit()
+                flash("Link do Google salvo.", "ok")
+        elif f.get("acao") == "tratar" and g.usuario.pode("os"):
+            a = achar(AvaliacaoCliente, f.get("avaliacao", type=int) or 0)
+            a.tratada, a.tratativa = True, (f.get("tratativa") or "").strip()[:2000]
+            db.session.commit()
+            flash("Registrado.", "ok")
+        return redirect(url_for("almox.avaliacoes"))
+    e = db.session.get(Empresa, g.usuario.empresa_id)
+    return render_template("os/avaliacoes.html", r=avaliacao.painel(), e=e, classe=avaliacao.classe)

@@ -24,6 +24,12 @@
   {% endif %}
 </div>
 {% if o.observacoes %}<div class="card"><p>{{ o.observacoes }}</p></div>{% endif %}
+{% if escala %}<div class="card"><h2>Equipe escalada <small class="mute">· <a href="{{ url_for('agenda.semana') }}">agenda</a></small></h2>
+  <ul class="passos">{% for x in escala %}<li>{{ x.data|dt('%d/%m') }}{{ ' (manhã)' if x.turno == 'manha' else (' (tarde)' if x.turno == 'tarde' else '') }} · {{ x.colaborador.nome }}{% if x.veiculo %} · {{ x.veiculo }}{% endif %}{% if x.saida %} · sai {{ x.saida }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+{% if avaliacao_os %}<div class="card"><p>Avaliação do cliente: <b class="nps-{{ 'promotor' if avaliacao_os.nota >= 9 else ('neutro' if avaliacao_os.nota >= 7 else 'detrator') }}">nota {{ avaliacao_os.nota }}</b>{% if avaliacao_os.comentario %} · {{ avaliacao_os.comentario }}{% endif %} <a href="{{ url_for('almox.avaliacoes') }}">ver todas</a></p></div>
+{% elif (o.entrega_em or o.status == 'encerrada') and o.cliente and not o.interna and g.usuario.pode('os') %}
+<form method="post" class="card barra-acoes">{{ csrf() }}<span>Obra entregue: peça a avaliação do cliente (nota de 0 a 10 pelo portal).</span><span class="esp"></span>
+  <button class="btn sec" name="acao" value="pedir_avaliacao" formtarget="_blank">Pedir avaliação pelo WhatsApp</button></form>{% endif %}
 
 <div class="grade g3 mb">
   <div class="kpi"><small>Custo de material consumido</small><b>{{ r.custo_consumo|brl }}</b></div>

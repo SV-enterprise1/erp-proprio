@@ -28,6 +28,8 @@ TIPOS = {
     "pedido_atrasado": ("Pedido de compra atrasado (de manhã)", ("compras",)),
     "fornecedor_pedido": ("Fornecedor confirmou prazo ou mandou nota/certificado", ("compras",)),
     "erro_sistema": ("Erro no sistema (tela com erro, checagem depois da publicação)", ("config",)),
+    "avaliacao_cliente": ("Cliente avaliou a obra (nota baixa avisa na hora)", ("os", "config")),
+    "agenda_amanha": ("Minha agenda de amanhã (obra, carro e horário, à tarde)", ("os_ver",)),
 }
 HORA_ROTINA = 7  # avisos do dia a partir das 7h (Brasília)
 
@@ -183,6 +185,8 @@ def rotina(agora_brasilia=None):
         n = avisar("contas_dia", "Contas do dia", "; ".join(partes) + ".", "/financeiro/alertas", "contas-dia",
                    chave=f"contas_dia:{d.isoformat()}")
         linhas.append(f"contas: {'; '.join(partes)} ({n} aparelho(s))")
+    from erp.services import agenda_equipe
+    linhas += agenda_equipe.rotina(agora_brasilia)
     from erp.services import portal_fornecedor
     atrasados = portal_fornecedor.atrasados(d)
     if atrasados:

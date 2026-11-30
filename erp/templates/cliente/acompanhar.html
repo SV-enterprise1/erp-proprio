@@ -28,6 +28,26 @@
   </div>
   {% endif %}
 
+  {% if avaliacao.pode %}
+  <div class="card" id="avaliar"><h2>Como foi a obra?</h2>
+    {% if avaliacao.feita %}
+      <p>Obrigado pela sua nota <b>{{ avaliacao.feita.nota }}</b>!</p>
+      {% if avaliacao.feita.nota >= 9 and e.google_avaliacao_url %}<p class="mt">Pode contar isso no Google também? Ajuda muito quem está procurando uma metalúrgica de confiança.</p>
+      <a class="btn mt" href="{{ e.google_avaliacao_url }}" target="_blank" rel="noopener">Avaliar no Google</a>{% endif %}
+    {% else %}
+    <form method="post">{{ csrf() }}<input type="hidden" name="acao" value="avaliar">
+      <p class="mb">De 0 a 10, quanto você recomendaria a {{ e.nome }} para um amigo ou colega?</p>
+      <div class="notas-nps">{% for n in range(11) %}<label class="nota-nps"><input type="radio" name="nota" value="{{ n }}" required><span>{{ n }}</span></label>{% endfor %}</div>
+      <div class="barra-acoes mute"><small>0 = nada provável</small><span class="esp"></span><small>10 = com certeza</small></div>
+      <label class="bloco mt">Quer contar algo? (opcional) <textarea name="comentario" rows="3" maxlength="3000"></textarea></label>
+      <label class="bloco">Seu nome (opcional) <input name="nome" maxlength="120"></label>
+      <label class="check"><input type="checkbox" name="publicar" value="1"> Pode usar meu comentário na divulgação da empresa</label>
+      <button class="btn mt">Enviar</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+
   {% if o.databook_cliente %}
   <div class="card"><h2>Qualidade</h2>
     <p class="mb">Inspeções de qualidade, materiais aplicados, fotos e documentos da obra.</p>

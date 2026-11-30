@@ -524,6 +524,21 @@ bloqueio após 5 senhas erradas, CSP sem scripts embutidos.
 7. Em produção (`PRODUCAO=1`): cookie só por https, HSTS, cadastro fechado e `SECRET_KEY` de 32+ caracteres
    obrigatória (sem ela o sistema não sobe). Backup: o Neon guarda o histórico do banco (restauração por data).
 
+### Avaliação do cliente (NPS)
+
+Depois da entrega (ou OS encerrada), o portal do cliente pergunta "de 0 a 10, quanto recomendaria?" com comentário. Na
+OS, **Pedir avaliação pelo WhatsApp** manda o link. Nota 9 ou 10 mostra o botão **Avaliar no Google** (link em
+Produção → Avaliações dos clientes); nota até 6 avisa na hora e fica em "notas baixas para tratar". A tela mostra o
+NPS (% promotores − % detratores), a média e a taxa de resposta.
+
+### Agenda da equipe
+
+Em **Produção → Agenda da equipe**: a semana (segunda a sábado) com quem vai para qual OS (ou oficina, folga, curso),
+turno, carro, horário de saída e ferramentas. Escala várias pessoas e vários dias de uma vez, copia a semana
+anterior, avisa carro em dois lugares e OS com entrega na semana sem ninguém escalado; a OS mostra a equipe escalada.
+Ligando cada colaborador ao seu usuário, ele recebe no celular, na véspera às 17h, a agenda do dia seguinte, e vê
+**Minha agenda** no app.
+
 ### Primeiros passos e ajuda nas telas
 
 **Configurações → Primeiros passos** (e o aviso no Painel): o que falta configurar para cada recurso funcionar

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titulo %}Avaliações dos clientes{% endblock %}
+{% block conteudo %}
+<div class="grade g4 mb">
+  <div class="kpi"><small>NPS (12 meses)</small><b>{{ r.nps if r.nps is not none else '—' }}</b><small class="mute">% promotores − % detratores</small></div>
+  <div class="kpi"><small>Nota média</small><b>{{ r.media if r.media is not none else '—' }}</b><small class="mute">{{ r.n }} avaliação(ões)</small></div>
+  <div class="kpi"><small>Promotores / neutros / detratores</small><b><span class="nps-promotor">{{ r.promotores }}</span> / <span class="nps-neutro">{{ r.neutros }}</span> / <span class="nps-detrator">{{ r.detratores }}</span></b></div>
+  <div class="kpi"><small>Responderam</small><b>{{ (r.taxa_resposta ~ '%') if r.taxa_resposta is not none else '—' }}</b><small class="mute">das obras entregues</small></div>
+</div>
+{% if r.pendentes_tratar %}
+<div class="card"><h2>Notas baixas para tratar</h2>
+  {% for a in r.pendentes_tratar %}<form method="post" class="erro-item">{{ csrf() }}<input type="hidden" name="acao" value="tratar"><input type="hidden" name="avaliacao" value="{{ a.id }}">
+    <p><b class="nps-detrator">Nota {{ a.nota }}</b> · <a href="{{ url_for('almox.ver', oid=a.os_id) }}">OS {{ a.os.numero }}</a> {{ a.os.cliente.nome if a.os.cliente else '' }} · {{ a.criado_em|dt }}</p>
+    {% if a.comentario %}<p class="mt">"{{ a.comentario }}"</p>{% endif %}
+    {% if g.usuario.pode('os') %}<div class="linha-form mt"><label class="cresce">O que foi feito <input name="tratativa" maxlength="2000" placeholder="ex.: liguei, vamos refazer a pintura do corrimão"></label><button class="btn sec">Tratado</button></div>{% endif %}
+  </form>{% endfor %}
+</div>
+{% endif %}
+<div class="card"><h2>Todas</h2>
+  <div class="tabela"><table><thead><tr><th>Quando</th><th>OS</th><th>Nota</th><th>Comentário</th></tr></thead><tbody>
+  {% for a in r.lista %}<tr><td>{{ a.criado_em|dt }}</td><td><a href="{{ url_for('almox.ver', oid=a.os_id) }}">OS {{ a.os.numero }}</a> {{ a.os.cliente.nome if a.os.cliente else '' }}</td>
+    <td><b class="nps-{{ classe(a.nota) }}">{{ a.nota }}</b></td><td>{{ a.comentario }}{% if a.nome %} <small class="mute">— {{ a.nome }}</small>{% endif %}{% if a.pode_publicar %} <span class="tag verde">pode divulgar</span>{% endif %}{% if a.tratativa %}<br><small class="mute">Tratado: {{ a.tratativa }}</small>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="4" class="mute">Nenhuma avaliação ainda. Na OS entregue, use "Pedir avaliação pelo WhatsApp".</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% if g.usuario.pode('config') %}
+<form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="google">
+  <h2>Avaliação no Google</h2>
+  <p class="mute mb">Quem der nota 9 ou 10 recebe o convite para avaliar no Google. Pegue o link no seu Perfil da Empresa no Google ("Pedir avaliações").</p>
+  <div class="linha-form"><label class="cresce">Link <input name="url" value="{{ e.google_avaliacao_url or '' }}" placeholder="https://g.page/r/..." maxlength="300"></label><button class="btn sec">Salvar</button></div>
+</form>
+{% endif %}
+{% endblock %}

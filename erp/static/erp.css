@@ -429,3 +429,15 @@ form.inline{display:inline-block;margin-left:6px}
 .lista-passos li.feito .marca-passo{background:#1f7a3f;border-color:#1f7a3f;color:#fff}
 .lista-passos li.feito b{color:var(--mute)}
 .ajuda summary{cursor:pointer;font-weight:600}
+.notas-nps{display:grid;grid-template-columns:repeat(11,1fr);gap:4px}
+.nota-nps input{position:absolute;opacity:0;width:1px;height:1px}
+.nota-nps span{display:flex;align-items:center;justify-content:center;height:40px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-weight:700}
+.nota-nps input:checked+span{background:#0A2A6B;color:#fff;border-color:#0A2A6B}
+.nota-nps input:focus-visible+span{outline:2px solid #0A2A6B}
+.nps-promotor{color:#1f7a3f}.nps-neutro{color:#b54708}.nps-detrator{color:#912018}
+.agenda td{vertical-align:top;min-width:110px}
+.agenda th.hoje,.agenda td.hoje{background:#eef3fb}
+.chip-agenda{background:#e8eefb;border-radius:6px;padding:4px 6px;margin-bottom:4px;font-size:.85rem;position:relative;padding-right:18px}
+.chip-agenda.oficina{background:#f1f1f1}
+.x-chip{position:absolute;top:0;right:2px;border:0;background:none;cursor:pointer;color:var(--mute);font-size:1rem}
+.checks-equipe{display:flex;flex-wrap:wrap;gap:10px 18px}
