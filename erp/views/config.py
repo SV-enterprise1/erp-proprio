@@ -193,3 +193,27 @@ def backup():
         return send_file(arquivo, mimetype="application/zip", as_attachment=True, download_name=nome)
     e = db.session.get(Empresa, g.usuario.empresa_id)
     return render_template("cfg/backup.html", e=e)
+
+
+@bp.route("/saude", methods=["GET", "POST"])
+@login_obrigatorio("config")
+def saude():
+    from erp.models import ErroSistema
+    from erp.services import saude as svc_saude
+    if request.method == "POST":
+        acao = request.form.get("acao")
+        if acao == "checar":
+            r = svc_saude.checar()
+            flash(f"Checagem: {r['total']} tela(s) abertas, " + ("nenhuma com erro." if r["ok"] else
+                  f"{len(r['falhas'])} com erro."), "ok" if r["ok"] else "erro")
+        elif acao in ("resolver", "resolver_todos"):
+            q = ErroSistema.query.filter(db.or_(ErroSistema.empresa_id == g.usuario.empresa_id,
+                                                ErroSistema.empresa_id.is_(None)), ErroSistema.resolvido.is_(False))
+            if acao == "resolver":
+                q = q.filter(ErroSistema.id == (request.form.get("erro", type=int) or 0))
+            for e in q.all():
+                e.resolvido = True
+            db.session.commit()
+            flash("Marcado como resolvido.", "ok")
+        return redirect(url_for("cfg.saude"))
+    return render_template("cfg/saude.html", s=svc_saude.resumo(g.usuario.empresa_id))

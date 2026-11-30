@@ -421,3 +421,5 @@ form.inline{display:inline-block;margin-left:6px}
 .barra-v.b95{height:95%}
 .progresso.b100{width:100%}
 .barra-v.b100{height:100%}
+.erro-item{border-top:1px solid var(--line);padding:10px 0}
+.pre-erro{white-space:pre-wrap;font-size:.75rem;max-height:320px;overflow:auto;background:#f6f7f9;padding:8px;border-radius:6px}

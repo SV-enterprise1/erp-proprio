@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titulo %}Saúde do sistema{% endblock %}
+{% block conteudo %}
+{% set chk = s.checagem %}
+<div class="grade g4 mb">
+  <div class="kpi {{ 'alerta' if s.erros }}"><small>Erros em aberto</small><b>{{ s.erros|length }}</b><small class="mute">telas e rotinas</small></div>
+  <div class="kpi {{ 'alerta' if chk and not chk.ok }}"><small>Checagem das telas</small><b>{{ ('ok' if chk.ok else (chk.falhas|length ~ ' com erro')) if chk else '—' }}</b>
+    <small class="mute">{{ ('em ' ~ (chk.em|dt('%d/%m %H:%M')) ~ ', ' ~ chk.total ~ ' telas') if chk else 'ainda não rodou' }}</small></div>
+  <div class="kpi {{ 'alerta' if s.rotinas_atrasadas or (s.rotinas and not s.rotinas.ok) }}"><small>Rotinas de hora em hora</small>
+    <b>{{ ('ok' if s.rotinas.ok else 'com erro') if s.rotinas else '—' }}</b><small class="mute">{{ ('última: ' ~ (s.rotinas.em|dt('%d/%m %H:%M'))) if s.rotinas else 'ainda não rodaram' }}</small></div>
+  <div class="kpi {{ 'alerta' if s.backup_atrasado }}"><small>Cópia de segurança</small><b>{{ s.backup_em|dt('%d/%m') if s.backup_em else '—' }}</b><small class="mute">{{ 'atrasada' if s.backup_atrasado else 'em dia' }}</small></div>
+</div>
+
+<div class="grade g2">
+  <div class="card"><h2>Checagem depois de publicar</h2>
+    <p class="mb">A cada nova versão publicada, o sistema abre {{ chk.total if chk else 'as' }} telas principais como o dono e avisa no celular se alguma quebrar.
+      {% if s.commit %}<br><small class="mute">Versão no ar: {{ s.commit[:7] }}{% if chk and chk.commit and chk.commit != s.commit %} (a última checagem foi de outra versão){% endif %}</small>{% endif %}</p>
+    {% if chk and chk.falhas %}<ul class="resumo-lista">{% for f in chk.falhas %}<li class="alerta">{{ f.url }} → {{ f.status }}{% if f.erro %} ({{ f.erro }}){% endif %}</li>{% endfor %}</ul>{% endif %}
+    <form method="post" class="mt">{{ csrf() }}<button class="btn sec" name="acao" value="checar">Checar as telas agora</button></form>
+  </div>
+  <div class="card"><h2>Rotinas</h2>
+    {% if s.rotinas %}<ul class="passos">{% for l in s.rotinas.resultado %}<li class="{{ 'txt-verm' if 'ERRO' in l }}">{{ l }}</li>{% endfor %}</ul>
+    {% else %}<p class="mute">As rotinas ainda não rodaram nesta versão. Elas rodam de hora em hora pelo GitHub.</p>{% endif %}
+    {% if s.rotinas_atrasadas %}<p class="flash erro mt">As rotinas não rodam há mais de 3 horas: confira os secrets ERP_URL e ROTINAS_TOKEN no GitHub.</p>{% endif %}
+  </div>
+</div>
+
+<div class="card"><div class="barra-acoes"><h2>Erros em aberto</h2><span class="esp"></span>
+  {% if s.erros %}<form method="post">{{ csrf() }}<button class="btn sec peq" name="acao" value="resolver_todos" data-confirma="Marcar todos como resolvidos?">Marcar todos como resolvidos</button></form>{% endif %}</div>
+  {% for e in s.erros %}
+  <div class="erro-item"><p><b>{{ e.tipo }}</b> em <code>{{ e.metodo }} {{ e.rota }}</code> · {{ e.vezes }}x · última {{ e.ultimo_em|dt('%d/%m %H:%M') }}{% if e.usuario %} · {{ e.usuario }}{% endif %}</p>
+    <p class="mute">{{ e.mensagem }}</p>
+    <details><summary>detalhe técnico (mande para quem cuida do sistema)</summary><pre class="pre-erro">{{ e.detalhe }}</pre></details>
+    <form method="post" class="mt">{{ csrf() }}<input type="hidden" name="erro" value="{{ e.id }}"><button class="btn sec peq" name="acao" value="resolver">Resolvido</button></form></div>
+  {% else %}<p class="mute">Nenhum erro em aberto.</p>{% endfor %}
+</div>
+{% endblock %}

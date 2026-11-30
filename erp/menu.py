@@ -138,6 +138,8 @@ SECOES = [
          _o("Cobrança (PIX e boleto)", "Chave PIX da empresa e conta Asaas", "cfg.cobranca", "💳", lambda u: u.pode("config")),
          _o("Cópia de segurança", "Baixar todos os dados e a cópia automática diária", "cfg.backup", "💾",
             lambda u: u.pode("config")),
+         _o("Saúde do sistema", "Erros, rotinas, cópia e a checagem depois de cada publicação", "cfg.saude", "🩺",
+            lambda u: u.pode("config")),
          _o("Importar planilha", "Produtos, clientes e fornecedores por planilha", "imp.inicio", "📥",
             lambda u: u.pode("produtos") or u.pode("estoque") or u.pode("clientes") or u.pode("fornecedores"),
             ("imp.",)),

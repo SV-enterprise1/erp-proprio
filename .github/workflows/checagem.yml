@@ -1,0 +1,38 @@
+name: checagem
+
+# Depois de cada envio ao ramo principal: espera o Render publicar esta versão e abre as telas principais do sistema
+# como o dono de cada empresa. Tela com erro: o job falha (o GitHub avisa) e o sistema manda aviso no celular.
+# Usa os mesmos secrets das rotinas: ERP_URL e ROTINAS_TOKEN.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  checagem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Esperar a publicação e abrir as telas
+        env:
+          ERP_URL: ${{ secrets.ERP_URL || vars.ERP_URL || 'https://erp-oqmb.onrender.com' }}
+          ROTINAS_TOKEN: ${{ secrets.ROTINAS_TOKEN }}
+          VERSAO: ${{ github.sha }}
+        run: |
+          if [ -z "$ROTINAS_TOKEN" ]; then echo "Configure o secret ROTINAS_TOKEN."; exit 0; fi
+          for i in $(seq 1 40); do
+            no_ar=$(curl -fsS --max-time 60 -X POST -H "X-Rotinas-Token: $ROTINAS_TOKEN" "$ERP_URL/rotinas/versao" \
+              | python3 -c "import json,sys; print(json.load(sys.stdin).get('commit',''))" || true)
+            if [ "$no_ar" = "$VERSAO" ]; then echo "Versão $VERSAO no ar."; break; fi
+            if [ -z "$no_ar" ] && [ "$i" -ge 3 ]; then echo "O servidor não informa a versão: checando assim mesmo."; break; fi
+            echo "Esperando a publicação ($i): no ar ${no_ar:-?}"; sleep 30
+          done
+          curl -fsS --max-time 600 -X POST -H "X-Rotinas-Token: $ROTINAS_TOKEN" "$ERP_URL/rotinas/checagem" -o resultado.json
+          python3 - <<'PY'
+          import json, sys
+          r = json.load(open("resultado.json"))
+          print(f"{r['total']} tela(s) abertas, {len(r['falhas'])} com erro.")
+          for f in r["falhas"]:
+              print(f"  ERRO {f['status']}: {f['url']} {f.get('erro', '')}")
+          sys.exit(0 if r["ok"] else 1)
+          PY

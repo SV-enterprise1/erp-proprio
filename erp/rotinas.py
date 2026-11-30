@@ -143,4 +143,28 @@ def executar():
     if len(esperado) < 24 or not secrets.compare_digest(enviado, esperado):
         abort(404)  # sem a senha, o endereço nem parece existir
     linhas = banco() + agenda() + cobrancas() + regua() + notificacoes()
-    return jsonify(ok=not any("ERRO" in l for l in linhas), resultado=linhas)
+    ok = not any("ERRO" in l for l in linhas)
+    from erp.services import saude
+    for l in linhas:
+        if "ERRO" in l:
+            saude.registrar_erro(RuntimeError(l), "rotinas de hora em hora", "POST")
+    saude.guardar_estado("rotinas", {"ok": ok, "resultado": linhas})
+    db.session.commit()
+    return jsonify(ok=ok, resultado=linhas)
+
+
+@bp.post("/rotinas/versao")
+def versao():
+    """Qual commit está publicado (a checagem espera a publicação nova antes de abrir as telas)."""
+    if not _token_ok():
+        abort(404)
+    from erp.services import saude
+    return jsonify(commit=saude.commit_publicado())
+
+
+@bp.post("/rotinas/checagem")
+def checagem():
+    if not _token_ok():
+        abort(404)
+    from erp.services import saude
+    return jsonify(saude.checar())
