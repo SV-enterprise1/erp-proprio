@@ -41,7 +41,10 @@ def _kg(l):
 
 
 def peso_os(o):
-    return sum((k for k in (_kg(l) for l in almox.resumo_os(o)["itens"] if l["consumo"] > 0) if k), ZERO)
+    peso = sum((k for k in (_kg(l) for l in almox.resumo_os(o)["itens"] if l["consumo"] > 0) if k), ZERO)
+    if not peso and o.peso_historico:  # OS importada do histórico: o peso veio da planilha
+        return Decimal(o.peso_historico)
+    return peso
 
 
 def historico(limite=400):

@@ -2,8 +2,8 @@
 {% block titulo %}Erro {{ erro.code }}{% endblock %}
 {% block corpo %}
 <div class="tela-login"><div class="card">
-  <h1>{{ {404: "Não encontrado", 403: "Sem acesso", 400: "Pedido inválido"}.get(erro.code, "Erro") }}</h1>
-  <p class="mute">{{ erro.description if erro.code == 400 else "A página não existe ou não pertence à sua empresa." }}</p>
+  <h1>{{ {404: "Não encontrado", 403: "Sem acesso", 400: "Pedido inválido", 500: "Algo deu errado"}.get(erro.code, "Erro") }}</h1>
+  <p class="mute">{% if interno %}O erro foi registrado e quem cuida do sistema foi avisado. Tente de novo em instantes.{% else %}{{ erro.description if erro.code == 400 else "A página não existe ou não pertence à sua empresa." }}{% endif %}</p>
   <p><a class="btn" href="{{ url_for('painel.raiz') }}">Voltar ao início</a></p>
 </div></div>
 {% endblock %}

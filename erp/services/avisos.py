@@ -27,6 +27,7 @@ TIPOS = {
     "caixa": ("Previsão de caixa apertada nas próximas semanas (segunda de manhã)", ("financeiro",)),
     "pedido_atrasado": ("Pedido de compra atrasado (de manhã)", ("compras",)),
     "fornecedor_pedido": ("Fornecedor confirmou prazo ou mandou nota/certificado", ("compras",)),
+    "erro_sistema": ("Erro no sistema (tela com erro, checagem depois da publicação)", ("config",)),
 }
 HORA_ROTINA = 7  # avisos do dia a partir das 7h (Brasília)
 

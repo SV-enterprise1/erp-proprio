@@ -71,12 +71,27 @@ COLUNAS = {
         "frete_pct": ("Frete %", "3", "Frete médio sobre as compras."),
         "observacoes": ("Observações", "", ""),
     },
+    "os": {
+        "numero": ("Nº da OS", "1012", "Opcional. Vazio = o sistema numera. Repetir o número atualiza a OS já importada."),
+        "descricao": ("Serviço", "Escada marinheiro com gaiola 6 m", "Obrigatório: o que foi feito (o orçamento por kg compara por aqui)."),
+        "cliente": ("Cliente", "Construtora Exemplo Ltda", "Criado sozinho se ainda não existir."),
+        "documento": ("CPF/CNPJ do cliente", "", "Opcional: ajuda a achar o cliente certo."),
+        "abertura": ("Abertura", "02/03/2025", "Data em que a OS começou. Vazio = a do encerramento."),
+        "encerramento": ("Encerramento", "28/03/2025", "Obrigatório: data da entrega (é o mês do faturamento no DRE)."),
+        "valor": ("Valor faturado", "14.800,00", "Obrigatório: quanto foi cobrado do cliente."),
+        "peso_kg": ("Peso do aço (kg)", "520", "Recomendado: é a base do orçamento rápido por kg."),
+        "custo_material": ("Custo de material", "5.900,00", "Opcional: aço, consumíveis, tinta."),
+        "custo_mao_obra": ("Custo de mão de obra", "3.100,00", "Opcional."),
+        "horas": ("Horas trabalhadas", "96", "Opcional."),
+        "custo_terceiros": ("Custo de terceiros", "800,00", "Opcional: galvanização, frete, guindaste..."),
+        "observacoes": ("Observações", "", ""),
+    },
 }
 TITULOS = {"produtos": "Produtos e materiais", "saldos": "Saldos de estoque", "clientes": "Clientes",
-           "fornecedores": "Fornecedores"}
+           "fornecedores": "Fornecedores", "os": "OS antigas (histórico)"}
 # quem pode importar cada planilha (áreas de Usuario.pode)
 AREAS = {"produtos": ("produtos",), "saldos": ("estoque",), "clientes": ("clientes",),
-         "fornecedores": ("fornecedores",)}
+         "fornecedores": ("fornecedores",), "os": ("os",)}
 APELIDOS = {
     "codigo": ["cod", "codigo_interno", "sku", "referencia", "ref"],
     "nome": ["descricao", "produto", "razao_social", "nome_razao_social", "material"],
@@ -101,6 +116,15 @@ APELIDOS = {
     "limite_credito": ["limite", "limite_de_credito"],
     "frete_pct": ["frete", "frete_pct", "frete_%"],
     "observacoes": ["obs", "observacao", "observacoes"],
+    "valor": ["valor_faturado", "faturado", "valor_total", "total", "valor_cobrado"],
+    "peso_kg": ["peso", "kg", "peso_aco", "peso_do_aco"],
+    "abertura": ["data_abertura", "data_inicio", "inicio"],
+    "encerramento": ["data_encerramento", "data_entrega", "entrega", "fim", "data"],
+    "cliente": ["cliente_nome", "nome_cliente"],
+    "custo_material": ["material", "custo_materiais"],
+    "custo_mao_obra": ["mao_de_obra", "custo_mao_de_obra", "mo"],
+    "custo_terceiros": ["terceiros", "servicos_terceiros"],
+    "horas": ["horas_trabalhadas", "hh"],
 }
 
 
@@ -151,7 +175,7 @@ def ler(conteudo, nome_arquivo, tipo):
     mapa = _mapa_colunas(tipo)
     for i, linha in enumerate(tabela[:10]):
         chaves = [mapa.get(_chave(c)) for c in linha]
-        if {"nome", "codigo", "documento"} & set(chaves):
+        if {"nome", "codigo", "documento", "descricao", "encerramento"} & set(chaves):
             break
     else:
         raise ErroArquivo("Não achei o cabeçalho. A primeira linha precisa ter os títulos das colunas, como no "
@@ -232,7 +256,7 @@ def _preenchido(dados, chave):
 def importar(tipo, linhas, autor="", gravar=False):
     """Confere (e, com gravar=True e nenhuma linha com erro, grava) a planilha. Devolve o Resultado."""
     r = Resultado(tipo=tipo, linhas=len(linhas))
-    fn = {"produtos": _produto, "saldos": _saldo, "clientes": _pessoa, "fornecedores": _pessoa}[tipo]
+    fn = {"produtos": _produto, "saldos": _saldo, "clientes": _pessoa, "fornecedores": _pessoa, "os": _os}[tipo]
     vistos = {}
     cache = {"categorias": {_chave(c.nome): c for c in Categoria.query.all()}}
     try:
@@ -244,14 +268,16 @@ def importar(tipo, linhas, autor="", gravar=False):
                     r.erros.append((n, str(e)))
                     continue
                 if id(obj) in vistos:  # o mesmo cadastro em duas linhas (pelo código numa e pelo nome na outra)
-                    r.erros.append((n, f"Repetida: a linha {vistos[id(obj)]} já trata do mesmo cadastro."))
+                    r.erros.append((n, f"Repetida: a linha {vistos[id(obj)][0]} já trata do mesmo cadastro."))
                     continue
-                vistos[id(obj)] = n
+                vistos[id(obj)] = (n, obj)  # guarda o objeto: sem ele, o Python pode reaproveitar o mesmo id()
                 if novo:
                     r.novos += 1
                 else:
                     r.atualizados += 1
         if gravar and not r.erros:
+            if tipo == "os":
+                _acertar_numeracao_os()
             db.session.commit()
             r.gravado = True
         else:
@@ -442,6 +468,109 @@ def _pessoa(tipo, dados, autor, cache, r, n):
             por_doc[doc] = obj
         por_nome[_chave(obj.nome)] = obj
     return obj, novo
+
+
+# ---------- OS antigas (histórico) ----------
+def _data_celula(v, nome):
+    from datetime import date, datetime
+    if v is None or str(v).strip() == "":
+        return None
+    if isinstance(v, datetime):
+        return v.date()
+    if isinstance(v, date):
+        return v
+    t = str(v).strip()
+    for fmt in ("%d/%m/%Y", "%d/%m/%y", "%Y-%m-%d", "%d-%m-%Y", "%d.%m.%Y"):
+        try:
+            return datetime.strptime(t[:10], fmt).date()
+        except ValueError:
+            continue
+    raise ValueError(f"{nome}: \"{v}\" não é uma data (use 28/03/2025).")
+
+
+def _os(tipo, dados, autor, cache, r, n):
+    from datetime import datetime, time
+
+    from erp.models import OrdemServico, OSCusto, proximo_numero
+    descricao = _texto(dados.get("descricao"), 300)
+    if not descricao:
+        raise ValueError("Informe o serviço (o que foi feito).")
+    fim = _data_celula(dados.get("encerramento"), "Encerramento")
+    if fim is None:
+        raise ValueError("Informe a data de encerramento.")
+    inicio = _data_celula(dados.get("abertura"), "Abertura") or fim
+    if inicio > fim:
+        raise ValueError("A abertura está depois do encerramento.")
+    valor = _numero(dados.get("valor"), CENTAVO, "Valor faturado")
+    if not valor or valor <= 0:
+        raise ValueError("Informe o valor faturado.")
+    peso = _numero(dados.get("peso_kg"), Decimal("0.1"), "Peso")
+    if peso is not None and peso < 0:
+        raise ValueError("Peso não pode ser negativo.")
+    custos = {g: _numero(dados.get(c), CENTAVO, t) for g, c, t in (
+        ("material", "custo_material", "Custo de material"), ("mao_de_obra", "custo_mao_obra", "Custo de mão de obra"),
+        ("terceiros", "custo_terceiros", "Custo de terceiros"))}
+    horas = _numero(dados.get("horas"), MILESIMO, "Horas")
+    if any(v is not None and v < 0 for v in list(custos.values()) + [horas]):
+        raise ValueError("Custos e horas não podem ser negativos.")
+    cliente = None
+    nome_cli = _texto(dados.get("cliente"), 160)
+    doc = _digitos(dados.get("documento"), (11, 14)) if _preenchido(dados, "documento") else ""
+    if nome_cli or doc:
+        if "clientes" not in cache:
+            todos = Cliente.query.all()
+            cache["clientes"] = ({x.documento: x for x in todos if x.documento}, {_chave(x.nome): x for x in todos})
+        por_doc, por_nome = cache["clientes"]
+        cliente = (por_doc.get(doc) if doc else None) or por_nome.get(_chave(nome_cli))
+        if cliente is None:
+            if not nome_cli:
+                raise ValueError("Cliente novo precisa do nome.")
+            cliente = Cliente(nome=nome_cli, documento=doc if doc and (cpf_valido(doc) or cnpj_valido(doc)) else "",
+                              ativo=True)
+            db.session.add(cliente)
+            db.session.flush()
+            if cliente.documento:
+                por_doc[cliente.documento] = cliente
+            por_nome[_chave(nome_cli)] = cliente
+            r.avisos.append((n, f"Cliente novo: {nome_cli}"))
+    numero_os = None
+    if _preenchido(dados, "numero"):
+        try:
+            numero_os = int(Decimal(str(dados["numero"]).strip()))
+        except (ValueError, ArithmeticError):
+            raise ValueError(f"Nº da OS \"{dados['numero']}\" não é um número.")
+    o = OrdemServico.query.filter_by(numero=numero_os).first() if numero_os else None
+    novo = o is None
+    if o is not None and not o.importada:
+        raise ValueError(f"Já existe a OS {numero_os} feita no sistema: use outro número ou deixe vazio.")
+    if novo:
+        o = OrdemServico(numero=numero_os or proximo_numero("os"), importada=True, interna=False)
+        db.session.add(o)
+    meio_dia = time(15, 0)  # 12h em Brasília
+    o.descricao, o.cliente_id, o.status = descricao, cliente.id if cliente else None, "encerrada"
+    o.aberta_em, o.encerrada_em = datetime.combine(inicio, meio_dia), datetime.combine(fim, meio_dia)
+    o.valor_venda, o.peso_historico = valor, peso
+    o.observacoes = str(dados.get("observacoes") or "").strip()[:4000] or (o.observacoes or "")
+    o.autor = (autor or "")[:120]
+    db.session.flush()
+    OSCusto.query.filter_by(os_id=o.id, descricao="Importado do histórico").delete()
+    for grupo, v in custos.items():
+        if v:
+            qtd = horas if grupo == "mao_de_obra" and horas else Decimal(1)
+            db.session.add(OSCusto(os_id=o.id, grupo=grupo, data=fim, descricao="Importado do histórico", quantidade=qtd,
+                                   valor_unitario=(v / qtd).quantize(QUATRO), autor=(autor or "")[:120]))
+    if peso is None:
+        r.avisos.append((n, "Sem peso do aço: esta OS não entra no orçamento por kg."))
+    return o, novo
+
+
+def _acertar_numeracao_os():
+    """As próximas OS do sistema continuam depois do maior número importado."""
+    from erp.models import OrdemServico, Sequencia
+    maior = db.session.query(db.func.max(OrdemServico.numero)).scalar() or 0
+    s = Sequencia.query.filter_by(nome="os").first()
+    if s and s.ultimo < maior:
+        s.ultimo = maior
 
 
 # ---------- modelo para baixar ----------

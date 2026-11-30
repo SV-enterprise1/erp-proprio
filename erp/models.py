@@ -590,6 +590,8 @@ class OrdemServico(DaEmpresa, db.Model):
     # acompanhamento pelo cliente (link sem login) e entrega assinada na tela
     acomp_token = db.Column(db.String(48), unique=True)
     databook_cliente = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())  # data book no portal do cliente
+    importada = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())  # veio do histórico
+    peso_historico = db.Column(db.Numeric(12, 1))  # kg de aço da OS importada (sem saídas de material no sistema)
     acomp_etapa = db.Column(db.String(20), default="")  # etapa mostrada ao cliente (ver services/portal.py)
     acomp_aberto_em = db.Column(db.DateTime)  # última vez que o cliente abriu o link
     entrega_em = db.Column(db.DateTime)
@@ -1249,3 +1251,27 @@ class DocumentoConta(DaEmpresa, db.Model):
     erro = db.Column(db.String(300), default="")
     autor = db.Column(db.String(120), default="")
     criado_em = db.Column(db.DateTime, default=agora_utc)
+
+
+class ErroSistema(db.Model):
+    """Erro no servidor (tela quebrada, rotina com erro), agrupado: o mesmo erro só soma vezes."""
+    id = db.Column(db.Integer, primary_key=True)
+    empresa_id = db.Column(db.Integer, db.ForeignKey("empresa.id"), index=True)  # vazio = sem empresa (ex.: rotina geral)
+    chave = db.Column(db.String(40), nullable=False, index=True)
+    rota = db.Column(db.String(200), default="")
+    metodo = db.Column(db.String(10), default="")
+    tipo = db.Column(db.String(120), default="")
+    mensagem = db.Column(db.String(500), default="")
+    detalhe = db.Column(db.Text, default="")
+    usuario = db.Column(db.String(120), default="")
+    vezes = db.Column(db.Integer, default=1, nullable=False)
+    primeiro_em = db.Column(db.DateTime, default=agora_utc)
+    ultimo_em = db.Column(db.DateTime, default=agora_utc)
+    resolvido = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
+
+
+class EstadoSistema(db.Model):
+    """Últimas execuções (rotinas, checagem depois de publicar), para a tela Saúde do sistema."""
+    chave = db.Column(db.String(60), primary_key=True)
+    valor = db.Column(db.Text, default="")
+    em = db.Column(db.DateTime, default=agora_utc)

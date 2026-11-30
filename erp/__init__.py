@@ -85,6 +85,8 @@ def create_app(config=None):
                projeto.bp, fornecedor.bp, app_pwa.bp, modo_campo.bp,
                avisos_view.bp, cliente.bp, secao.bp, assistente.bp, sst.bp, nfse.bp, rastreio.bp, manut.bp, visita.bp):
         app.register_blueprint(bp)
+    from erp.services import saude
+    saude.ligar(app)
     from erp import rotinas
     app.register_blueprint(rotinas.bp)
 
@@ -127,6 +129,11 @@ def create_app(config=None):
         from flask import flash, redirect, request
         flash("Envio grande demais (mais de 60 MB de uma vez). Mande menos fotos por vez.", "erro")
         return redirect(request.referrer or "/")
+
+    @app.errorhandler(500)
+    def _erro_servidor(e):
+        # o erro já foi guardado em Saúde do sistema (e avisado no celular de quem cuida das configurações)
+        return render_template("erro.html", erro=e, interno=True), 500
 
     @app.errorhandler(400)
     @app.errorhandler(403)

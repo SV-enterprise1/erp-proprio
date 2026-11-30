@@ -524,6 +524,24 @@ bloqueio após 5 senhas erradas, CSP sem scripts embutidos.
 7. Em produção (`PRODUCAO=1`): cookie só por https, HSTS, cadastro fechado e `SECRET_KEY` de 32+ caracteres
    obrigatória (sem ela o sistema não sobe). Backup: o Neon guarda o histórico do banco (restauração por data).
 
+### Saúde do sistema e checagem depois de publicar
+
+Em **Configurações → Saúde do sistema**: os erros do servidor (agrupados, com quantas vezes e o detalhe técnico), o
+resultado das últimas rotinas, a última cópia de segurança e a última checagem. Quando uma tela dá erro, quem cuida
+das configurações recebe aviso no celular, e a pessoa vê uma página "Algo deu errado" em vez da tela de erro.
+
+A cada envio ao ramo principal, o GitHub Actions (`checagem`) espera o Render publicar a versão nova e abre ~30 telas
+principais como o dono de cada empresa (painel, OS, financeiro, previsão, DRE, compras, data book...). Se alguma
+quebrar, o job falha e vai aviso no celular. Também dá para rodar pelo botão **Checar as telas agora**.
+
+### OS antigas (histórico)
+
+Em **Configurações → Importar planilha → OS antigas (histórico)**: nº, serviço, cliente, abertura, encerramento,
+valor faturado, peso do aço, custos (material, mão de obra, horas, terceiros). As OS entram encerradas, marcadas
+como histórico, sem mexer no financeiro (não criam contas a receber). O orçamento rápido por kg, o DRE mês a mês e o
+painel do dono passam a usar esse histórico. Repetir o número atualiza a OS importada; as OS novas continuam a
+numeração depois do maior número importado.
+
 ### Manter o sistema acordado (UptimeRobot)
 
 No plano gratuito do Render o servidor dorme depois de 15 minutos sem acesso, e a primeira tela demora quase um

@@ -106,7 +106,7 @@ class TestNotificacoes(BaseAlmox):
         h.post("/avisos", data={"_csrf": h.token, "acao": "preferencias", "tipo": ["os_atrasada"]})
         with usar_empresa(self.e1):
             u = Usuario.query.filter_by(email="um@x.com").one()
-            self.assertEqual(avisos.desligados(u), {"cotacao_resposta", "ia_pronta", "contas_dia", "proposta_resposta", "entrega_assinada", "resumo_semanal", "sst", "manutencao", "caixa", "pedido_atrasado", "fornecedor_pedido"})
+            self.assertEqual(avisos.desligados(u), {"cotacao_resposta", "ia_pronta", "contas_dia", "proposta_resposta", "entrega_assinada", "resumo_semanal", "sst", "manutencao", "caixa", "pedido_atrasado", "fornecedor_pedido", "erro_sistema"})
         with mock.patch.object(webpush.requests, "post", return_value=Resposta(201)) as post:
             r = h.post("/avisos", data={"_csrf": h.token, "acao": "teste"}, follow_redirects=True)
         self.assertIn("teste enviada para 1 aparelho", r.get_data(as_text=True))
