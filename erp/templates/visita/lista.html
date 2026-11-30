@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Visitas técnicas{% endblock %}
 {% block conteudo %}
+{{ ajuda('visitas') }}
 <div class="barra-acoes mb"><p class="mute">Na obra, pelo celular: o que o cliente quer, medidas, fotos e croqui. Funciona sem internet e sobe quando a conexão volta.</p>
   <span class="esp"></span><a class="btn" href="{{ url_for('visita.campo') }}">Nova visita</a></div>
 <div class="card">

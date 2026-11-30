@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Cobrança: PIX e boleto{% endblock %}
 {% block conteudo %}
+{{ ajuda('cobranca') }}
 <form method="post" class="card">{{ csrf() }}
   <h2>PIX da empresa <small class="mute">· grátis: QR code e "copia e cola" nas faturas e no link do cliente</small></h2>
   <div class="campos">

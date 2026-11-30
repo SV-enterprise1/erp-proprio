@@ -524,6 +524,21 @@ bloqueio após 5 senhas erradas, CSP sem scripts embutidos.
 7. Em produção (`PRODUCAO=1`): cookie só por https, HSTS, cadastro fechado e `SECRET_KEY` de 32+ caracteres
    obrigatória (sem ela o sistema não sobe). Backup: o Neon guarda o histórico do banco (restauração por data).
 
+### Primeiros passos e ajuda nas telas
+
+**Configurações → Primeiros passos** (e o aviso no Painel): o que falta configurar para cada recurso funcionar
+(dados da empresa, equipe, notificações no celular, saldo do caixa, metas, chave PIX, rotinas, UptimeRobot, custo-hora,
+régua, OS antigas, máquinas, EPI, certificado, IA, e-mail), cada um com o link para a tela. As telas novas têm um
+"Como usar esta tela" curto no topo.
+
+### Código rápido no celular e histórico de alterações
+
+Em **Minha senha**: defina um código de 4 a 6 números e, no celular da oficina, **Lembrar este aparelho**. Nele, a
+pessoa entra só com o código (5 erros bloqueiam por 15 minutos; o aparelho pode ser esquecido; usuário desativado
+perde o acesso na hora). **Configurações → Histórico de alterações**: quem mudou o quê (contas, OS, orçamento e
+custos, compras, NFS-e, usuários, configurações, preços e cadastros) com o antes e o depois, e quem entrou ou errou a
+senha/código. Senhas, códigos e chaves aparecem só como "alterado". Na OS, o botão **Histórico** filtra por ela.
+
 ### Saúde do sistema e checagem depois de publicar
 
 Em **Configurações → Saúde do sistema**: os erros do servidor (agrupados, com quantas vezes e o detalhe técnico), o

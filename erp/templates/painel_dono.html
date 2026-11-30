@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Painel do dono{% endblock %}
 {% block conteudo %}
+{{ ajuda('dono') }}
 {% set m = r.mes %}
 <div class="grade g4 mb">
   <a class="kpi kpi-link" href="{{ url_for('rel.dre_mensal') }}"><small>Faturamento {{ m.rotulo }}</small><b>{{ m.receita|brl }}</b>

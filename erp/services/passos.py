@@ -1,0 +1,141 @@
+"""Primeiros passos: o que falta configurar para cada recurso funcionar, e o "como usar" curto das telas."""
+import time
+from datetime import timedelta
+
+from markupsafe import Markup, escape
+
+ULTIMO_PING = {"em": None}  # o /ping (UptimeRobot) anota aqui, sem tocar no banco
+
+
+def _passos():
+    from erp.models import (AparelhoConfiavel, ConfigFiscal, ContaBancaria, EpiEntrega, Equipamento, OrdemServico,
+                            PushInscricao, Treinamento, Usuario)
+    from erp.services import correio, correspondencia, saude
+    from erp.util import ZERO  # noqa: F401
+
+    def rotinas_ok(e, u):
+        r = saude.estado("rotinas")
+        from erp.models import agora_utc
+        return bool(r) and r["em"] > agora_utc() - timedelta(hours=3)
+
+    def ping_ok(e, u):
+        return bool(ULTIMO_PING["em"]) and time.time() - ULTIMO_PING["em"] < 20 * 60
+
+    def fiscal(campo):
+        def f(e, u):
+            c = ConfigFiscal.query.first()
+            return bool(c and getattr(c, campo))
+        return f
+
+    return [
+        # (chave, título, por que, link, essencial, feito?, quem vê)
+        ("empresa", "Dados da empresa", "CNPJ, endereço e cidade: vão nas propostas, notas e data book.", "/fiscal/config",
+         True, fiscal("cnpj"), lambda u: u.pode("config")),
+        ("equipe", "Cadastrar a equipe", "Cada um com o seu usuário e o que pode ver (oficina, compras, financeiro).",
+         "/config/usuarios", True, lambda e, u: Usuario.query.filter_by(ativo=True).count() >= 2, lambda u: u.pode("config")),
+        ("celular", "Notificações no seu celular", "Instale o app e ative os avisos: OS atrasada, contas do dia, resumo da semana.",
+         "/avisos", True, lambda e, u: PushInscricao.query.filter_by(usuario_id=u.id).count() > 0, lambda u: True),
+        ("caixa", "Saldo do caixa", "Informe o saldo de hoje (ou importe o extrato) para a previsão de caixa acertar.",
+         "/financeiro/previsao", True,
+         lambda e, u: e.caixa_saldo is not None or ContaBancaria.query.filter(ContaBancaria.saldo.isnot(None)).count() > 0,
+         lambda u: u.pode("financeiro")),
+        ("metas", "Metas do mês", "Meta de faturamento e margem desejada: o painel do dono mostra se está no ritmo.",
+         "/dono", True, lambda e, u: e.meta_faturamento is not None, lambda u: u.pode("config")),
+        ("pix", "Chave PIX da empresa", "Cada parcela a receber ganha QR code e copia e cola, também no portal do cliente.",
+         "/config/cobranca", True, lambda e, u: bool(e.pix_chave), lambda u: u.pode("config")),
+        ("rotinas", "Rotinas automáticas rodando", "Avisos, baixas do Asaas, régua de cobrança, resumo e cópia dependem delas.",
+         "/config/saude", True, rotinas_ok, lambda u: u.pode("config")),
+        ("uptime", "UptimeRobot mantendo o sistema acordado",
+         "Crie o monitor em uptimerobot.com chamando /ping a cada 5 minutos (pode levar 5 min para aparecer aqui).",
+         "/config/saude", True, ping_ok, lambda u: u.pode("config")),
+        ("custo_hora", "Custo-hora da oficina", "Base do orçamento de mão de obra e da margem real das OS.",
+         "/financeiro/custo-hora", False, lambda e, u: e.custo_hora is not None, lambda u: u.pode("financeiro")),
+        ("regua", "Régua de cobrança", "Lembretes antes e depois do vencimento, por e-mail ou WhatsApp.", "/financeiro/regua",
+         False, lambda e, u: bool(e.regua_ligada), lambda u: u.pode("financeiro")),
+        ("historico", "Importar as OS antigas", "Com valor e peso: o orçamento por kg, o DRE e o painel ganham base desde já.",
+         "/importar?tipo=os", False, lambda e, u: OrdemServico.query.filter_by(status="encerrada").count() >= 5,
+         lambda u: u.pode("os")),
+        ("codigo", "Código rápido no celular da oficina", "A equipe entra só com um código de 4 a 6 números.",
+         "/config/minha-senha", False, lambda e, u: AparelhoConfiavel.query.filter_by(ativo=True).count() > 0, lambda u: True),
+        ("maquinas", "Máquinas e instrumentos", "Manutenção preventiva e calibração, com aviso do que vence.", "/maquinas/",
+         False, lambda e, u: Equipamento.query.count() > 0, lambda u: u.pode("os") or u.pode("almoxarifado")),
+        ("sst", "EPI e treinamentos", "Ficha de EPI com assinatura e treinamentos (NR) com validade.", "/seguranca/",
+         False, lambda e, u: EpiEntrega.query.count() + Treinamento.query.count() > 0,
+         lambda u: u.pode("os") or u.pode("almoxarifado")),
+        ("certificado", "Certificado digital A1", "Para emitir NF-e e NFS-e.", "/fiscal/config", False, fiscal("certificado"),
+         lambda u: u.pode("config")),
+        ("ia", "IA ligada", "Leitura de boletos, projetos e listas, proposta com IA, Pergunte ao ERP (chave da Anthropic no Render).",
+         "", False, lambda e, u: correspondencia.ia_ligada(), lambda u: u.pode("config")),
+        ("email", "E-mail do sistema", "Resumo da semana e régua de cobrança por e-mail (variáveis SMTP no Render).", "",
+         False, lambda e, u: correio.ligado(), lambda u: u.pode("config")),
+    ]
+
+
+def lista(u):
+    from erp.models import Empresa, db
+    e = db.session.get(Empresa, u.empresa_id)
+    saida = []
+    for chave, titulo, porque, link, essencial, feito, pode in _passos():
+        if not pode(u):
+            continue
+        try:
+            ok = bool(feito(e, u))
+        except Exception:
+            ok = False
+        saida.append({"chave": chave, "titulo": titulo, "porque": porque, "link": link, "essencial": essencial, "feito": ok})
+    essenciais = [p for p in saida if p["essencial"]]
+    return {"passos": saida, "feitos": sum(1 for p in saida if p["feito"]), "total": len(saida),
+            "faltam_essenciais": [p for p in essenciais if not p["feito"]]}
+
+
+AJUDA = {
+    "regua": ["Liga os lembretes de cobrança: antes, no dia e depois do vencimento.",
+              "Quem tem e-mail recebe sozinho; quem não tem aparece aqui com o botão do WhatsApp.",
+              "\"Não lembrar este cliente\" pausa um cliente em negociação."],
+    "previsao": ["Saldo de hoje + o que vai entrar − o que vai sair, semana a semana (13 semanas).",
+                 "Sem extrato importado, informe o saldo de hoje no fim da tela.",
+                 "Se uma semana ficar negativa, a tela mostra o que fazer antes (cobrar, negociar, faturar)."],
+    "ler_conta": ["Tire a foto do boleto ou da nota (ou mande o PDF): a IA preenche fornecedor, valor e vencimento.",
+                  "Boleto com código de barras conferido: o valor e o vencimento vêm dele.",
+                  "Confira e lance; a foto fica guardada na conta (📎)."],
+    "nfse": ["Nota de serviço pelo emissor nacional, com o certificado A1 da empresa.",
+             "Configure o código do serviço e a alíquota com o contador e teste em produção restrita.",
+             "Da OS: Faturamento → Emitir NFS-e (valor e descrição já vêm preenchidos)."],
+    "certificados": ["Cadastre o certificado da usina de cada lote (corrida) que chega.",
+                     "Na saída do almoxarifado, escolha a corrida: o certificado fica ligado à OS e entra no data book.",
+                     "Pelo portal do fornecedor, o próprio fornecedor manda o certificado."],
+    "maquinas": ["Cadastre máquinas (preventiva) e instrumentos (calibração) com o prazo em dias.",
+                 "Lance a última manutenção/calibração: o próximo vencimento é calculado sozinho.",
+                 "Instrumento reprovado fica parado e sai do data book."],
+    "sst": ["Abra a ficha do colaborador e registre a entrega de EPI com a assinatura dele na tela.",
+            "Registre os treinamentos (NR-35, NR-12...) com a validade e o certificado.",
+            "O painel mostra o que vence em 30 dias; às segundas vai aviso no celular."],
+    "visitas": ["Na obra, pelo celular: o que o cliente quer, medidas, fotos e croqui. Funciona sem internet.",
+                "Depois: \"Abrir OS com esta visita\" leva fotos e croqui para os anexos.",
+                "A visita entra no orçamento por kg e na proposta com IA."],
+    "dono": ["O mês contra a meta, margem, resultado, caixa, quem deve e o que precisa de atenção.",
+             "Cada número leva à tela com o detalhe. As metas ficam no fim da página."],
+    "qualidade": ["Comece o checklist e marque cada item: conforme, não conforme (com descrição) ou não se aplica.",
+                  "Tire a foto pelo celular no próprio item.",
+                  "O data book junta inspeções, certificados, instrumentos, fotos e a entrega assinada."],
+    "saude": ["Erros do sistema, rotinas, cópia de segurança e a checagem das telas depois de cada publicação.",
+              "Quando aparecer erro, mande o \"detalhe técnico\" para quem cuida do sistema e marque como resolvido."],
+    "backup": ["\"Baixar os dados\": planilha + todas as tabelas. \"Completo\": também anexos e fotos.",
+               "A cópia diária automática fica no GitHub por 30 dias. Guarde uma completa no seu computador de vez em quando."],
+    "cobranca": ["Chave PIX: cada parcela ganha QR code e copia e cola (grátis, direto na sua conta).",
+                 "Asaas (opcional): boleto/PIX com baixa automática quando o cliente paga."],
+    "orcamento_rapido": ["Descreva o serviço e informe o peso do aço: o preço sai do R$/kg das OS parecidas.",
+                         "Sem o peso, a IA estima pela descrição. Importe as OS antigas para ter mais base."],
+    "dre": ["Uma coluna por mês: receita, custos diretos, margem, despesas e resultado.",
+            "Ponto de equilíbrio: quanto faturar por mês para empatar (últimos 3 meses fechados)."],
+    "auditoria": ["Quem mudou o quê: contas, OS, orçamento, compras, notas, usuários, configurações, e quem entrou.",
+                  "Senhas, códigos e chaves aparecem só como \"alterado\"."],
+}
+
+
+def ajuda(chave):
+    itens = AJUDA.get(chave)
+    if not itens:
+        return ""
+    lis = "".join(f"<li>{escape(t)}</li>" for t in itens)
+    return Markup(f'<details class="card ajuda"><summary>Como usar esta tela</summary><ul class="passos mt">{lis}</ul></details>')

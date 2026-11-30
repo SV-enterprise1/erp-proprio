@@ -13,6 +13,7 @@
   {% if g.usuario.pode("os") %}<a class="btn sec" href="{{ url_for('projeto.ver', oid=o.id) }}">Projeto (IA)</a>{% endif %}
   <a class="btn sec" href="{{ url_for('almox.qualidade', oid=o.id) }}">Qualidade{% if qual and qual.total %} <small>({{ qual.situacao }})</small>{% endif %}</a>
   <a class="btn sec" href="{{ url_for('almox.imprimir', oid=o.id) }}">Imprimir resumo</a>
+  {% if g.usuario.pode("config") %}<a class="btn sec" href="{{ url_for('cfg.auditoria', entidade='ordem_servico', id=o.id) }}">Histórico</a>{% endif %}
   <span class="esp"></span>
   {% if g.usuario.pode("os") %}
   <form method="post">{{ csrf() }}

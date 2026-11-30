@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}DRE mês a mês{% endblock %}
 {% block conteudo %}
+{{ ajuda('dre') }}
 <form method="get" class="barra-acoes mb">
   <label>Período <select name="meses">{% for m in (3, 6, 12, 24) %}<option value="{{ m }}" {{ 'selected' if m == meses }}>últimos {{ m }} meses</option>{% endfor %}</select></label>
   <button class="btn sec">Ver</button>

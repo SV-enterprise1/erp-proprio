@@ -41,6 +41,8 @@ def inicio():
         dados["minimo"] = estoque.abaixo_do_minimo()[:10]
         dados["valor_estoque"] = estoque.valor_em_estoque()
         dados["compras_abertas"] = Compra.query.filter(Compra.status.in_(("rascunho", "enviada"))).count()
+    from erp.services import passos
+    dados["passos"] = passos.lista(u)
     return render_template("painel.html", **dados)
 
 
@@ -70,3 +72,10 @@ def dono():
             flash("Valor inválido.", "erro")
         return redirect(url_for("painel.dono"))
     return render_template("painel_dono.html", r=painel_dono.montar(e), e=e)
+
+
+@bp.get("/primeiros-passos")
+@login_obrigatorio()
+def primeiros_passos():
+    from erp.services import passos
+    return render_template("primeiros_passos.html", r=passos.lista(g.usuario))

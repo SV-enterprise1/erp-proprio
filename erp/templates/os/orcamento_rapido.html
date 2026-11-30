@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Orçamento rápido por kg{% endblock %}
 {% block conteudo %}
+{{ ajuda('orcamento_rapido') }}
 <form method="post" class="card">{{ csrf() }}
   <p class="mute mb">Descreva o serviço e informe o peso do aço (kg). O preço sai do R$/kg das OS encerradas mais parecidas: o quanto foi faturado dividido pelo aço consumido.{% if ia_ligada %} Sem o peso? A IA estima pela descrição.{% endif %}</p>
   <label class="bloco">Serviço <textarea name="descricao" rows="3" placeholder="ex.: Escada marinheiro 6 m com gaiola, degraus em barra redonda 3/4&quot;, galvanizada">{{ descricao }}</textarea></label>

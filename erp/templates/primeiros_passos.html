@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titulo %}Primeiros passos{% endblock %}
+{% block conteudo %}
+<div class="card"><h2>{{ r.feitos }} de {{ r.total }} prontos</h2>
+  <div class="trilho"><span class="progresso b{{ ((r.feitos * 100 // r.total) // 5 * 5) if r.total else 100 }}"></span></div>
+  <p class="mute mt">O que falta configurar para cada recurso funcionar. Cada item some da lista de pendências quando fica pronto.</p>
+</div>
+{% for titulo, essencial in (("Essenciais", True), ("Recomendados", False)) %}
+<div class="card"><h2>{{ titulo }}</h2>
+  <ul class="lista-passos">{% for p in r.passos if p.essencial == essencial %}
+    <li class="{{ 'feito' if p.feito else 'pendente' }}"><span class="marca-passo" aria-hidden="true">{{ '✓' if p.feito else '○' }}</span>
+      <div><b>{% if p.link and not p.feito %}<a href="{{ p.link }}">{{ p.titulo }}</a>{% else %}{{ p.titulo }}{% endif %}</b>{% if p.feito %} <span class="tag verde">pronto</span>{% endif %}
+        <br><small class="mute">{{ p.porque }}</small></div></li>{% endfor %}</ul>
+</div>
+{% endfor %}
+{% endblock %}

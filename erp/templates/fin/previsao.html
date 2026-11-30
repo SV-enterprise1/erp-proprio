@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Previsão de caixa{% endblock %}
 {% block conteudo %}
+{{ ajuda('previsao') }}
 {% set ruim = r.primeiro_ruim %}
 <div class="grade g4 mb">
   <div class="kpi"><small>Saldo hoje</small><b>{{ r.saldo_hoje|brl }}</b><small class="mute">{{ r.origem }}</small></div>

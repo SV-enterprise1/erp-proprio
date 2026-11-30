@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Régua de cobrança{% endblock %}
 {% block conteudo %}
+{{ ajuda('regua') }}
 <div class="grade g2">
   <form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="config">
     <h2>Como funciona</h2>
