@@ -314,6 +314,20 @@ Em **Financeiro → Régua de cobrança**: lembretes ao cliente antes e depois d
 acompanhamento da obra. Quem tem e-mail recebe sozinho a partir das 8h (precisa do SMTP); quem não tem aparece na
 lista do dia com o botão do WhatsApp com a mensagem pronta. Cada lembrete sai uma vez só; dá para pausar um cliente.
 
+### Painel do dono
+
+Em **Financeiro → Painel do dono** (ou o botão no Painel): faturamento do mês contra a meta e o ritmo do mês,
+margem de contribuição, resultado, ponto de equilíbrio, caixa de hoje e o menor saldo previsto, quem está devendo,
+produção (abertas, atrasadas, entregas), propostas na mesa e o que precisa de atenção (qualidade, compras atrasadas,
+EPI/treinamentos, máquinas, estoque, contas vencidas), mais os últimos 6 meses. Metas editáveis na própria tela.
+
+### Conta a pagar pela foto do boleto ou da nota
+
+Em **Financeiro → Lançar conta pela foto** (ou "📸 Pela foto" em contas a pagar): foto ou PDF (até 5 de uma vez). A
+IA lê fornecedor, CNPJ, valor, vencimento, parcelas da nota, linha digitável e categoria. A linha digitável do boleto
+(47 dígitos) e das contas de consumo (48) é conferida pelos dígitos verificadores e manda no valor e no vencimento.
+Você confere e lança; o fornecedor novo é cadastrado, conta repetida é avisada e o arquivo fica ligado à conta (📎).
+
 ### Visita técnica (funciona sem internet)
 
 Em **Produção → Visitas técnicas → Nova visita** (no celular): cliente, contato, endereço, o que o cliente quer,

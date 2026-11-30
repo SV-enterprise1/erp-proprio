@@ -273,3 +273,87 @@ def previsao():
     from erp.models import ContaBancaria
     tem_banco = ContaBancaria.query.filter(ContaBancaria.ativa.is_(True), ContaBancaria.saldo.isnot(None)).count()
     return render_template("fin/previsao.html", r=r, e=e, f=filtros, tem_banco=tem_banco)
+
+
+# ---------- conta a pagar pela foto do boleto/nota ----------
+@bp.route("/ler-conta", methods=["GET", "POST"])
+@login_obrigatorio("financeiro")
+def ler_conta():
+    from erp.models import DocumentoConta
+    from erp.services import correspondencia
+    from erp.services import ler_conta as svc_ler
+    if request.method == "POST":
+        arquivos = [a for a in request.files.getlist("arquivos") if a and a.filename][:5]
+        if not arquivos:
+            flash("Tire a foto ou escolha o arquivo do boleto/nota.", "erro")
+            return redirect(url_for("fin.ler_conta"))
+        lidos = []
+        for arq in arquivos:
+            try:
+                doc = svc_ler.receber_arquivo(arq.filename, arq.read(), g.usuario.nome)
+                db.session.commit()
+            except svc_ler.ErroConta as e:
+                db.session.rollback()
+                flash(str(e), "erro")
+                continue
+            try:
+                svc_ler.ler(doc)
+            except correspondencia.ErroIA as e:
+                doc.status, doc.erro = "erro", str(e)[:300]
+            db.session.commit()
+            lidos.append(doc)
+        if len(lidos) == 1:
+            return redirect(url_for("fin.conta_lida", did=lidos[0].id))
+        flash(f"{len(lidos)} documento(s) lido(s): confira cada um abaixo.", "ok")
+        return redirect(url_for("fin.ler_conta"))
+    pendentes = DocumentoConta.query.filter(DocumentoConta.status.in_(("lido", "erro"))).order_by(DocumentoConta.id.desc()).all()
+    recentes = DocumentoConta.query.filter_by(status="lancado").order_by(DocumentoConta.id.desc()).limit(20).all()
+    return render_template("fin/ler_conta.html", pendentes=pendentes, recentes=recentes, dados=svc_ler.dados,
+                           ia_ligada=correspondencia.ia_ligada())
+
+
+@bp.route("/ler-conta/<int:did>", methods=["GET", "POST"])
+@login_obrigatorio("financeiro")
+def conta_lida(did):
+    from erp.models import DocumentoConta
+    from erp.services import correspondencia
+    from erp.services import ler_conta as svc_ler
+    doc = achar(DocumentoConta, did)
+    if request.method == "POST":
+        acao = request.form.get("acao")
+        try:
+            if acao == "descartar":
+                doc.status = "descartado"
+                db.session.commit()
+                flash("Documento descartado.", "ok")
+                return redirect(url_for("fin.ler_conta"))
+            if acao == "reler":
+                svc_ler.ler(doc)
+                db.session.commit()
+                return redirect(url_for("fin.conta_lida", did=doc.id))
+            criados = svc_ler.lancar(doc, request.form, g.usuario.nome)
+            db.session.commit()
+            flash(f"{len(criados)} conta(s) a pagar lançada(s).", "ok")
+            return redirect(url_for("fin.inicio", tipo="pagar"))
+        except (svc_ler.ErroConta, correspondencia.ErroIA) as e:
+            db.session.rollback()
+            flash(str(e), "erro")
+            return redirect(url_for("fin.conta_lida", did=doc.id))
+    d = svc_ler.dados(doc)
+    forn = svc_ler.fornecedor_para(d.get("fornecedor_nome"), d.get("fornecedor_cnpj")) if d else None
+    parcelas = d.get("parcelas") or [{"vencimento": "", "valor": d.get("valor_total") or ""}]
+    from erp.models import Lancamento
+    lancados = Lancamento.query.filter_by(documento_conta_id=doc.id).all()
+    return render_template("fin/conta_lida.html", doc=doc, d=d, forn=forn, parcelas=parcelas, lancados=lancados,
+                           categorias=svc.CATEGORIAS["pagar"])
+
+
+@bp.get("/ler-conta/<int:did>/arquivo")
+@login_obrigatorio("financeiro")
+def conta_arquivo(did):
+    from flask import Response
+
+    from erp.models import DocumentoConta
+    doc = achar(DocumentoConta, did)
+    return Response(doc.conteudo, mimetype=doc.mime, headers={"Content-Disposition": "inline",
+                                                              "X-Content-Type-Options": "nosniff"})

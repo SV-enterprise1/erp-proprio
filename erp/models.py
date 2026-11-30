@@ -63,6 +63,8 @@ class Empresa(db.Model):
     caixa_saldo = db.Column(db.Numeric(14, 2))  # saldo informado à mão (quando não há conta bancária com saldo)
     caixa_saldo_em = db.Column(db.Date)
     backup_em = db.Column(db.DateTime)  # última cópia de segurança automática
+    meta_faturamento = db.Column(db.Numeric(14, 2))  # meta mensal (painel do dono)
+    meta_margem = db.Column(db.Numeric(5, 2))  # margem de contribuição desejada, em %
     criada_em = db.Column(db.DateTime, default=agora_utc)
 
     def tem(self, modulo):
@@ -404,6 +406,7 @@ class Lancamento(DaEmpresa, db.Model):
     cobranca_url = db.Column(db.String(300), default="")  # página de pagamento (boleto ou PIX)
     boleto_url = db.Column(db.String(300), default="")
     cobranca_status = db.Column(db.String(30), default="")
+    documento_conta_id = db.Column(db.Integer, db.ForeignKey("documento_conta.id", ondelete="SET NULL"), index=True)
     criado_em = db.Column(db.DateTime, default=agora_utc)
     venda = db.relationship("Venda", back_populates="lancamentos")
     compra = db.relationship("Compra")
@@ -1232,4 +1235,17 @@ class VisitaFoto(DaEmpresa, db.Model):
     legenda = db.Column(db.String(200), default="")
     mime = db.Column(db.String(40), default="image/jpeg")
     conteudo = db.deferred(db.Column(db.LargeBinary, nullable=False))
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+
+
+class DocumentoConta(DaEmpresa, db.Model):
+    """Boleto, nota ou recibo enviado por foto/PDF: a IA lê e, depois de conferido, vira conta a pagar."""
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(160), default="")
+    mime = db.Column(db.String(60), default="")
+    conteudo = db.deferred(db.Column(db.LargeBinary, nullable=False))
+    dados = db.Column(db.Text, default="")  # JSON do que a IA leu
+    status = db.Column(db.String(10), default="lido")  # lido | lancado | descartado | erro
+    erro = db.Column(db.String(300), default="")
+    autor = db.Column(db.String(120), default="")
     criado_em = db.Column(db.DateTime, default=agora_utc)

@@ -361,3 +361,63 @@ form.inline{display:inline-block;margin-left:6px}
 .quadro-croqui{width:100%;aspect-ratio:3/2;border:1px solid var(--line);border-radius:8px;background:#fff;touch-action:none}
 .croqui-img{width:100%;max-width:900px;border:1px solid var(--line);border-radius:8px;background:#fff}
 .fotos-visita{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.doc-img{width:100%;max-height:80vh;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff}
+/* painel do dono */
+.kpi-link{color:inherit;text-decoration:none;display:block}
+.kpi-link:hover{outline:2px solid var(--line)}
+.kpi small.mute{display:block;text-transform:none;letter-spacing:0;font-weight:400}
+.trilho{height:14px;background:var(--line);border-radius:7px;overflow:hidden}
+.progresso{display:block;height:100%;background:#1f7a3f}
+.progresso.atrasado{background:#b54708}
+.barras-meses{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-items:end}
+.mes-col{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.barras-par{display:flex;align-items:flex-end;gap:4px;height:140px}
+.barra-v{display:block;width:16px;border-radius:4px 4px 0 0}
+.barra-v.receita{background:#0A2A6B}
+.barra-v.resultado{background:#1f7a3f}
+.barra-v.resultado.neg{background:#b42318}
+.legenda{display:inline-block;width:10px;height:10px;border-radius:2px}
+.legenda.receita{background:#0A2A6B}
+.legenda.resultado{background:#1f7a3f}
+.progresso.b0{width:0%}
+.barra-v.b0{height:1%}
+.progresso.b5{width:5%}
+.barra-v.b5{height:5%}
+.progresso.b10{width:10%}
+.barra-v.b10{height:10%}
+.progresso.b15{width:15%}
+.barra-v.b15{height:15%}
+.progresso.b20{width:20%}
+.barra-v.b20{height:20%}
+.progresso.b25{width:25%}
+.barra-v.b25{height:25%}
+.progresso.b30{width:30%}
+.barra-v.b30{height:30%}
+.progresso.b35{width:35%}
+.barra-v.b35{height:35%}
+.progresso.b40{width:40%}
+.barra-v.b40{height:40%}
+.progresso.b45{width:45%}
+.barra-v.b45{height:45%}
+.progresso.b50{width:50%}
+.barra-v.b50{height:50%}
+.progresso.b55{width:55%}
+.barra-v.b55{height:55%}
+.progresso.b60{width:60%}
+.barra-v.b60{height:60%}
+.progresso.b65{width:65%}
+.barra-v.b65{height:65%}
+.progresso.b70{width:70%}
+.barra-v.b70{height:70%}
+.progresso.b75{width:75%}
+.barra-v.b75{height:75%}
+.progresso.b80{width:80%}
+.barra-v.b80{height:80%}
+.progresso.b85{width:85%}
+.barra-v.b85{height:85%}
+.progresso.b90{width:90%}
+.barra-v.b90{height:90%}
+.progresso.b95{width:95%}
+.barra-v.b95{height:95%}
+.progresso.b100{width:100%}
+.barra-v.b100{height:100%}

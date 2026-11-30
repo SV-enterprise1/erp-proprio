@@ -18,7 +18,7 @@
     <thead><tr><th>Vencimento</th><th>Descrição</th><th>Categoria</th><th class="num">Valor</th><th>{{ 'Pago em' if situacao == 'pagas' else 'Baixa' }}</th><th></th></tr></thead>
     {% for l in lista %}<tr>
       <td>{% if not l.pago_em and l.vencimento < hoje %}<span class="tag verm">{{ l.vencimento|dt }}</span>{% else %}{{ l.vencimento|dt }}{% endif %}</td>
-      <td>{% if l.venda_id %}<a href="{{ url_for('vendas.ver', vid=l.venda_id) }}">{{ l.descricao }}</a>{% elif l.compra_id %}<a href="{{ url_for('compras.ver', cid=l.compra_id) }}">{{ l.descricao }}</a>{% else %}{{ l.descricao }}{% endif %}
+      <td>{% if l.venda_id %}<a href="{{ url_for('vendas.ver', vid=l.venda_id) }}">{{ l.descricao }}</a>{% elif l.compra_id %}<a href="{{ url_for('compras.ver', cid=l.compra_id) }}">{{ l.descricao }}</a>{% else %}{{ l.descricao }}{% endif %}{% if l.documento_conta_id %} <a href="{{ url_for('fin.conta_arquivo', did=l.documento_conta_id) }}" target="_blank" rel="noopener" title="Boleto/nota">📎</a>{% endif %}
         {% if l.parcela %}<span class="mute">({{ l.parcela }})</span>{% endif %}{% if l.documento %} <small class="mute">doc. {{ l.documento }}</small>{% endif %}{% if l.data_emissao %} <small class="mute">emitida {{ l.data_emissao|dt }}</small>{% endif %}{% if l.observacao %}<br><small class="mute">{{ l.observacao }}</small>{% endif %}</td>
       <td class="mute">{{ l.categoria }}</td><td class="num">{{ l.valor|brl }}</td>
       <td>{% if l.pago_em %}{{ l.pago_em|dt }} · {{ l.valor_pago|brl }} <span class="mute">{{ formas.get(l.forma, '') }}</span>
@@ -34,7 +34,7 @@
   </table></div>
 </div>
 <form method="post" action="{{ url_for('fin.novo') }}" class="card">{{ csrf() }}<input type="hidden" name="tipo" value="{{ tipo }}">
-  <h2>Lançar conta a {{ tipo }}</h2>
+  <div class="barra-acoes"><h2>Lançar conta a {{ tipo }}</h2>{% if tipo == 'pagar' %}<span class="esp"></span><a class="btn sec" href="{{ url_for('fin.ler_conta') }}">📸 Pela foto do boleto/nota</a>{% endif %}</div>
   <div class="campos">
     <label class="largo">Descrição <input name="descricao" required placeholder="{{ 'Aluguel da loja' if tipo == 'pagar' else 'Serviço prestado' }}"></label>
     <label>Valor (R$) <input name="valor" required inputmode="decimal"></label>

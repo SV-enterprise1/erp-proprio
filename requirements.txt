@@ -16,3 +16,6 @@ anthropic>=2.10
 google-api-python-client>=2.0
 google-auth>=2.0
 qrcode>=7.4               # QR code do PIX (SVG, sem imagem)
+fpdf2>=2.7               # PDFs (proposta, termo de entrega, data book, ficha de EPI)
+Pillow>=10               # fotos (reduzir anexos, assinatura, QR)
+pypdf>=4                 # juntar os certificados da usina no data book
