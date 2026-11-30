@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Oficina · {{ e.nome }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow"><meta http-equiv="refresh" content="120">{% endblock %}
+{% block corpo %}
+<div class="tv">
+  <header class="tv-topo"><h1>{{ e.nome }}</h1><div class="tv-hora">{{ ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'][r.hoje.weekday()] }}, {{ r.hoje|dt('%d/%m') }} · {{ r.agora.strftime('%H:%M') }}</div></header>
+  {% if r.alertas %}<div class="tv-alertas">{% for a in r.alertas %}<span>⚠ {{ a }}</span>{% endfor %}</div>{% endif %}
+  <div class="tv-grade">
+    <section class="tv-bloco tv-largo"><h2>Equipe hoje</h2>
+      {% for x in r.equipe %}<div class="tv-linha"><b>{{ x.onde }}</b><span>{{ x.pessoas|join(', ') }}</span>
+        <small>{{ x.carros|join(', ') }}{{ ' · ' if x.carros and x.saida }}{{ ('sai ' ~ x.saida) if x.saida }}</small></div>
+      {% else %}<p class="tv-vazio">Ninguém escalado hoje na agenda.</p>{% endfor %}
+    </section>
+    <section class="tv-bloco"><h2>Entregas hoje</h2>
+      {% for o in r.entregas_hoje %}<div class="tv-linha"><b>OS {{ o.numero }}</b><span>{{ o.descricao[:60] }}</span></div>{% else %}<p class="tv-vazio">Nenhuma.</p>{% endfor %}
+      <h2 class="tv-sub">Amanhã</h2>
+      {% for o in r.entregas_amanha %}<div class="tv-linha"><b>OS {{ o.numero }}</b><span>{{ o.descricao[:60] }}</span></div>{% else %}<p class="tv-vazio">Nenhuma.</p>{% endfor %}
+    </section>
+    <section class="tv-bloco {{ 'tv-ruim' if r.atrasadas }}"><h2>Atrasadas</h2>
+      {% for o in r.atrasadas %}<div class="tv-linha"><b>OS {{ o.numero }}</b><span>{{ o.descricao[:60] }}</span><small>era {{ o.previsao|dt('%d/%m') }}</small></div>{% else %}<p class="tv-vazio">Nenhuma. 👏</p>{% endfor %}
+    </section>
+    <section class="tv-bloco"><h2>Resto da semana</h2>
+      {% for o in r.semana %}<div class="tv-linha"><b>{{ o.previsao|dt('%d/%m') }}</b><span>OS {{ o.numero }} · {{ o.descricao[:50] }}</span></div>{% else %}<p class="tv-vazio">Nada previsto.</p>{% endfor %}
+    </section>
+  </div>
+</div>
+{% endblock %}

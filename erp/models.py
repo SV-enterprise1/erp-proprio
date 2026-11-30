@@ -66,6 +66,8 @@ class Empresa(db.Model):
     meta_faturamento = db.Column(db.Numeric(14, 2))  # meta mensal (painel do dono)
     meta_margem = db.Column(db.Numeric(5, 2))  # margem de contribuição desejada, em %
     google_avaliacao_url = db.Column(db.String(300), default="")  # link "avalie no Google" (perfil da empresa)
+    garantia_meses = db.Column(db.Integer, default=12)  # garantia padrão das obras
+    tv_token = db.Column(db.String(48), unique=True)  # link do painel da oficina (TV), sem login
     criada_em = db.Column(db.DateTime, default=agora_utc)
 
     def tem(self, modulo):
@@ -126,7 +128,7 @@ class Usuario(DaEmpresa, db.Model):
     senha_hash = db.Column(db.String(255), nullable=False)
     papel = db.Column(db.String(12), default="vendedor", nullable=False)
     acessos = db.Column(db.String(400), default="", nullable=False)  # vazio = o padrão do papel
-    avisos_desligados = db.Column(db.String(200), default="")  # notificações que a pessoa não quer (tipos)
+    avisos_desligados = db.Column(db.Text, default="")  # notificações que a pessoa não quer (tipos)
     pin_hash = db.Column(db.String(255), default="")  # código rápido (4 a 6 números) para entrar num aparelho lembrado
     pin_erros = db.Column(db.Integer, default=0, nullable=False, server_default="0")
     pin_bloqueado_ate = db.Column(db.DateTime)
@@ -603,6 +605,7 @@ class OrdemServico(DaEmpresa, db.Model):
     databook_cliente = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())  # data book no portal do cliente
     importada = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())  # veio do histórico
     peso_historico = db.Column(db.Numeric(12, 1))  # kg de aço da OS importada (sem saídas de material no sistema)
+    garantia_meses = db.Column(db.Integer)  # vazio = a garantia padrão da empresa
     acomp_etapa = db.Column(db.String(20), default="")  # etapa mostrada ao cliente (ver services/portal.py)
     acomp_aberto_em = db.Column(db.DateTime)  # última vez que o cliente abriu o link
     entrega_em = db.Column(db.DateTime)
@@ -1348,3 +1351,20 @@ class AlocacaoEquipe(DaEmpresa, db.Model):
     colaborador = db.relationship("Colaborador")
     os = db.relationship("OrdemServico")
     __table_args__ = (db.UniqueConstraint("empresa_id", "data", "turno", "colaborador_id"),)
+
+
+class ChamadoGarantia(DaEmpresa, db.Model):
+    """Chamado do cliente depois da entrega (pelo portal): o que aconteceu, fotos e a resposta da empresa."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    descricao = db.Column(db.Text, nullable=False)
+    nome = db.Column(db.String(120), default="")
+    telefone = db.Column(db.String(30), default="")
+    dentro_garantia = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
+    status = db.Column(db.String(10), default="aberto", nullable=False)  # aberto | agendado | resolvido | recusado
+    resposta = db.Column(db.Text, default="")  # aparece para o cliente no portal
+    os_servico_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id", ondelete="SET NULL"))  # OS aberta para atender
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    respondido_em = db.Column(db.DateTime)
+    os = db.relationship("OrdemServico", foreign_keys=[os_id])
+    os_servico = db.relationship("OrdemServico", foreign_keys=[os_servico_id])

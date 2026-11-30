@@ -58,6 +58,17 @@ def acompanhar(token):
     o = portal.achar(token)
     if o is None:
         abort(404)
+    if request.method == "POST" and request.form.get("acao") == "chamado":
+        from erp.services import garantia
+        fotos = [(a.filename, a.read()) for a in request.files.getlist("fotos") if a and a.filename][:garantia.MAX_FOTOS]
+        try:
+            garantia.abrir(o, request.form.get("descricao"), request.form.get("nome"), request.form.get("telefone"), fotos)
+            db.session.commit()
+            flash("Chamado aberto. Vamos falar com você em breve.", "ok")
+        except garantia.ErroGarantia as e:
+            db.session.rollback()
+            flash(str(e), "erro")
+        return redirect(url_for("cliente.acompanhar", token=token) + "#garantia")
     if request.method == "POST" and request.form.get("acao") == "avaliar":
         from erp.services import avaliacao
         try:
@@ -84,7 +95,17 @@ def acompanhar(token):
     db.session.commit()
     e = db.session.get(Empresa, o.empresa_id)
     return render_template("cliente/acompanhar.html", o=o, e=e, p=portal.publico(o), token=token,
-                           pagamentos=_pagamentos(o, e), avaliacao=_avaliacao(o)), 200, CABECALHOS
+                           pagamentos=_pagamentos(o, e), avaliacao=_avaliacao(o), garantia=_garantia(o)), 200, CABECALHOS
+
+
+def _garantia(o):
+    from erp.models import ChamadoGarantia
+    from erp.services import garantia
+    s = garantia.situacao(o)
+    if not s["entregue"]:
+        return None
+    return {**s, "chamados": ChamadoGarantia.query.filter_by(os_id=o.id).order_by(ChamadoGarantia.id.desc()).all(),
+            "status": garantia.STATUS}
 
 
 def _avaliacao(o):

@@ -28,6 +28,22 @@
   </div>
   {% endif %}
 
+  {% if garantia %}
+  <div class="card" id="garantia"><h2>Garantia</h2>
+    {% if garantia.ate %}<p>{% if garantia.valida %}<span class="tag verde">válida</span> até <b>{{ garantia.ate|dt }}</b> ({{ garantia.meses }} meses da entrega){% else %}<span class="tag">vencida</span> em {{ garantia.ate|dt }}: ainda assim, conte com a gente para manutenção.{% endif %}</p>{% endif %}
+    {% for c in garantia.chamados %}<div class="erro-item"><p><b>Chamado #{{ c.id }}</b> · {{ c.criado_em|dt }} · <span class="tag {{ 'verde' if c.status == 'resolvido' else '' }}">{{ garantia.status[c.status] }}</span></p>
+      <p class="mute">{{ c.descricao }}</p>{% if c.resposta %}<p class="mt"><b>{{ e.nome }}:</b> {{ c.resposta }}</p>{% endif %}</div>{% endfor %}
+    <details class="mt" {{ 'open' if not garantia.chamados }}><summary>Algo não está bem? Abra um chamado</summary>
+      <form method="post" enctype="multipart/form-data" class="mt">{{ csrf() }}<input type="hidden" name="acao" value="chamado">
+        <label class="bloco">O que aconteceu <textarea name="descricao" rows="3" minlength="10" maxlength="4000" required placeholder="ex.: o portão está arrastando no trilho"></textarea></label>
+        <label class="bloco">Fotos (até 6) <input type="file" name="fotos" accept="image/*" capture="environment" multiple></label>
+        <div class="grade g2"><label class="bloco">Seu nome <input name="nome" maxlength="120"></label>
+          <label class="bloco">Telefone <input name="telefone" maxlength="30" inputmode="tel"></label></div>
+        <button class="btn mt">Abrir chamado</button>
+      </form></details>
+  </div>
+  {% endif %}
+
   {% if avaliacao.pode %}
   <div class="card" id="avaliar"><h2>Como foi a obra?</h2>
     {% if avaliacao.feita %}
