@@ -524,6 +524,14 @@ bloqueio após 5 senhas erradas, CSP sem scripts embutidos.
 7. Em produção (`PRODUCAO=1`): cookie só por https, HSTS, cadastro fechado e `SECRET_KEY` de 32+ caracteres
    obrigatória (sem ela o sistema não sobe). Backup: o Neon guarda o histórico do banco (restauração por data).
 
+### Manter o sistema acordado (UptimeRobot)
+
+No plano gratuito do Render o servidor dorme depois de 15 minutos sem acesso, e a primeira tela demora quase um
+minuto. Para evitar: crie uma conta grátis em uptimerobot.com → **New monitor** → tipo **HTTP(s)**, endereço
+`https://SEU-ERP.onrender.com/ping`, intervalo de **5 minutos**. O `/ping` não consulta o banco, então a Neon continua
+podendo dormir e não gasta as horas do plano gratuito (o `/saude`, usado pelo Render, consulta o banco: não use ele no
+UptimeRobot). Um serviço gratuito ligado o mês todo cabe nas 750 horas mensais do Render.
+
 ## Testes
 `python -m unittest discover -s . -p "test_*.py" -t . -v` (SQLite em memória; a NF-e usa um provedor de teste e
 um certificado gerado na hora, sem falar com a SEFAZ). Com `TEST_DATABASE_URL=postgresql://...` rodam num
