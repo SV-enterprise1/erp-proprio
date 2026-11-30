@@ -2,7 +2,7 @@ name: rotinas
 
 # De hora em hora: extrato dos bancos conectados (Pluggy) e avisos na Agenda do Google.
 # Precisa de dois secrets no repositório (Settings > Secrets and variables > Actions):
-#   ERP_URL        endereço do sistema publicado, ex.: https://erp-xxxx.onrender.com
+#   ERP_URL        endereço do sistema publicado (secret ou variável; sem ele, usa https://erp-oqmb.onrender.com)
 #   ROTINAS_TOKEN  o mesmo valor da variável ROTINAS_TOKEN do Render
 on:
   schedule:
@@ -16,7 +16,7 @@ jobs:
     steps:
       - name: Rodar as rotinas no sistema
         env:
-          ERP_URL: ${{ secrets.ERP_URL }}
+          ERP_URL: ${{ secrets.ERP_URL || vars.ERP_URL || 'https://erp-oqmb.onrender.com' }}
           ROTINAS_TOKEN: ${{ secrets.ROTINAS_TOKEN }}
         run: |
           if [ -z "$ERP_URL" ] || [ -z "$ROTINAS_TOKEN" ]; then

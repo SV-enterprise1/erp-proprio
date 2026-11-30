@@ -20,7 +20,7 @@ jobs:
     steps:
       - name: Baixar as cópias
         env:
-          ERP_URL: ${{ secrets.ERP_URL }}
+          ERP_URL: ${{ secrets.ERP_URL || vars.ERP_URL || 'https://erp-oqmb.onrender.com' }}
           ROTINAS_TOKEN: ${{ secrets.ROTINAS_TOKEN }}
           ARQUIVOS: ${{ inputs.arquivos && '1' || '0' }}
         run: |
