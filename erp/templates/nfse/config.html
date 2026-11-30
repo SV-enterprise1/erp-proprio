@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titulo %}Configuração da NFS-e{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb"><a href="{{ url_for('nfse.lista') }}">← NFS-e</a></div>
+<div class="card mb">
+  <p class="mb">A NFS-e sai pelo emissor nacional (Sefin Nacional), com o mesmo certificado A1 da NF-e. Antes: o município precisa usar o emissor nacional e a empresa precisa estar habilitada no cadastro nacional (acesse o Emissor Nacional em nfse.gov.br com o certificado uma vez). Comece no ambiente de <b>produção restrita</b> (teste, sem valor fiscal).</p>
+  <p class="mute">Do cadastro fiscal da empresa: CNPJ {{ c.cnpj or '—' }} · município {{ c.municipio or '—' }} (IBGE {{ c.cod_municipio or '—' }}) · regime {{ 'Simples Nacional' if c.crt in ('1', '2') else 'normal' }} · certificado {{ 'ok' if c.certificado else 'não cadastrado' }}. <a href="{{ url_for('fiscal.config') }}">Editar</a></p>
+  {% if falta %}<p class="flash erro mt">Falta: {{ falta|join(', ') }}.</p>{% endif %}
+</div>
+<form method="post" class="card">{{ csrf() }}
+  <div class="grade g3">
+    <label class="bloco">Ambiente <select name="ambiente">{% for k, v in ambientes.items() %}<option value="{{ k }}" {{ 'selected' if c.nfse_ambiente == k }}>{{ v }}</option>{% endfor %}</select></label>
+    <label class="bloco">Série da DPS <input name="serie" value="{{ c.nfse_serie or '1' }}" inputmode="numeric"></label>
+    <label class="bloco">Próximo número (produção) <input name="proximo_1" type="number" min="1" value="{{ c.nfse_proximo_1 }}"></label>
+    <label class="bloco">Próximo número (teste) <input name="proximo_2" type="number" min="1" value="{{ c.nfse_proximo_2 }}"></label>
+    <label class="bloco">Código de tributação nacional <input name="ctribnac" value="{{ c.nfse_ctribnac }}" list="servicos" inputmode="numeric" placeholder="ex.: 070201"></label>
+    <datalist id="servicos">{% for k, v in servicos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</datalist>
+    <label class="bloco">Código municipal (opcional) <input name="ctribmun" value="{{ c.nfse_ctribmun }}" maxlength="3" inputmode="numeric"></label>
+    <label class="bloco">Alíquota do ISS % <input name="aliquota" value="{{ c.nfse_aliquota|campo if c.nfse_aliquota is not none else '' }}" inputmode="decimal" placeholder="vazio = a do município"></label>
+    {% if c.crt in ('1', '2') %}<label class="bloco">Simples: % aprox. de tributos <input name="ptottrib_sn" value="{{ c.nfse_ptottrib_sn|campo if c.nfse_ptottrib_sn is not none else '' }}" inputmode="decimal" placeholder="opcional"></label>{% endif %}
+  </div>
+  <label class="bloco">Texto padrão da descrição (vai depois da descrição da OS) <textarea name="descricao" rows="3">{{ c.nfse_descricao }}</textarea></label>
+  <p class="mute mt">Códigos comuns: {% for k, v in servicos.items() %}<b>{{ k }}</b> {{ v }}{{ '; ' if not loop.last }}{% endfor %}. Confirme com o contador o código e a alíquota do seu serviço.</p>
+  <button class="btn mt">Salvar</button>
+</form>
+{% endblock %}

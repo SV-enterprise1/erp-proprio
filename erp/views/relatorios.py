@@ -41,3 +41,22 @@ def resumo_semanal():
         flash("O resumo da semana é para o dono e a gerência.", "erro")
         return redirect(url_for("painel.inicio"))
     return render_template("rel/resumo_semanal.html", r=svc.montar(g.usuario))
+
+
+@bp.get("/dre-mensal")
+@login_obrigatorio()
+def dre_mensal():
+    from flask import flash, redirect, url_for
+
+    from erp.services import dre_mensal as svc_dre
+    if not (g.usuario.pode("financeiro") or g.usuario.pode("relatorios")):
+        flash("O DRE é do financeiro e da gerência.", "erro")
+        return redirect(url_for("painel.inicio"))
+    meses = request.args.get("meses", type=int) or 12
+    meses = meses if meses in (3, 6, 12, 24) else 12
+    r = svc_dre.calcular(meses)
+    if request.args.get("planilha"):
+        return Response(svc_dre.planilha(r),
+                        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": "attachment; filename=dre_mensal.xlsx"})
+    return render_template("rel/dre_mensal.html", r=r, meses=meses, linhas=svc_dre.LINHAS)

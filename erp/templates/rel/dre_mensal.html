@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}DRE mês a mês{% endblock %}
+{% block conteudo %}
+<form method="get" class="barra-acoes mb">
+  <label>Período <select name="meses">{% for m in (3, 6, 12, 24) %}<option value="{{ m }}" {{ 'selected' if m == meses }}>últimos {{ m }} meses</option>{% endfor %}</select></label>
+  <button class="btn sec">Ver</button>
+  <span class="esp"></span>
+  <a class="btn sec" href="{{ url_for('rel.dre_mensal', meses=meses, planilha=1) }}">Baixar planilha</a>
+</form>
+
+{% set eq = r.equilibrio %}
+<div class="grade g4 mb">
+  <div class="kpi"><small>Ponto de equilíbrio</small><b>{{ eq.faturamento|brl if eq.faturamento else '—' }}</b></div>
+  <div class="kpi"><small>Faturamento médio</small><b>{{ eq.receita_media|brl }}</b></div>
+  <div class="kpi"><small>Margem de contribuição</small><b>{{ eq.mc_pct }}%</b></div>
+  <div class="kpi {{ 'alerta' if r.media.resultado < 0 }}"><small>Resultado médio</small><b>{{ r.media.resultado|brl }}</b></div>
+</div>
+<p class="mute mb">Ponto de equilíbrio = despesas médias ({{ eq.despesas|brl }}/mês) ÷ margem de contribuição, nos últimos {{ eq.meses }} mês(es) fechados.
+  {% if eq.faturamento %}{% if eq.receita_media >= eq.faturamento %}O faturamento médio está {{ (eq.receita_media - eq.faturamento)|brl }} acima do equilíbrio.{% else %}Falta faturar {{ (eq.faturamento - eq.receita_media)|brl }} por mês para empatar.{% endif %}{% endif %}</p>
+
+<div class="card">
+  <div class="tabela"><table class="dre"><thead><tr><th></th>{% for c in r.colunas %}<th>{{ c.rotulo }}</th>{% endfor %}<th>Média</th></tr></thead><tbody>
+  {% for rotulo, k, estilo in linhas %}
+    <tr class="{{ 'dre-total' if estilo == 'total' }}"><td>{{ rotulo }}</td>{% for c in r.colunas %}<td>{{ c[k]|brl }}</td>{% endfor %}<td>{{ r.media[k]|brl }}</td></tr>
+    {% if k == 'margem' %}<tr class="dre-pct"><td>margem %</td>{% for c in r.colunas %}<td>{{ c.margem_pct ~ '%' if c.margem_pct is not none }}</td>{% endfor %}<td>{{ r.media.margem_pct ~ '%' if r.media.margem_pct is not none }}</td></tr>{% endif %}
+  {% endfor %}
+  {% for cat in r.categorias %}
+    <tr><td>(−) {{ cat }}</td>{% for c in r.colunas %}<td>{{ c.despesas.get(cat, 0)|brl }}</td>{% endfor %}<td>{{ r.media.despesas[cat]|brl }}</td></tr>
+  {% endfor %}
+    <tr class="dre-total"><td>Total de despesas</td>{% for c in r.colunas %}<td>{{ c.total_despesas|brl }}</td>{% endfor %}<td>{{ r.media.total_despesas|brl }}</td></tr>
+    <tr class="dre-total dre-resultado"><td>Resultado</td>{% for c in r.colunas %}<td class="{{ 'neg' if c.resultado < 0 else 'pos' }}">{{ c.resultado|brl }}</td>{% endfor %}<td class="{{ 'neg' if r.media.resultado < 0 else 'pos' }}">{{ r.media.resultado|brl }}</td></tr>
+    <tr class="dre-pct"><td>resultado %</td>{% for c in r.colunas %}<td>{{ c.resultado_pct ~ '%' if c.resultado_pct is not none }}</td>{% endfor %}<td>{{ r.media.resultado_pct ~ '%' if r.media.resultado_pct is not none }}</td></tr>
+    <tr class="dre-pct"><td>OS encerradas</td>{% for c in r.colunas %}<td>{{ c.os }}</td>{% endfor %}<td></td></tr>
+  </tbody></table></div>
+</div>
+<p class="mute mt">Como é montado: receita das OS pela data de encerramento (o faturado ou o valor de venda); vendas da loja confirmadas; outras receitas e despesas pelo vencimento.
+  Custos diretos: material consumido e terceiros lançados nas OS. A mão de obra entra pelas despesas (salários), não pelas horas apontadas, para não contar duas vezes.
+  Pagamentos de pedidos de compra não entram (o material entra pelo consumo nas OS). O mês atual ainda está em andamento.</p>
+{% endblock %}
