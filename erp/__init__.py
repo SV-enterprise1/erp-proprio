@@ -90,6 +90,12 @@ def create_app(config=None):
 
     app.jinja_env.globals["cadastro_liberado"] = auth.cadastro_liberado
 
+    @app.get("/ping")
+    def ping():
+        """Para o UptimeRobot manter o servidor acordado: não toca no banco (assim a Neon pode dormir e não gasta
+        as horas do plano gratuito)."""
+        return "ok", 200, {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store"}
+
     @app.get("/saude")
     def saude():
         """Para o Render saber que o sistema está no ar (e que o banco responde)."""
