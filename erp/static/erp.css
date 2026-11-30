@@ -319,3 +319,4 @@ td input.curto{width:5.5em;min-width:0}td input.mini{width:3.5em;min-width:0}.li
 .txt-verm{color:#912018}
 @media(min-width:900px){.insp-campos{grid-template-columns:auto 140px 1fr 200px auto;align-items:center}}
 .kpi.alerta b{color:#912018}
+form.inline{display:inline-block;margin-left:6px}

@@ -305,6 +305,19 @@ editável), com resultado, medida, observação, foto pelo celular e quem inspec
 e fica no diário até ser corrigida. **Data book (PDF)** junta capa, inspeções, materiais aplicados, fotos,
 documentos e a entrega assinada; pode ser liberado no portal do cliente.
 
+### Segurança do trabalho (EPI e treinamentos)
+
+Em **Produção → Segurança do trabalho**: ficha de cada colaborador com a entrega de EPI (CA, quantidade, motivo e
+assinatura com o dedo na tela), prazo de troca e devolução; treinamentos (NR-35, NR-12, NR-10...) com validade e o
+certificado. O painel mostra o que está vencido ou vence em 30 dias, e toda segunda vai um aviso no celular. A
+**Ficha de EPI (PDF)** sai no modelo da NR-6, com as assinaturas.
+
+### Orçamento rápido por kg
+
+Em **Produção → Orçamento rápido por kg**: informe a descrição e o peso do aço; o sistema pega o R$/kg das OS
+encerradas mais parecidas (faturado ÷ aço consumido) e sugere o preço, a faixa usual, o custo e a margem. Sem o
+peso, **Estimar peso com IA** monta a lista de peças com o peso aproximado e as premissas.
+
 ### Resumo da semana
 
 Toda segunda, a partir das 7h, quem tem Relatórios ou Configurações recebe no celular (e por e-mail, se o SMTP

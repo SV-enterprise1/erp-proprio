@@ -1044,3 +1044,36 @@ class InspecaoItem(DaEmpresa, db.Model):
     quando = db.Column(db.DateTime)
     anexo_id = db.Column(db.Integer, db.ForeignKey("os_anexo.id", ondelete="SET NULL"))
     anexo = db.relationship("OSAnexo")
+
+
+class EpiEntrega(DaEmpresa, db.Model):
+    """EPI entregue ao colaborador (ficha de EPI, NR-6), com o CA e a assinatura de quem recebeu."""
+    id = db.Column(db.Integer, primary_key=True)
+    colaborador_id = db.Column(db.Integer, db.ForeignKey("colaborador.id"), nullable=False, index=True)
+    item = db.Column(db.String(120), nullable=False)
+    ca = db.Column(db.String(20), default="")  # Certificado de Aprovação do EPI
+    quantidade = db.Column(db.Integer, default=1, nullable=False)
+    entregue_em = db.Column(db.Date, nullable=False)
+    troca_dias = db.Column(db.Integer)  # prazo para trocar (vazio = sem prazo)
+    motivo = db.Column(db.String(30), default="entrega")  # entrega | troca | perda | dano
+    entregue_por = db.Column(db.String(120), default="")
+    assinatura = db.deferred(db.Column(db.LargeBinary))  # PNG
+    devolvido_em = db.Column(db.Date)
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    colaborador = db.relationship("Colaborador")
+
+
+class Treinamento(DaEmpresa, db.Model):
+    """Treinamento do colaborador (NR-12, NR-35, NR-10...), com validade e o certificado."""
+    id = db.Column(db.Integer, primary_key=True)
+    colaborador_id = db.Column(db.Integer, db.ForeignKey("colaborador.id"), nullable=False, index=True)
+    nome = db.Column(db.String(120), nullable=False)
+    realizado_em = db.Column(db.Date, nullable=False)
+    validade_meses = db.Column(db.Integer)  # vazio = não vence
+    carga_horaria = db.Column(db.Integer)
+    instituicao = db.Column(db.String(120), default="")
+    arquivo_nome = db.Column(db.String(160), default="")
+    arquivo_mime = db.Column(db.String(100), default="")
+    arquivo = db.deferred(db.Column(db.LargeBinary))
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    colaborador = db.relationship("Colaborador")

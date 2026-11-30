@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Segurança do trabalho{% endblock %}
+{% block conteudo %}
+<div class="grade g2">
+  <div class="card"><h2>A resolver</h2>
+    {% if p.alertas %}<ul class="resumo-lista">{% for a in p.alertas %}
+      <li class="{{ 'alerta' if a.grave }}"><a href="{{ url_for('sst.colaborador', cid=a.c.id) }}">{{ a.c.nome }}</a> · {{ a.texto }}</li>{% endfor %}</ul>
+    {% else %}<p class="mute">Nada vencido nem vencendo nos próximos 30 dias.</p>{% endif %}
+  </div>
+  <form method="post" class="card">{{ csrf() }}<h2>Abrir ficha</h2>
+    <p class="mute mb">Escolha o colaborador (ou digite um nome novo para cadastrar).</p>
+    <label class="bloco">Colaborador <input name="nome" list="colabs" required></label>
+    <datalist id="colabs">{% for l in p.linhas %}<option value="{{ l.c.nome }}">{% endfor %}</datalist>
+    <label class="bloco">Setor (se for novo) <input name="setor" placeholder="ex.: Solda, Montagem"></label>
+    <button class="btn mt">Abrir</button>
+  </form>
+</div>
+<div class="card"><h2>Colaboradores</h2>
+  <div class="tabela"><table><thead><tr><th>Nome</th><th>Setor</th><th>Treinamentos</th><th>EPIs em uso</th><th>Pendências</th></tr></thead><tbody>
+  {% for l in p.linhas %}<tr class="{{ 'linha-alerta' if l.pendencias }}"><td><a href="{{ url_for('sst.colaborador', cid=l.c.id) }}">{{ l.c.nome }}</a></td><td>{{ l.c.setor }}</td>
+    <td>{{ l.treinamentos|length }}</td><td>{{ l.epis|length }}</td><td>{{ l.pendencias or '' }}</td></tr>
+  {% else %}<tr><td colspan="5" class="mute">Nenhum colaborador ainda.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

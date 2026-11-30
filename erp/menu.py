@@ -27,6 +27,8 @@ SECOES = [
             contador="os_abertas"),
          _o("Funil de propostas", "Propostas enviadas, aprovadas e recusadas", "orc.funil", "📈",
             lambda u: u.pode("os") or u.pode("vendas"), contador="propostas_aguardando"),
+         _o("Orçamento rápido por kg", "Preço pelo peso, com base nas OS parecidas (IA estima o peso)",
+            "orc.rapido", "⚖️", lambda u: u.pode("os") or u.pode("vendas")),
          _o("Cronograma", "Entregas por semana e carga da equipe", "almox.cronograma", "🗓️",
             lambda u: u.pode("os_ver"), contador="os_atrasadas"),
          _o("Margem por OS", "Orçado × realizado e resultado de cada OS", "orc.margem", "📊",
@@ -39,6 +41,9 @@ SECOES = [
             lambda u: u.pode("almoxarifado")),
          _o("Plano de corte", "Barras e retalhos com menos sobra", "almox.corte", "📐",
             lambda u: u.pode("almoxarifado") or u.pode("os_ver")),
+         _o("Segurança do trabalho", "EPI com assinatura e treinamentos (NR) com validade", "sst.inicio", "🦺",
+            lambda u: u.pode("os") or u.pode("almoxarifado"), ("sst.inicio", "sst.colaborador"),
+            contador="sst_pendencias"),
      ]},
     {"chave": "vendas", "nome": "Vendas", "icone": "💼", "desc": "Vendas, orçamentos, caixa e clientes",
      "opcoes": [

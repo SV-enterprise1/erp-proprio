@@ -21,6 +21,8 @@ def _contadores(chaves):
         "abaixo_minimo": lambda: (Produto.query.filter(Produto.ativo.is_(True), Produto.estoque_minimo > 0,
                                                        Produto.estoque < Produto.estoque_minimo).count(),
                                   "abaixo do mínimo"),
+        "sst_pendencias": lambda: (len(__import__("erp.services.sst", fromlist=["painel"]).painel()["alertas"]),
+                                   "a resolver"),
         "cotacoes": lambda: (Cotacao.query.filter_by(status="aberta").count(), "abertas"),
         "pedidos_receber": lambda: (Compra.query.filter_by(status="enviada").count(), "a receber"),
         "notas": lambda: (NotaEntrada.query.filter(NotaEntrada.status.in_(("pendente", "resumo"))).count(),
