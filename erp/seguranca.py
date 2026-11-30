@@ -29,6 +29,29 @@ def limpar_falhas(chave):
     _falhas.pop(chave, None)
 
 
+_envios = {}
+
+
+def excedeu(chave, maximo=20, janela=3600):
+    """Limite de envios nas páginas abertas (links de cliente e fornecedor): no máximo `maximo` por `janela` segundos."""
+    agora = time.time()
+    lista = [t for t in _envios.get(chave, []) if agora - t < janela]
+    lista.append(agora)
+    _envios[chave] = lista
+    if len(_envios) > 5000:  # não deixa a memória crescer sem fim
+        for k in list(_envios)[:2500]:
+            _envios.pop(k, None)
+    return len(lista) > maximo
+
+
+def destino_seguro(proximo, padrao):
+    """Só volta para endereços do próprio sistema (nada de //site, /\\site ou esquemas)."""
+    p = proximo or ""
+    if p.startswith("/") and not p.startswith("//") and "\\" not in p and not any(ord(c) < 32 for c in p):
+        return p
+    return padrao
+
+
 def entrar(u):
     session.clear()
     session["uid"] = u.id

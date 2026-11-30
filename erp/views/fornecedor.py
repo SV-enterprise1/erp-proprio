@@ -2,6 +2,7 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
 from erp.models import Cotacao, Empresa, agora_utc, db
+from erp.seguranca import excedeu
 from erp.services import anexos, pedido_preco as svc
 from erp.services.correspondencia import ErroIA
 from erp.services.cotacao_ia import ErroLista
@@ -16,6 +17,9 @@ def cotar(token):
         abort(404)
     c = db.session.get(Cotacao, x.cotacao_id)
     e = db.session.get(Empresa, c.empresa_id)
+    if request.method == "POST" and excedeu(f"fornecedor:{request.endpoint}:{token}"):
+        flash("Muitos envios em pouco tempo por este link. Tente de novo mais tarde.", "erro")
+        return redirect(request.path)
     if request.method == "POST":
         if c.status != "aberta":
             return redirect(url_for("fornecedor.cotar", token=token))
@@ -54,6 +58,9 @@ def pedido(token):
     if c is None:
         abort(404)
     e = db.session.get(Empresa, c.empresa_id)
+    if request.method == "POST" and excedeu(f"fornecedor:{request.endpoint}:{token}"):
+        flash("Muitos envios em pouco tempo por este link. Tente de novo mais tarde.", "erro")
+        return redirect(request.path)
     if request.method == "POST":
         f = request.form
         try:

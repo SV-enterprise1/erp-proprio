@@ -281,7 +281,7 @@ class ProvedorSefaz(Provedor):
             raise ErroProvedor(f"A SEFAZ respondeu com erro HTTP {resposta.status_code}. Tente de novo em alguns "
                                "minutos (consulte antes de reenviar).")
         try:
-            return etree.fromstring(resposta.content)
+            return etree.fromstring(resposta.content, etree.XMLParser(resolve_entities=False, no_network=True))
         except Exception:
             raise ErroProvedor("Resposta da SEFAZ em formato inesperado.")
 

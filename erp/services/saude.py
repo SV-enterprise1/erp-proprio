@@ -99,7 +99,8 @@ def ligar(app):
 
 
 def erros(empresa_id, abertos=True, limite=50):
-    q = ErroSistema.query.filter(db.or_(ErroSistema.empresa_id == empresa_id, ErroSistema.empresa_id.is_(None)))
+    # só os da própria empresa: erro sem empresa (rotina geral) pode citar outras empresas
+    q = ErroSistema.query.filter(ErroSistema.empresa_id == empresa_id)
     if abertos:
         q = q.filter(ErroSistema.resolvido.is_(False))
     return q.order_by(ErroSistema.ultimo_em.desc()).limit(limite).all()
@@ -118,15 +119,17 @@ def _paginas_da_empresa():
     return PAGINAS + extras
 
 
-def checar(app=None):
-    """Abre as telas principais como o dono de cada empresa. Devolve {"ok", "total", "falhas", "commit"}."""
+def checar(app=None, empresa_id=None):
+    """Abre as telas principais como o dono de cada empresa (ou só de `empresa_id`, pelo botão da tela).
+    Devolve {"ok", "total", "falhas", "commit"}."""
     from erp.tenant import usar_empresa
     app = app or current_app._get_current_object()
     falhas, total = [], 0
-    donos = db.session.execute(
-        db.select(Usuario).join(Empresa, Empresa.id == Usuario.empresa_id)
-        .where(Usuario.papel == "dono", Usuario.ativo.is_(True), Empresa.ativa.is_(True)).order_by(Usuario.id),
-        execution_options={"todas_empresas": True}).scalars().all()
+    consulta = (db.select(Usuario).join(Empresa, Empresa.id == Usuario.empresa_id)
+                .where(Usuario.papel == "dono", Usuario.ativo.is_(True), Empresa.ativa.is_(True)).order_by(Usuario.id))
+    if empresa_id:
+        consulta = consulta.where(Usuario.empresa_id == empresa_id)
+    donos = db.session.execute(consulta, execution_options={"todas_empresas": True}).scalars().all()
     vistos = set()
     for u in donos:
         if u.empresa_id in vistos:
@@ -146,7 +149,8 @@ def checar(app=None):
             except Exception as ex:  # em teste o erro sobe; no servidor vira 500
                 falhas.append({"empresa_id": u.empresa_id, "url": url, "status": 500, "erro": type(ex).__name__})
     r = {"ok": not falhas, "total": total, "falhas": falhas, "commit": commit_publicado()}
-    guardar_estado("checagem", r)
+    if not empresa_id:  # o resultado geral só é guardado pela checagem automática (todas as empresas)
+        guardar_estado("checagem", r)
     db.session.commit()
     for f in falhas:
         from erp.services import avisos
@@ -158,10 +162,23 @@ def checar(app=None):
     return r
 
 
+def _da_empresa(linhas, e):
+    """Das linhas das rotinas (todas as empresas), só as gerais e as desta empresa."""
+    nomes = [n for (n,) in db.session.execute(db.select(Empresa.nome), execution_options={"todas_empresas": True})
+             if n and n != e.nome]
+    return [l for l in linhas if l.startswith(f"{e.nome}:") or not any(l.startswith(f"{n}:") for n in nomes)]
+
+
 def resumo(empresa_id):
     e = db.session.get(Empresa, empresa_id)
     rot = estado("rotinas")
     chk = estado("checagem")
+    if rot:
+        rot["resultado"] = _da_empresa(rot.get("resultado") or [], e)
+        rot["ok"] = not any("ERRO" in l for l in rot["resultado"])
+    if chk:
+        chk["falhas"] = [f for f in chk.get("falhas") or [] if f.get("empresa_id") == empresa_id]
+        chk["ok"] = not chk["falhas"]
     agora = agora_utc()
     return {"commit": commit_publicado(), "rotinas": rot,
             "rotinas_atrasadas": not rot or rot["em"] < agora - timedelta(hours=3),

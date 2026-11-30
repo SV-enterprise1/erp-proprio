@@ -2,6 +2,7 @@
 from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
 
 from erp.models import Empresa, agora_utc, db
+from erp.seguranca import excedeu
 from erp.services import proposta as svc
 
 bp = Blueprint("cliente", __name__)
@@ -13,6 +14,9 @@ def proposta(token):
     o = svc.achar(token)
     if o is None:
         abort(404)
+    if request.method == "POST" and excedeu(f"cliente:{request.endpoint}:{token}"):
+        flash("Muitos envios em pouco tempo por este link. Tente de novo mais tarde.", "erro")
+        return redirect(request.path)
     if request.method == "POST":
         acao = request.form.get("acao")
         if acao == "aceitar" and not request.form.get("concordo"):
@@ -58,6 +62,9 @@ def acompanhar(token):
     o = portal.achar(token)
     if o is None:
         abort(404)
+    if request.method == "POST" and excedeu(f"cliente:{request.endpoint}:{token}"):
+        flash("Muitos envios em pouco tempo por este link. Tente de novo mais tarde.", "erro")
+        return redirect(request.path)
     if request.method == "POST" and request.form.get("acao") == "chamado":
         from erp.services import garantia
         fotos = [(a.filename, a.read()) for a in request.files.getlist("fotos") if a and a.filename][:garantia.MAX_FOTOS]
