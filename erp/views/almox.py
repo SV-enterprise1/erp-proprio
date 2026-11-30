@@ -118,7 +118,9 @@ def ver(oid):
         from erp.services.financeiro import FORMAS
         fat = {**faturamento.resumo(o), "formas": FORMAS, "hoje": hoje()}
     from erp.services import anexos
+    from erp.services import qualidade
     return render_template("os/ver.html", o=o, r=almox.resumo_os(o), diario=almox.diario(o), nomes=almox.STATUS_OS,
+                           qual=qualidade.resumo(o),
                            fat=fat, tamanho=anexos.tamanho_legivel, pode_excluir_anexo=anexos.pode_excluir,
                            reservas=almox.reservas_da_os(o), rotulo_produto=_rotulo,
                            produtos=Produto.query.filter(Produto.ativo.is_(True)).order_by(Produto.nome).limit(2000).all()
@@ -391,3 +393,63 @@ def auditoria():
             flash(f"{p.nome}: saldo acertado pelo kardex ({antes.normalize():f} → {depois.normalize():f}).", "ok")
         return redirect(url_for("almox.auditoria"))
     return render_template("estoque/auditoria.html", r=almox.auditoria(), tipos=almox.TIPOS_PRODUTO)
+
+
+# ---------- qualidade ----------
+@bp.route("/os/<int:oid>/qualidade", methods=["GET", "POST"])
+@login_obrigatorio("os_ver")
+def qualidade(oid):
+    from erp.models import Empresa, InspecaoItem
+    from erp.services import anexos as svc_anexos
+    from erp.services import qualidade as svc
+    o = achar(OrdemServico, oid)
+    e = db.session.get(Empresa, o.empresa_id)
+    if request.method == "POST":
+        if not g.usuario.pode("os"):
+            abort(403)
+        acao, f = request.form.get("acao"), request.form
+        ancora = ""
+        try:
+            if acao == "iniciar":
+                flash(f"Checklist criado com {svc.iniciar(o, autor())} itens.", "ok")
+            elif acao == "salvar":
+                it = achar(InspecaoItem, f.get("item", type=int) or 0)
+                if it.os_id != o.id:
+                    abort(404)
+                arq = request.files.get("foto")
+                foto = (arq.filename, arq.read()) if arq and arq.filename else None
+                svc.registrar(o, it, f.get("resultado", ""), f.get("medida"), f.get("obs"), autor(), foto)
+                ancora = f"#i{it.id}"
+            elif acao == "adicionar":
+                it = svc.adicionar(o, f.get("etapa"), f.get("novo_item"))
+                ancora = f"#i{it.id}"
+            elif acao == "excluir":
+                it = achar(InspecaoItem, f.get("item", type=int) or 0)
+                if it.os_id != o.id:
+                    abort(404)
+                svc.excluir(it)
+            elif acao == "modelo":
+                e.inspecao_modelo = svc.normalizar_modelo(f.get("modelo"))
+                flash("Modelo do checklist salvo (vale para as próximas OS).", "ok")
+            elif acao == "portal":
+                o.databook_cliente = not o.databook_cliente
+                flash("Data book " + ("liberado no" if o.databook_cliente else "retirado do") + " portal do cliente.",
+                      "ok")
+            db.session.commit()
+        except (svc.ErroQualidade, svc_anexos.ErroAnexo) as ex:
+            db.session.rollback()
+            flash(str(ex), "erro")
+        return redirect(url_for("almox.qualidade", oid=o.id) + ancora)
+    return render_template("os/qualidade.html", o=o, r=svc.resumo(o), nomes=svc.RESULTADOS,
+                           modelo="\n".join(f"{a}: {b}" for a, b in svc.modelo(e)))
+
+
+@bp.get("/os/<int:oid>/databook.pdf")
+@login_obrigatorio("os_ver")
+def databook(oid):
+    from flask import Response
+
+    from erp.services import qualidade as svc
+    o = achar(OrdemServico, oid)
+    return Response(svc.databook_pdf(o), mimetype="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="databook_os_{o.numero}.pdf"'})

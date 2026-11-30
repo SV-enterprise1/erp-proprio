@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block titulo %}Régua de cobrança{% endblock %}
+{% block conteudo %}
+<div class="grade g2">
+  <form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="config">
+    <h2>Como funciona</h2>
+    <p class="mute mb">Lembrete ao cliente antes e depois do vencimento das parcelas a receber, com o valor, o PIX da empresa e o link de boleto/PIX do Asaas (quando houver).
+      {% if email_ligado %}Quem tem e-mail no cadastro recebe sozinho, a partir das {{ hora }}h.{% else %}O e-mail automático precisa do SMTP configurado no servidor; até lá, os lembretes ficam abaixo para mandar pelo WhatsApp.{% endif %}
+      Quem não tem e-mail aparece abaixo com o botão do WhatsApp.</p>
+    <label class="check"><input type="checkbox" name="ligada" value="1" {{ 'checked' if e.regua_ligada }}> Mandar lembretes por e-mail automaticamente</label>
+    <label class="bloco">Dias em relação ao vencimento <input name="dias" value="{{ e.regua_dias or '-3,0,3,10' }}" required>
+      <small class="mute">negativo = antes; 0 = no dia; positivo = depois (ex.: -3,0,3,10)</small></label>
+    <button class="btn mt">Salvar</button>
+  </form>
+  <div class="card"><h2>Clientes sem lembrete</h2>
+    {% for c in pausados %}<form method="post" class="barra-acoes">{{ csrf() }}<input type="hidden" name="cliente" value="{{ c.id }}">
+      <span>{{ c.nome }}</span><button class="btn sec peq" name="acao" value="retomar">Voltar a lembrar</button></form>
+    {% else %}<p class="mute">Nenhum. Para não cobrar um cliente (acordo, negociação), use "Não lembrar este cliente" na lista de hoje.</p>{% endfor %}
+  </div>
+</div>
+
+<div class="card" id="hoje"><h2>Lembretes de hoje</h2>
+  {% if hoje_lista %}
+  <div class="tabela"><table><thead><tr><th>Cliente</th><th>Parcela</th><th>Quando</th><th>Envio</th><th></th></tr></thead><tbody>
+  {% for p in hoje_lista %}
+    <tr class="{{ 'linha-alerta' if p.dias > 0 }}">
+      <td>{{ p.cliente.nome }}</td>
+      <td><a href="{{ url_for('fin.cobranca', lid=p.l.id) }}">{{ p.l.valor|brl }}</a> <small class="mute">vence {{ p.l.vencimento|dt }}{% if p.l.parcela %} · {{ p.l.parcela }}{% endif %}</small></td>
+      <td>{{ quando(p.dias) }}</td>
+      <td>{% if p.email and email_ligado and e.regua_ligada %}e-mail automático ({{ p.email }}){% else %}WhatsApp{% endif %}</td>
+      <td><div class="barra-acoes">
+        <form method="post" target="_blank">{{ csrf() }}<input type="hidden" name="acao" value="whatsapp"><input type="hidden" name="lancamento" value="{{ p.l.id }}"><input type="hidden" name="dias" value="{{ p.dias }}">
+          <button class="btn peq">WhatsApp</button></form>
+        <form method="post">{{ csrf() }}<input type="hidden" name="lancamento" value="{{ p.l.id }}"><input type="hidden" name="dias" value="{{ p.dias }}"><input type="hidden" name="cliente" value="{{ p.cliente.id }}">
+          <button class="btn sec peq" name="acao" value="feito">Já avisei</button>
+          <button class="btn sec peq" name="acao" value="pausar" data-confirma="Parar os lembretes para {{ p.cliente.nome }}?">Não lembrar este cliente</button></form>
+      </div></td>
+    </tr>
+  {% endfor %}</tbody></table></div>
+  {% else %}<p class="mute">Nenhum lembrete para hoje.</p>{% endif %}
+</div>
+
+<div class="card"><h2>Lembretes enviados</h2>
+  {% if historico %}
+  <div class="tabela"><table><thead><tr><th>Quando</th><th>Cliente</th><th>Parcela</th><th>Régua</th><th>Canal</th></tr></thead><tbody>
+  {% for x in historico %}<tr><td>{{ x.enviado_em|dt('%d/%m/%Y %H:%M') }}</td><td>{{ x.lancamento.cliente.nome if x.lancamento.cliente else '' }}</td>
+    <td><a href="{{ url_for('fin.cobranca', lid=x.lancamento_id) }}">{{ x.lancamento.valor|brl }}</a> <small class="mute">{{ x.lancamento.vencimento|dt }}</small></td>
+    <td>{{ quando(x.dias) }}</td><td>{{ x.canal }}{% if x.para %} <small class="mute">{{ x.para }}</small>{% endif %}{% if x.autor and x.autor != 'rotina' %} <small class="mute">· {{ x.autor }}</small>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="mute">Nenhum ainda.</p>{% endif %}
+</div>
+{% endblock %}

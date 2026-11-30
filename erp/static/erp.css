@@ -308,3 +308,14 @@ td input.curto{width:5.5em;min-width:0}td input.mini{width:3.5em;min-width:0}.li
 .resumo-lista li.alerta{border-left-color:var(--verm)}
 .resumo-lista li.alerta a,.resumo-lista li.alerta{color:#912018;font-weight:600}
 .pagamento+.pagamento{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.linha-alerta td{background:#fff4f2}
+.inspecao{padding:10px 0 10px 12px;border-left:4px solid var(--line);margin-bottom:10px}
+.inspecao.insp-ok{border-left-color:#1f9d55}
+.inspecao.insp-nc{border-left-color:var(--verm);background:#fff4f2}
+.inspecao.insp-na{border-left-color:#9aa4b2}
+.insp-cab{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:6px}
+.insp-campos{display:grid;grid-template-columns:1fr;gap:6px}
+.opcoes-insp{display:flex;flex-wrap:wrap;gap:14px}
+.txt-verm{color:#912018}
+@media(min-width:900px){.insp-campos{grid-template-columns:auto 140px 1fr 200px auto;align-items:center}}
+.kpi.alerta b{color:#912018}

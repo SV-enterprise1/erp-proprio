@@ -28,6 +28,13 @@
   </div>
   {% endif %}
 
+  {% if o.databook_cliente %}
+  <div class="card"><h2>Qualidade</h2>
+    <p class="mb">Inspeções de qualidade, materiais aplicados, fotos e documentos da obra.</p>
+    <a class="btn" href="{{ url_for('cliente.acompanhar_databook', token=token) }}" target="_blank" rel="noopener">Baixar o data book (PDF)</a>
+  </div>
+  {% endif %}
+
   {% if pagamentos %}
   <div class="card" id="pagamentos"><h2>Pagamentos</h2>
     {% for x in pagamentos %}

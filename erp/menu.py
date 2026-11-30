@@ -23,7 +23,7 @@ SECOES = [
     {"chave": "producao", "nome": "Produção", "icone": "🏭", "desc": "OS, propostas, horas, material e corte",
      "opcoes": [
          _o("Ordens de serviço", "Abrir e acompanhar as OS, orçamento, anexos e projeto", "almox.lista", "📋",
-            lambda u: u.pode("os_ver"), ("almox.lista", "almox.ver", "almox.imprimir", "orc.ver", "projeto.ver"),
+            lambda u: u.pode("os_ver"), ("almox.lista", "almox.ver", "almox.imprimir", "orc.ver", "projeto.ver", "almox.qualidade"),
             contador="os_abertas"),
          _o("Funil de propostas", "Propostas enviadas, aprovadas e recusadas", "orc.funil", "📈",
             lambda u: u.pode("os") or u.pode("vendas"), contador="propostas_aguardando"),
@@ -86,6 +86,8 @@ SECOES = [
          _o("Contas a pagar", "Pagamentos a fazer", "fin.inicio", "⬆️", lambda u: u.pode("financeiro"),
             args={"tipo": "pagar"}, telas=(_pagar,)),
          _o("Fluxo de caixa", "Entradas e saídas previstas", "fin.fluxo", "🌊", lambda u: u.pode("financeiro")),
+         _o("Régua de cobrança", "Lembretes antes e depois do vencimento", "fin.regua", "🔔",
+            lambda u: u.pode("financeiro")),
          _o("Resumo da semana", "OS, margem, caixa, propostas e compras numa página", "rel.resumo_semanal", "🗞️",
             lambda u: u.pode("relatorios") or u.pode("config")),
          _o("Custo-hora da oficina", "Quanto custa cada hora trabalhada", "fin.custo_hora", "⏱️",

@@ -40,4 +40,8 @@
   </form>
 </div>
 {% endif %}
+<div class="card"><h2>Lembretes ao cliente <small class="mute">· <a href="{{ url_for('fin.regua') }}">régua de cobrança</a></small></h2>
+  {% if lembretes %}<ul class="passos">{% for x in lembretes %}<li>{{ x.enviado_em|dt('%d/%m/%Y %H:%M') }} · {{ quando(x.dias) }} · {{ x.canal }}{% if x.para %} ({{ x.para }}){% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="mute">Nenhum lembrete enviado para esta parcela.</p>{% endif %}
+</div>
 {% endblock %}

@@ -291,6 +291,20 @@ Em **Configurações → Cobrança (PIX e boleto)**:
 Na OS (faturamento) e no contas a receber, o link **Cobrar** abre a tela da parcela (QR, copia e cola, WhatsApp).
 No **portal do cliente** (link de acompanhamento da obra) aparece a seção **Pagamentos** com as parcelas em aberto.
 
+### Régua de cobrança
+
+Em **Financeiro → Régua de cobrança**: lembretes ao cliente antes e depois do vencimento das parcelas a receber
+(padrão: 3 dias antes, no dia, 3 e 10 dias depois), com valor, PIX da empresa, link do Asaas e o link de
+acompanhamento da obra. Quem tem e-mail recebe sozinho a partir das 8h (precisa do SMTP); quem não tem aparece na
+lista do dia com o botão do WhatsApp com a mensagem pronta. Cada lembrete sai uma vez só; dá para pausar um cliente.
+
+### Inspeção de qualidade e data book
+
+Na OS, **Qualidade** abre o checklist por etapa (corte, solda, dimensional, pintura, montagem — o modelo é
+editável), com resultado, medida, observação, foto pelo celular e quem inspecionou. Não conformidade exige descrição
+e fica no diário até ser corrigida. **Data book (PDF)** junta capa, inspeções, materiais aplicados, fotos,
+documentos e a entrega assinada; pode ser liberado no portal do cliente.
+
 ### Resumo da semana
 
 Toda segunda, a partir das 7h, quem tem Relatórios ou Configurações recebe no celular (e por e-mail, se o SMTP

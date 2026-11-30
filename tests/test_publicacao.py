@@ -52,6 +52,7 @@ class TestRotinas(Base):
         self.assertEqual(r.get_json()["resultado"], ["Nenhuma conta conectada pela Pluggy.",
                                                      "Nenhuma empresa com a agenda ligada.",
                                                      "Nenhuma cobrança paga agora.",
+                                                     "Nenhum lembrete de cobrança agora.",
                                                      "Nenhum aviso de rotina agora."])
 
     def test_comando(self):
