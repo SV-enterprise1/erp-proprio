@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block titulo %}Capacidade da oficina{% endblock %}
+{% block conteudo %}
+{{ ajuda('capacidade') }}
+{% if r.sem_equipe %}
+<div class="card"><h2>Falta a equipe</h2><p>Para calcular a capacidade, marque abaixo quem trabalha na produção (os colaboradores vêm da agenda, da segurança do trabalho e da saída de material).</p></div>
+{% else %}
+<div class="grade g3">
+  <div class="card"><h2>Capacidade</h2><p class="numero-grande">{{ r.capacidade_semana|qtd }} h/semana</p>
+    <p class="mute">{{ r.equipe|length }} pessoa(s) × {{ r.pessoa|qtd }} h</p></div>
+  <div class="card"><h2>Carga na fila</h2><p class="numero-grande">{{ r.carga_total|qtd }} h</p>
+    <p class="mute">{{ r.fila|length }} OS com horas a fazer{% if r.capacidade_semana %} · ~{{ (r.carga_total / r.capacidade_semana)|round(1) }} semana(s) de trabalho{% endif %}</p></div>
+  <div class="card"><h2>Vão atrasar</h2><p class="numero-grande {{ 'txt-verm' if r.vao_atrasar }}">{{ r.vao_atrasar|length }}</p>
+    <p class="mute">OS no prazo hoje que, pela fila, terminam depois da entrega{% if r.atrasadas %} · mais {{ r.atrasadas|length }} já atrasada(s){% endif %}</p></div>
+</div>
+
+<form method="get" class="card"><h2>Prazo para uma obra nova</h2>
+  <div class="linha-form">
+    <label>Horas de mão de obra <input name="horas" value="{{ args.get('horas', '') }}" size="7" inputmode="decimal"></label>
+    <span class="mute">ou</span>
+    <label>Peso (kg) <input name="kg" value="{{ args.get('kg', '') }}" size="7" inputmode="decimal"></label>
+    <button class="btn">Calcular</button>
+  </div>
+  {% if hkg %}<p class="mute mt">Pelo peso: {{ hkg|qtd }} h/kg (mediana de {{ base_hkg }} OS encerradas com horas apontadas).</p>{% endif %}
+  {% if erro %}<p class="alerta-txt mt">{{ erro }}</p>{% endif %}
+  {% if r.nova %}<ul class="resumo-lista mt">
+    {% if kg %}<li>{{ kg|qtd }} kg ≈ <b>{{ r.nova.horas|qtd }} h</b> de mão de obra</li>{% endif %}
+    <li>Entrando no fim da fila: pronta por volta de <b>{{ r.nova.fim_fila|dt if r.nova.fim_fila else 'mais de um ano' }}</b>{% if r.nova.fim_fila %} ({{ (r.nova.fim_fila - r.hoje).days }} dias){% endif %}</li>
+    <li>Passando na frente de tudo: <b>{{ r.nova.prioridade|dt if r.nova.prioridade else '—' }}</b> <small class="mute">(e as outras OS atrasam)</small></li>
+  </ul><p class="mute">Some a folga de compra de material, pintura de terceiros e montagem na obra antes de prometer.</p>{% endif %}
+</form>
+
+<div class="card"><h2>Semanas</h2>
+  <div class="tabela"><table><thead><tr><th>Semana</th><th>Capacidade</th><th>Carga</th><th>Uso</th><th>OS que terminam</th></tr></thead><tbody>
+  {% for s in r.semanas %}<tr class="{{ 'linha-alerta' if s.cheia }}">
+    <td>{{ 'Esta semana' if s.atual else s.rotulo }}{% if s.ausencia %}<br><small class="mute">−{{ s.ausencia|qtd }} h de ausências</small>{% endif %}</td>
+    <td>{{ s.capacidade|qtd }} h</td><td>{{ s.carga|qtd }} h</td>
+    <td>{% if s.uso is not none %}<div class="progresso {{ 'estourou' if s.cheia }}" role="img" aria-label="{{ s.uso }}% ocupada"><svg viewBox="0 0 100 8" preserveAspectRatio="none"><rect class="fundo" width="100" height="8"/><rect class="feito" width="{{ [s.uso, 100]|min }}" height="8"/></svg></div><small>{{ s.uso }}%</small>{% endif %}</td>
+    <td>{% for x in s.os %}<a href="{{ url_for('almox.ver', oid=x.os.id) }}">{{ x.os.numero }}</a>{% if x.atraso %}<span class="txt-verm">*</span>{% endif %}{{ ', ' if not loop.last }}{% endfor %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <p class="mute">* termina depois da previsão de entrega.</p>
+</div>
+
+<div class="card"><h2>Fila da oficina</h2>
+  <div class="tabela"><table><thead><tr><th>OS</th><th>Cliente</th><th>Faltam</th><th>Entrega</th><th>Término estimado</th><th></th></tr></thead><tbody>
+  {% for x in r.fila %}<tr class="{{ 'linha-alerta' if x.atraso }}">
+    <td><a href="{{ url_for('almox.ver', oid=x.os.id) }}"><b>{{ x.os.numero }}</b> {{ x.os.descricao[:60] }}</a></td>
+    <td>{{ x.os.cliente.nome if x.os.cliente else 'interna' }}</td><td>{{ x.faltam|qtd }} h</td>
+    <td>{{ x.os.previsao|dt if x.os.previsao else '—' }}</td><td>{{ x.termino|dt if x.termino else 'mais de um ano' }}</td>
+    <td>{% if x.ja_atrasada %}<span class="tag verm">já atrasada</span>{% elif x.atraso %}<span class="tag verm">atrasa {{ x.atraso }} dia(s)</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="mute">Nenhuma OS aberta com horas orçadas a fazer.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if r.sem_horas %}<p class="mute mt">Sem horas orçadas (fora da conta): {% for x in r.sem_horas[:20] %}<a href="{{ url_for('orc.ver', oid=x.os.id) }}">OS {{ x.os.numero }}</a>{{ ', ' if not loop.last }}{% endfor %}{% if r.sem_horas|length > 20 %} e mais {{ r.sem_horas|length - 20 }}{% endif %}. Orce a mão de obra para entrarem na fila.</p>{% endif %}
+</div>
+{% endif %}
+
+{% if edita %}
+<form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="config"><h2>Equipe da produção</h2>
+  <label class="bloco">Horas produtivas por pessoa na semana <input name="horas_pessoa" value="{{ e.horas_pessoa_semana|qtd if e.horas_pessoa_semana else '' }}" inputmode="decimal" placeholder="40"></label>
+  <p class="mute">Desconte o tempo que não vira OS (arrumação, manutenção, deslocamento). Folga, férias, curso e atestado marcados na agenda da equipe saem da capacidade sozinhos.</p>
+  <div class="grade g3 mt">{% for c in colaboradores %}<label><input type="checkbox" name="na_producao" value="{{ c.id }}" {{ 'checked' if c.na_producao }}> {{ c.nome }}{% if c.setor %} <small class="mute">{{ c.setor }}</small>{% endif %}</label>{% else %}<p class="mute">Nenhum colaborador cadastrado.</p>{% endfor %}</div>
+  <button class="btn mt">Salvar</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -344,6 +344,11 @@ def cronograma():
             capacidade = capacidade if capacidade > 0 else None
         except ValueError:
             capacidade = None
+    if capacidade is None:  # sem informar: a da equipe da produção (Capacidade da oficina)
+        from erp.models import Empresa
+        from erp.services import capacidade as svc_cap
+        n = len(svc_cap.equipe())
+        capacidade = svc_cap.horas_pessoa(db.session.get(Empresa, g.usuario.empresa_id)) * n if n else None
     r = svc.montar(semanas, capacidade, (request.args.get("responsavel") or "").strip())
     return render_template("os/cronograma.html", r=r, semanas=semanas, args=request.args,
                            edita=g.usuario.pode("os"))
@@ -482,6 +487,25 @@ def qualidade(oid):
                     abort(404)
                 db.session.delete(v)
                 ancora = "#certificados"
+            elif acao == "solda":
+                from erp.services import soldagem
+                try:
+                    soldagem.registrar_solda(o, f.get("soldador", type=int), f.get("processo"), f.get("junta"),
+                                             data(f.get("data_solda")), f.get("procedimento", type=int), f.get("obs"),
+                                             autor())
+                except soldagem.ErroSoldagem as ex:
+                    raise svc.ErroQualidade(str(ex))
+                except ValueError:
+                    raise svc.ErroQualidade("Data inválida.")
+                ancora = "#soldas"
+            elif acao == "excluir_solda":
+                from erp.models import SoldaOS
+                s = achar(SoldaOS, f.get("solda", type=int) or 0)
+                if s.os_id != o.id:
+                    abort(404)
+                almox.registrar(o, "qualidade", f"Registro de solda apagado: {s.junta} ({s.colaborador.nome})", autor())
+                db.session.delete(s)
+                ancora = "#soldas"
             elif acao == "portal":
                 o.databook_cliente = not o.databook_cliente
                 flash("Data book " + ("liberado no" if o.databook_cliente else "retirado do") + " portal do cliente.",
@@ -491,12 +515,15 @@ def qualidade(oid):
             db.session.rollback()
             flash(str(ex), "erro")
         return redirect(url_for("almox.qualidade", oid=o.id) + ancora)
-    from erp.services import manutencao, rastreio
+    from erp.models import ProcedimentoSolda
+    from erp.services import manutencao, rastreio, soldagem
     faltam = rastreio.sem_certificado(o)
     opcoes = [c for p in faltam for c in rastreio.do_produto(p)[:10]]
     return render_template("os/qualidade.html", o=o, r=svc.resumo(o), nomes=svc.RESULTADOS,
                            certificados=rastreio.da_os(o), faltam=faltam, opcoes_cert=opcoes,
-                           instrumentos=manutencao.instrumentos_validos(),
+                           instrumentos=manutencao.instrumentos_validos(), soldas=soldagem.da_os(o),
+                           soldadores=soldagem.opcoes_os(), processos=soldagem.PROCESSOS, hoje=hoje(),
+                           eps=ProcedimentoSolda.query.filter_by(ativo=True).order_by(ProcedimentoSolda.codigo).all(),
                            modelo="\n".join(f"{a}: {b}" for a, b in svc.modelo(e)))
 
 

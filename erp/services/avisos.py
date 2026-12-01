@@ -22,7 +22,7 @@ TIPOS = {
     "resumo_semanal": ("Resumo da semana (segunda de manhã, também por e-mail)", ("relatorios", "config")),
     "os_atrasada": ("OS passou da previsão de entrega (de manhã)", ("os",)),
     "contas_dia": ("Contas vencendo hoje e vencidas (de manhã)", ("financeiro",)),
-    "sst": ("Treinamentos (NR) e trocas de EPI vencendo (segunda de manhã)", ("os", "almoxarifado")),
+    "sst": ("Treinamentos (NR), trocas de EPI e qualificação de soldadores vencendo (segunda de manhã)", ("os", "almoxarifado")),
     "manutencao": ("Manutenção e calibração vencendo (segunda de manhã)", ("os", "almoxarifado")),
     "caixa": ("Previsão de caixa apertada nas próximas semanas (segunda de manhã)", ("financeiro",)),
     "pedido_atrasado": ("Pedido de compra atrasado (de manhã)", ("compras",)),
@@ -204,6 +204,16 @@ def rotina(agora_brasilia=None):
         if titulo:
             n = avisar("sst", titulo, texto, "/seguranca", "sst", chave=f"sst:{d.isoformat()}")
             linhas.append(f"segurança: {titulo} ({n} aparelho(s))")
+        from erp.services import soldagem
+        titulo, texto = soldagem.texto_aviso(d)
+        if titulo:
+            n = avisar("sst", titulo, texto, "/soldagem", "soldagem", chave=f"soldagem:{d.isoformat()}")
+            linhas.append(f"soldagem: {titulo} ({n} aparelho(s))")
+        from erp.services import capacidade
+        titulo, texto = capacidade.texto_aviso(d)
+        if titulo:
+            n = avisar("os_atrasada", titulo, texto, "/os/capacidade", "capacidade", chave=f"capacidade:{d.isoformat()}")
+            linhas.append(f"capacidade: {titulo} ({n} aparelho(s))")
         from erp.services import manutencao
         titulo, texto = manutencao.texto_aviso(d)
         if titulo:

@@ -67,6 +67,7 @@ class Empresa(db.Model):
     meta_margem = db.Column(db.Numeric(5, 2))  # margem de contribuição desejada, em %
     google_avaliacao_url = db.Column(db.String(300), default="")  # link "avalie no Google" (perfil da empresa)
     garantia_meses = db.Column(db.Integer, default=12)  # garantia padrão das obras
+    horas_pessoa_semana = db.Column(db.Numeric(5, 1))  # horas produtivas por pessoa na semana (vazio = 40)
     tv_token = db.Column(db.String(48), unique=True)  # link do painel da oficina (TV), sem login
     criada_em = db.Column(db.DateTime, default=agora_utc)
 
@@ -741,6 +742,8 @@ class Colaborador(DaEmpresa, db.Model):
     valor_hora = db.Column(db.Numeric(10, 2))  # custo da hora, para o apontamento (vazio = ainda não definido)
     usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id", ondelete="SET NULL"))  # para avisar no celular dele
     ativo = db.Column(db.Boolean, default=True, nullable=False)
+    na_producao = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())  # conta na capacidade
+    sinete = db.Column(db.String(20), default="")  # marca do soldador (identifica quem soldou a junta)
     __table_args__ = (db.UniqueConstraint("empresa_id", "nome"),)
 
 
@@ -1118,6 +1121,66 @@ class Treinamento(DaEmpresa, db.Model):
     arquivo = db.deferred(db.Column(db.LargeBinary))
     criado_em = db.Column(db.DateTime, default=agora_utc)
     colaborador = db.relationship("Colaborador")
+
+
+class ProcedimentoSolda(DaEmpresa, db.Model):
+    """EPS (especificação do procedimento de soldagem / WPS): processo, norma, material, posições e consumível."""
+    id = db.Column(db.Integer, primary_key=True)
+    codigo = db.Column(db.String(40), nullable=False)
+    processo = db.Column(db.String(10), nullable=False)  # SMAW | GMAW | FCAW | GTAW | SAW
+    norma = db.Column(db.String(60), default="")
+    material = db.Column(db.String(120), default="")
+    posicoes = db.Column(db.String(60), default="")
+    espessura = db.Column(db.String(60), default="")
+    consumivel = db.Column(db.String(120), default="")
+    arquivo_nome = db.Column(db.String(160), default="")
+    arquivo_mime = db.Column(db.String(100), default="")
+    arquivo = db.deferred(db.Column(db.LargeBinary))
+    ativo = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    __table_args__ = (db.UniqueConstraint("empresa_id", "codigo"),)
+
+
+class QualificacaoSoldador(DaEmpresa, db.Model):
+    """RQS (registro de qualificação do soldador / WPQ). Vale enquanto o soldador usa o processo (continuidade:
+    sem soldar no processo por `continuidade_meses`, perde) e, se houver, até a data limite do certificado."""
+    id = db.Column(db.Integer, primary_key=True)
+    colaborador_id = db.Column(db.Integer, db.ForeignKey("colaborador.id"), nullable=False, index=True)
+    procedimento_id = db.Column(db.Integer, db.ForeignKey("procedimento_solda.id", ondelete="SET NULL"))
+    numero = db.Column(db.String(40), default="")
+    processo = db.Column(db.String(10), nullable=False)
+    norma = db.Column(db.String(60), default="")
+    posicoes = db.Column(db.String(60), default="")
+    espessura = db.Column(db.String(60), default="")
+    realizado_em = db.Column(db.Date, nullable=False)
+    continuidade_meses = db.Column(db.Integer, default=6)  # vazio = não exige continuidade
+    valido_ate = db.Column(db.Date)  # data limite do certificado (vazio = só a continuidade)
+    entidade = db.Column(db.String(120), default="")  # inspetor / entidade que qualificou
+    arquivo_nome = db.Column(db.String(160), default="")
+    arquivo_mime = db.Column(db.String(100), default="")
+    arquivo = db.deferred(db.Column(db.LargeBinary))
+    ativa = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    colaborador = db.relationship("Colaborador")
+    procedimento = db.relationship("ProcedimentoSolda")
+
+
+class SoldaOS(DaEmpresa, db.Model):
+    """Quem soldou o quê na OS: junta ou peça, soldador (qualificação válida na data), processo e EPS."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    colaborador_id = db.Column(db.Integer, db.ForeignKey("colaborador.id"), nullable=False, index=True)
+    qualificacao_id = db.Column(db.Integer, db.ForeignKey("qualificacao_soldador.id", ondelete="SET NULL"))
+    procedimento_id = db.Column(db.Integer, db.ForeignKey("procedimento_solda.id", ondelete="SET NULL"))
+    processo = db.Column(db.String(10), nullable=False)
+    data = db.Column(db.Date, nullable=False)
+    junta = db.Column(db.String(200), nullable=False)
+    obs = db.Column(db.String(300), default="")
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    colaborador = db.relationship("Colaborador")
+    qualificacao = db.relationship("QualificacaoSoldador")
+    procedimento = db.relationship("ProcedimentoSolda")
 
 
 class NotaServico(DaEmpresa, db.Model):

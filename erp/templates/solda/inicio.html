@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block titulo %}Soldagem: EPS e soldadores{% endblock %}
+{% block conteudo %}
+{{ ajuda('soldagem') }}
+{% set nomes_sit = {'ok': 'válida', 'vencendo': 'vence logo', 'vencida': 'vencida', 'inativa': 'desativada'} %}
+<div class="grade g2">
+  <div class="card"><h2>A resolver</h2>
+    {% if alertas %}<ul class="resumo-lista">{% for a in alertas %}
+      <li class="{{ 'alerta' if a.grave }}"><a href="#s{{ a.c.id }}">{{ a.c.nome }}</a> · {{ a.texto }}</li>{% endfor %}</ul>
+    {% else %}<p class="mute">Nenhuma qualificação vencendo.</p>{% endif %}
+    <p class="mute mt">A qualificação vale enquanto o soldador usa o processo: cada solda registrada numa OS renova a continuidade (6 meses, ASME IX e AWS D1.1).</p>
+  </div>
+  {% if edita %}
+  <form method="post" class="card" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="acao" value="qualificacao">
+    <h2>Registrar qualificação (RQS)</h2>
+    <div class="grade g2">
+      <label class="bloco">Soldador <select name="colaborador" required><option value="">Escolha…</option>{% for c in colaboradores %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}</select></label>
+      <label class="bloco">EPS <select name="procedimento"><option value="">(sem EPS)</option>{% for x in eps if x.ativo %}<option value="{{ x.id }}">{{ x.codigo }} · {{ x.processo }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="grade g3">
+      <label class="bloco">Processo <select name="processo"><option value="">(o da EPS)</option>{% for k, v in processos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label class="bloco">Nº do RQS <input name="numero" maxlength="40"></label>
+      <label class="bloco">Norma <input name="norma" list="lista-normas" maxlength="60"></label>
+    </div>
+    <datalist id="lista-normas">{% for n in normas %}<option value="{{ n }}">{% endfor %}</datalist>
+    <div class="grade g2">
+      <label class="bloco">Posições <input name="posicoes" maxlength="60" placeholder="ex.: 1G, 2G, 3G"></label>
+      <label class="bloco">Espessura / diâmetro <input name="espessura" maxlength="60" placeholder="ex.: 3 a 19 mm"></label>
+    </div>
+    <div class="grade g3">
+      <label class="bloco">Data do teste <input name="realizado_em" type="date" required></label>
+      <label class="bloco">Continuidade (meses) <input name="continuidade_meses" type="number" min="1" value="6"></label>
+      <label class="bloco">Válido até <input name="valido_ate" type="date" title="Data limite do certificado, se houver"></label>
+    </div>
+    <label class="bloco">Inspetor / entidade <input name="entidade" maxlength="120"></label>
+    <label class="bloco">Certificado (PDF ou foto) <input type="file" name="documento" accept=".pdf,image/*"></label>
+    <button class="btn mt">Registrar</button>
+  </form>
+  {% endif %}
+</div>
+
+{% for l in soldadores %}
+<div class="card" id="s{{ l.c.id }}"><h2>{{ l.c.nome }}{% if l.c.sinete %} <small class="mute">sinete {{ l.c.sinete }}</small>{% endif %}
+  {% if l.processos %}<span class="tag verde">{{ l.processos|join(', ') }}</span>{% else %}<span class="tag verm">sem qualificação válida</span>{% endif %}</h2>
+  <div class="tabela"><table><thead><tr><th>Processo</th><th>RQS / EPS</th><th>Norma · posições</th><th>Teste</th><th>Última solda</th><th>Vale até</th><th>Situação</th><th></th></tr></thead><tbody>
+  {% for x in l.quals %}<tr class="{{ 'linha-alerta' if x.situacao == 'vencida' }}">
+    <td>{{ x.q.processo }}</td>
+    <td>{{ x.q.numero or '—' }}{% if x.q.procedimento %} · {{ x.q.procedimento.codigo }}{% endif %}{% if x.q.arquivo_nome %} · <a href="{{ url_for('solda.qualificacao_documento', qid=x.q.id) }}" target="_blank" rel="noopener">certificado</a>{% endif %}</td>
+    <td>{{ x.q.norma }}{% if x.q.posicoes %} · {{ x.q.posicoes }}{% endif %}{% if x.q.espessura %} · {{ x.q.espessura }}{% endif %}</td>
+    <td>{{ x.q.realizado_em|dt }}</td><td>{{ x.uso|dt if x.uso else '—' }}</td>
+    <td>{{ x.vence|dt if x.vence else 'não vence' }}</td><td>{{ nomes_sit[x.situacao] }}</td>
+    <td>{% if edita %}<form method="post" class="inline">{{ csrf() }}<input type="hidden" name="acao" value="qualificacao_ativa"><input type="hidden" name="qualificacao" value="{{ x.q.id }}"><button class="btn sec peq">{{ 'Reativar' if not x.q.ativa else 'Desativar' }}</button></form>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if edita %}<form method="post" class="barra-acoes mt">{{ csrf() }}<input type="hidden" name="acao" value="sinete"><input type="hidden" name="colaborador" value="{{ l.c.id }}">
+    <input name="sinete" value="{{ l.c.sinete or '' }}" maxlength="20" placeholder="Sinete" aria-label="Sinete de {{ l.c.nome }}"><button class="btn sec peq">Salvar sinete</button></form>{% endif %}
+</div>
+{% else %}
+<div class="card"><p class="mute">Nenhum soldador qualificado ainda. Registre o RQS de cada soldador acima: depois, na OS (Qualidade), registre quem soldou cada junta.</p></div>
+{% endfor %}
+
+<div class="card" id="eps"><h2>Procedimentos (EPS)</h2>
+  <div class="tabela"><table><thead><tr><th>Código</th><th>Processo</th><th>Norma</th><th>Material</th><th>Posições · espessura</th><th>Consumível</th><th></th></tr></thead><tbody>
+  {% for x in eps %}<tr class="{{ 'mute' if not x.ativo }}"><td>{{ x.codigo }}{% if x.arquivo_nome %} · <a href="{{ url_for('solda.eps_documento', eid=x.id) }}" target="_blank" rel="noopener">documento</a>{% endif %}</td><td>{{ x.processo }}</td><td>{{ x.norma }}</td><td>{{ x.material }}</td>
+    <td>{{ x.posicoes }}{% if x.espessura %} · {{ x.espessura }}{% endif %}</td><td>{{ x.consumivel }}</td>
+    <td>{% if edita %}<form method="post" class="inline">{{ csrf() }}<input type="hidden" name="acao" value="eps_ativa"><input type="hidden" name="eps" value="{{ x.id }}"><button class="btn sec peq">{{ 'Reativar' if not x.ativo else 'Desativar' }}</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="mute">Nenhuma EPS cadastrada.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if edita %}
+  <form method="post" class="mt" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="acao" value="eps">
+    <h3>Nova EPS</h3>
+    <div class="grade g3">
+      <label class="bloco">Código <input name="codigo" required maxlength="40" placeholder="ex.: EPS-001"></label>
+      <label class="bloco">Processo <select name="processo" required>{% for k, v in processos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label class="bloco">Norma <input name="norma" list="lista-normas" maxlength="60"></label>
+    </div>
+    <div class="grade g2">
+      <label class="bloco">Material base <input name="material" maxlength="120" placeholder="ex.: ASTM A36"></label>
+      <label class="bloco">Consumível <input name="consumivel" maxlength="120" placeholder="ex.: E7018 / ER70S-6"></label>
+    </div>
+    <div class="grade g3">
+      <label class="bloco">Posições <input name="posicoes" maxlength="60"></label>
+      <label class="bloco">Espessura <input name="espessura" maxlength="60"></label>
+      <label class="bloco">Documento <input type="file" name="documento" accept=".pdf,image/*"></label>
+    </div>
+    <button class="btn mt">Salvar EPS</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

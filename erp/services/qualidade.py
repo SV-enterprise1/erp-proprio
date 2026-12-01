@@ -310,12 +310,44 @@ def databook_pdf(o):
                     linha.cell(f"{x['cal'].proxima:%d/%m/%Y}" if x["cal"].proxima else "")
                     linha.cell(_txt(" · ".join(v for v in (x["cal"].certificado_numero, x["cal"].responsavel) if v)))
 
+    # soldagem
+    from erp.services import soldagem
+    soldas = soldagem.da_os(o)
+    if soldas:
+        pdf.add_page()
+        titulo("5. Soldagem: soldadores qualificados e procedimentos")
+        with pdf.table(col_widths=(20, 58, 42, 30, 30), line_height=4.6) as t:
+            pdf.set_font("Helvetica", "", 8.5)
+            cab = t.row()
+            for c in ("Data", "Junta / peça", "Soldador (sinete)", "Processo / EPS", "RQS / validade"):
+                cab.cell(c)
+            for x in soldas:
+                q = x.qualificacao
+                linha = t.row()
+                linha.cell(f"{x.data:%d/%m/%Y}")
+                linha.cell(_txt(x.junta))
+                linha.cell(_txt(x.colaborador.nome + (f" ({x.colaborador.sinete})" if x.colaborador.sinete else "")))
+                linha.cell(_txt(x.processo + (f" / {x.procedimento.codigo}" if x.procedimento else "")))
+                if q:
+                    v = soldagem.vence_em(q, soldagem.ultimo_uso(q.colaborador_id, q.processo, x.data))
+                    linha.cell(_txt((q.numero or "registrado") + (f" · até {v:%d/%m/%Y}" if v else "")))
+                else:
+                    linha.cell("")
+        eps = {x.procedimento for x in soldas if x.procedimento}
+        if eps:
+            pdf.ln(2)
+            pdf.set_font("Helvetica", "", 8.5)
+            for p in sorted(eps, key=lambda p: p.codigo):
+                pdf.multi_cell(largura, 4.6, _txt(f"{p.codigo}: {p.processo}" + "".join(
+                    f" · {v}" for v in (p.norma, p.material, p.consumivel, p.posicoes, p.espessura) if v)),
+                    new_x="LMARGIN", new_y="NEXT")
+
     # documentos
     docs = [a for a in OSAnexo.query.filter_by(os_id=o.id).order_by(OSAnexo.id).all() if not a.imagem]
     if docs or o.entrega_em:
         if pdf.get_y() > pdf.h - 70:
             pdf.add_page()
-        titulo("5. Documentos e entrega")
+        titulo("6. Documentos e entrega")
         pdf.set_font("Helvetica", "", 9.5)
         for a in docs:
             pdf.multi_cell(largura, 5, _txt(f"- {a.descricao or a.nome} ({a.nome})"), new_x="LMARGIN", new_y="NEXT")
@@ -332,12 +364,20 @@ def databook_pdf(o):
         pdf.multi_cell(largura, 5, _txt("Os certificados de material seguem anexos nas páginas finais."),
                        new_x="LMARGIN", new_y="NEXT")
     pdf.alias_nb_pages()
-    return _anexar_certificados(bytes(pdf.output()), certs)
+    extras = []
+    for q in {x.qualificacao for x in soldas if x.qualificacao and x.qualificacao.arquivo_nome}:
+        extras.append((f"Qualificação {q.processo} de {q.colaborador.nome}" + (f" - RQS {q.numero}" if q.numero else ""),
+                       q.arquivo_mime, q.arquivo))
+    for p in {x.procedimento for x in soldas if x.procedimento and x.procedimento.arquivo_nome}:
+        extras.append((f"EPS {p.codigo}", p.arquivo_mime, p.arquivo))
+    return _anexar_certificados(bytes(pdf.output()), certs, extras)
 
 
-def _anexar_certificados(principal, certs):
-    """Junta ao fim do data book os arquivos dos certificados (PDF inteiro; foto vira uma página)."""
-    arquivos = [x["c"] for x in certs if x["c"].arquivo_nome]
+def _anexar_certificados(principal, certs, extras=()):
+    """Junta ao fim do data book os arquivos dos certificados (PDF inteiro; foto vira uma página), e os extras
+    (título, tipo, conteúdo): qualificações dos soldadores e EPS."""
+    arquivos = [(f"Certificado: {x['c'].produto.nome_tecnico} - corrida {x['c'].corrida}", x["c"].arquivo_mime,
+                 x["c"].arquivo) for x in certs if x["c"].arquivo_nome] + list(extras)
     if not arquivos:
         return principal
     from fpdf import FPDF
@@ -346,17 +386,16 @@ def _anexar_certificados(principal, certs):
     from erp.services.proposta import _txt
     w = PdfWriter()
     w.append(PdfReader(io.BytesIO(principal)))
-    for c in arquivos:
+    for titulo, mime, conteudo in arquivos:
         try:
-            if c.arquivo_mime == "application/pdf":
-                w.append(PdfReader(io.BytesIO(c.arquivo)))
+            if mime == "application/pdf":
+                w.append(PdfReader(io.BytesIO(conteudo)))
             else:
                 p = FPDF(format="A4")
                 p.add_page()
                 p.set_font("Helvetica", "B", 10)
-                p.cell(0, 6, _txt(f"Certificado: {c.produto.nome_tecnico} - corrida {c.corrida}"),
-                       new_x="LMARGIN", new_y="NEXT")
-                p.image(io.BytesIO(c.arquivo), x=10, y=20, w=190, h=260, keep_aspect_ratio=True)
+                p.cell(0, 6, _txt(titulo), new_x="LMARGIN", new_y="NEXT")
+                p.image(io.BytesIO(conteudo), x=10, y=20, w=190, h=260, keep_aspect_ratio=True)
                 w.append(PdfReader(io.BytesIO(bytes(p.output()))))
         except Exception:  # arquivo que não abre: fica só a linha na tabela
             continue
