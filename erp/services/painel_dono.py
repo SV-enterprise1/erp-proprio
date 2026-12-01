@@ -46,7 +46,7 @@ def montar(e=None, d=None):
     prev = previsao_caixa.calcular(e, d)
     r["caixa"] = {"saldo": prev["saldo_hoje"], "origem": prev["origem"], "menor": prev["menor"]["final"],
                   "menor_semana": prev["menor"]["de"], "aperto": prev["primeiro_ruim"]}
-    abertas = Lancamento.query.filter(Lancamento.pago_em.is_(None)).all()
+    abertas = Lancamento.query.filter(Lancamento.pago_em.is_(None)).options(db.selectinload(Lancamento.cliente)).all()
     vencidas = [l for l in abertas if l.tipo == "receber" and l.vencimento < d]
     devedores = {}
     for l in vencidas:

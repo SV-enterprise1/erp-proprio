@@ -47,13 +47,38 @@ def peso_os(o):
     return peso
 
 
+def _pesos(oss):
+    """Peso consumido de cada OS de uma vez (o mesmo de peso_os, em poucas consultas)."""
+    from erp.models import MovimentoEstoque, Produto, db
+    ids = [o.id for o in oss]
+    consumo = {}
+    for i in range(0, len(ids), 1000):
+        for os_id, pid, q in db.session.execute(
+                db.select(MovimentoEstoque.os_id, MovimentoEstoque.produto_id, -db.func.sum(MovimentoEstoque.quantidade))
+                .where(MovimentoEstoque.os_id.in_(ids[i:i + 1000]),
+                       MovimentoEstoque.tipo.in_(("retirada", "devolucao_os")))
+                .group_by(MovimentoEstoque.os_id, MovimentoEstoque.produto_id)):
+            consumo.setdefault(os_id, []).append((pid, Decimal(q or 0)))
+    pids = {pid for lista in consumo.values() for pid, _ in lista}
+    produtos = {p.id: p for p in Produto.query.filter(Produto.id.in_(pids)).all()} if pids else {}
+    pesos = {}
+    for o in oss:
+        peso = sum((k for k in (_kg({"p": produtos[pid], "consumo": q}) for pid, q in consumo.get(o.id, [])
+                                if q > 0 and pid in produtos) if k), ZERO)
+        pesos[o.id] = Decimal(o.peso_historico) if not peso and o.peso_historico else peso
+    return pesos
+
+
 def historico(limite=400):
     """OS encerradas de cliente, com peso e faturamento: base do preço por kg."""
-    from erp.services import margem
+    from erp.services import margem, orcamento
     linhas = []
-    for o in (OrdemServico.query.filter(OrdemServico.status == "encerrada", OrdemServico.interna.is_(False))
-              .order_by(OrdemServico.encerrada_em.desc()).limit(limite).all()):
-        peso = peso_os(o)
+    oss = orcamento.precarregar(OrdemServico.query.filter(OrdemServico.status == "encerrada",
+                                                          OrdemServico.interna.is_(False))
+                                .order_by(OrdemServico.encerrada_em.desc()).limit(limite).all())
+    pesos = _pesos(oss)
+    for o in oss:
+        peso = pesos[o.id]
         if peso < 1:
             continue
         m = margem.linha(o)

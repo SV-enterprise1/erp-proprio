@@ -3,7 +3,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from erp.models import Empresa, Lancamento, Venda, db
-from erp.util import CEM, CENTAVO, ZERO, data, data_br, hoje, mais_meses, numero
+from erp.util import CEM, CENTAVO, ZERO, data, hoje, mais_meses, numero
 
 CATEGORIAS = {"pagar": ["Compra de mercadoria", "Frete", "Aluguel", "Salários e pró-labore", "Impostos",
                         "Energia, água e internet", "Marketing", "Manutenção", "Tarifas bancárias", "Outros"],
@@ -134,10 +134,18 @@ def fluxo(de, ate):
 def dre(de, ate, empresa_id):
     """Resultado do período (regime de competência pelas vendas confirmadas; despesas pelo vencimento)."""
     emp = db.session.get(Empresa, empresa_id)
-    vendas = Venda.query.filter(Venda.status == "confirmada").all()
-    vendas = [v for v in vendas if de <= data_br(v.confirmada_em or v.criada_em) <= ate]
-    receita = sum((Decimal(v.total) for v in vendas), ZERO)
-    cmv = sum((Decimal(i.custo_unitario or 0) * Decimal(i.quantidade) for v in vendas for i in v.itens), ZERO)
+    # filtro e somas no banco (o dia é o de Brasília: UTC-3)
+    from datetime import datetime
+    from erp.models import VendaItem
+    quando = db.func.coalesce(Venda.confirmada_em, Venda.criada_em)
+    no_periodo = (Venda.status == "confirmada", quando >= datetime.combine(de, datetime.min.time()) + timedelta(hours=3),
+                  quando < datetime.combine(ate + timedelta(days=1), datetime.min.time()) + timedelta(hours=3))
+    qtd, receita = db.session.execute(db.select(db.func.count(Venda.id), db.func.coalesce(db.func.sum(Venda.total), 0))
+                                      .where(*no_periodo)).one()
+    receita = Decimal(receita)
+    cmv = Decimal(db.session.execute(
+        db.select(db.func.coalesce(db.func.sum(db.func.coalesce(VendaItem.custo_unitario, 0) * VendaItem.quantidade), 0))
+        .join(Venda, Venda.id == VendaItem.venda_id).where(*no_periodo)).scalar())
     impostos = receita * Decimal(emp.imposto_venda or 0) / CEM
     despesas = {}
     for l in Lancamento.query.filter(Lancamento.tipo == "pagar", Lancamento.vencimento >= de,
@@ -149,5 +157,5 @@ def dre(de, ate, empresa_id):
     return {"receita": receita.quantize(CENTAVO), "impostos": impostos.quantize(CENTAVO),
             "cmv": cmv.quantize(CENTAVO), "bruto": bruto.quantize(CENTAVO),
             "despesas": sorted(despesas.items(), key=lambda x: -x[1]), "total_despesas": total_desp,
-            "liquido": (bruto - total_desp).quantize(CENTAVO), "vendas": len(vendas),
-            "ticket": (receita / len(vendas)).quantize(CENTAVO) if vendas else ZERO}
+            "liquido": (bruto - total_desp).quantize(CENTAVO), "vendas": qtd,
+            "ticket": (receita / qtd).quantize(CENTAVO) if qtd else ZERO}

@@ -74,7 +74,8 @@ def calcular(e=None, d=None, vencidas=True, a_faturar=True, propostas=False):
                                  "data": data, "link": link})
 
     # parcelas em aberto
-    for l in Lancamento.query.filter(Lancamento.pago_em.is_(None), Lancamento.vencimento <= fim).all():
+    for l in (Lancamento.query.filter(Lancamento.pago_em.is_(None), Lancamento.vencimento <= fim)
+              .options(db.selectinload(Lancamento.cliente), db.selectinload(Lancamento.fornecedor)).all()):
         nome = (l.cliente.nome if l.cliente else "") if l.tipo == "receber" else (l.fornecedor.nome if l.fornecedor else "")
         rotulo = " · ".join(x for x in (l.descricao, nome) if x)
         if l.tipo == "receber":
@@ -89,8 +90,9 @@ def calcular(e=None, d=None, vencidas=True, a_faturar=True, propostas=False):
                 l.valor, "pagar", "/financeiro/?tipo=pagar")
     # OS em andamento ainda não faturadas
     if a_faturar:
-        for o in OrdemServico.query.filter(OrdemServico.status == "aberta", OrdemServico.interna.is_(False),
-                                           OrdemServico.valor_venda.isnot(None)).all():
+        for o in (OrdemServico.query.filter(OrdemServico.status == "aberta", OrdemServico.interna.is_(False),
+                                            OrdemServico.valor_venda.isnot(None))
+                  .options(db.selectinload(OrdemServico.faturas)).all()):
             falta = Decimal(o.valor_venda) - sum((Decimal(l.valor) for l in o.faturas), ZERO)
             if falta > 0:
                 quando = max(o.previsao or d + timedelta(days=30), d) + timedelta(days=30)
@@ -106,7 +108,8 @@ def calcular(e=None, d=None, vencidas=True, a_faturar=True, propostas=False):
                 por(d + timedelta(days=60), "entradas", f"Proposta OS {x['o'].numero} × {int(taxa * 100)}%",
                     Decimal(x["valor"]) * taxa, "proposta", f"/os/{x['o'].id}")
     # pedidos de compra enviados, ainda sem conta a pagar
-    for c in Compra.query.filter_by(status="enviada").all():
+    for c in (Compra.query.filter_by(status="enviada")
+              .options(db.selectinload(Compra.itens), db.selectinload(Compra.fornecedor)).all()):
         total = svc_compras.totais(c)["total"]
         base = c.prazo_confirmado or c.previsao or d + timedelta(days=7)
         for quando, valor in _parcelas(total, c.condicao, max(base, d)):

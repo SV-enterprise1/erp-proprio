@@ -199,6 +199,35 @@ def lancar_custo(o, f, autor=""):
 
 
 # ---------- cálculo ----------
+def precarregar(oss):
+    """Carrega de uma vez (poucas consultas) o que `calcular` precisa de muitas OS: orçamento, taxas, custos,
+    faturas e o custo do material retirado do estoque. Devolve a mesma lista, pronta para calcular em sequência."""
+    from sqlalchemy.orm import selectinload
+
+    from erp.models import MovimentoEstoque
+    oss = list(oss)
+    ids = [o.id for o in oss if o.id]
+    if not ids:
+        return oss
+    for i in range(0, len(ids), 1000):
+        parte = ids[i:i + 1000]
+        (OrdemServico.query.filter(OrdemServico.id.in_(parte))
+         .options(selectinload(OrdemServico.orcamento), selectinload(OrdemServico.taxas),
+                  selectinload(OrdemServico.custos), selectinload(OrdemServico.faturas),
+                  selectinload(OrdemServico.cliente)).all())
+        custo = db.func.sum(-MovimentoEstoque.quantidade * db.func.coalesce(MovimentoEstoque.custo_unitario, 0))
+        material = {}
+        for os_id, _pid, total in db.session.execute(
+                db.select(MovimentoEstoque.os_id, MovimentoEstoque.produto_id, custo)
+                .where(MovimentoEstoque.os_id.in_(parte), MovimentoEstoque.tipo.in_(("retirada", "devolucao_os")))
+                .group_by(MovimentoEstoque.os_id, MovimentoEstoque.produto_id)):
+            material[os_id] = material.get(os_id, ZERO) + Decimal(total or 0).quantize(CENTAVO)  # igual ao resumo_os
+        for o in oss:
+            if o.id in parte:
+                o.__dict__["_pre_material"] = material.get(o.id, ZERO)
+    return oss
+
+
 def _taxas(o, custo, venda):
     linhas = []
     for t in o.taxas:
@@ -216,7 +245,9 @@ def calcular(o):
     realizado = {g: ZERO for g in GRUPOS}
     for c in o.custos:
         realizado[c.grupo] += Decimal(c.quantidade) * Decimal(c.valor_unitario)
-    material_estoque = almox.resumo_os(o)["custo_consumo"]
+    material_estoque = o.__dict__.pop("_pre_material", None)
+    if material_estoque is None:
+        material_estoque = almox.resumo_os(o)["custo_consumo"]
     realizado["material"] += material_estoque
     orcado = {g: _q(v) for g, v in orcado.items()}
     realizado = {g: _q(v) for g, v in realizado.items()}

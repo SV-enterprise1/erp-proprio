@@ -93,9 +93,11 @@ def cancelar(o, lancamento, autor=""):
 def a_faturar():
     """OS encerradas com valor de venda e algo ainda por faturar (para os alertas do financeiro)."""
     lista = []
-    for o in (OrdemServico.query.filter(OrdemServico.status == "encerrada", OrdemServico.interna.is_(False),
-                                         OrdemServico.cliente_id.isnot(None))
-              .order_by(OrdemServico.encerrada_em).all()):
+    from erp.services import orcamento
+    for o in orcamento.precarregar(OrdemServico.query.filter(OrdemServico.status == "encerrada",
+                                                             OrdemServico.interna.is_(False),
+                                                             OrdemServico.cliente_id.isnot(None))
+                                   .order_by(OrdemServico.encerrada_em).all()):
         r = resumo(o)
         if r["a_faturar"]:
             lista.append({"os": o, "a_faturar": r["a_faturar"]})

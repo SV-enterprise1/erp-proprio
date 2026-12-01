@@ -45,7 +45,7 @@ def painel(de, ate, situacao="todas", cliente_id=None, so_estouro=False, interna
         q = q.filter(OrdemServico.cliente_id == cliente_id)
     if not internas:
         q = q.filter(OrdemServico.interna.is_(False))
-    linhas = [linha(o) for o in q.order_by(OrdemServico.numero).limit(1000).all()]
+    linhas = [linha(o) for o in orcamento.precarregar(q.order_by(OrdemServico.numero).limit(1000).all())]
     if so_estouro:
         linhas = [x for x in linhas if x["estouro"] is not None and x["estouro"] > 0]
     chave = {"margem": lambda x: (x["margem_real"] is None, x["margem_real"] or ZERO),

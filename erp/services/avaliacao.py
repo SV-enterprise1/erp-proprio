@@ -47,6 +47,7 @@ def painel(dias=365):
     de = hoje() - timedelta(days=dias)
     from datetime import datetime
     lista = (AvaliacaoCliente.query.filter(AvaliacaoCliente.criado_em >= datetime.combine(de, datetime.min.time()))
+             .options(db.joinedload(AvaliacaoCliente.os).joinedload(OrdemServico.cliente))
              .order_by(AvaliacaoCliente.criado_em.desc()).all())
     n = len(lista)
     prom = sum(1 for a in lista if a.nota >= 9)

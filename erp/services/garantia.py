@@ -100,8 +100,9 @@ def oportunidades(d=None, dias=60):
     """Obras com aniversário ou fim de garantia nos próximos `dias`: hora de oferecer manutenção."""
     d = d or hoje()
     saida = []
-    for o in OrdemServico.query.filter(OrdemServico.interna.is_(False), OrdemServico.cliente_id.isnot(None),
-                                       db.or_(OrdemServico.entrega_em.isnot(None), OrdemServico.status == "encerrada")).all():
+    for o in (OrdemServico.query.filter(OrdemServico.interna.is_(False), OrdemServico.cliente_id.isnot(None),
+                                        db.or_(OrdemServico.entrega_em.isnot(None), OrdemServico.status == "encerrada"))
+              .options(db.selectinload(OrdemServico.cliente)).all()):
         ent = entregue_em(o)
         if not ent:
             continue
