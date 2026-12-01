@@ -45,8 +45,8 @@ def montar(u, d=None):
             {"texto": f"{abertas_semana} OS aberta(s) e {len(encerradas)} encerrada(s) na semana passada"},
             {"texto": f"{Decimal(horas or 0).normalize():f} h apontadas na semana passada", "link": "/apontar"}]}
         if u.pode("os") or u.pode("financeiro"):
-            from erp.services import margem
-            linhas = [margem.linha(o) for o in encerradas]
+            from erp.services import margem, orcamento
+            linhas = [margem.linha(o) for o in orcamento.precarregar(encerradas)]
             receita = sum((x["receita"] for x in linhas), ZERO)
             resultado = sum((x["resultado_real"] for x in linhas), ZERO)
             if linhas:

@@ -28,7 +28,7 @@ def _utc(d):
     return datetime.combine(d, datetime.min.time()) + timedelta(hours=3)
 
 
-def mes(inicio, empresa):
+def mes(inicio, empresa, oss=None):
     """Uma coluna do DRE (o mês que começa em `inicio`)."""
     from erp.services import financeiro, orcamento
     fim = _fim(inicio)
@@ -36,9 +36,9 @@ def mes(inicio, empresa):
     c = {"inicio": inicio, "rotulo": f"{MESES[inicio.month - 1]}/{inicio.year % 100:02d}", "os": 0,
          "receita_os": ZERO, "receita_vendas": ZERO, "outras_receitas": ZERO, "impostos": ZERO,
          "material": ZERO, "terceiros": ZERO, "cmv": ZERO, "despesas": {}}
-    for o in OrdemServico.query.filter(OrdemServico.status == "encerrada", OrdemServico.interna.is_(False),
-                                       OrdemServico.encerrada_em >= _utc(inicio),
-                                       OrdemServico.encerrada_em < _utc(fim + timedelta(days=1))).all():
+    if oss is None:  # sem as OS já carregadas em lote (o calcular carrega todas do período de uma vez)
+        oss = orcamento.precarregar(_encerradas(inicio, fim))
+    for o in oss:
         r = orcamento.calcular(o)
         real = r["realizado"]
         c["os"] += 1
@@ -73,11 +73,24 @@ def mes(inicio, empresa):
     return c
 
 
+def _encerradas(de, ate):
+    return OrdemServico.query.filter(OrdemServico.status == "encerrada", OrdemServico.interna.is_(False),
+                                     OrdemServico.encerrada_em >= _utc(de),
+                                     OrdemServico.encerrada_em < _utc(ate + timedelta(days=1))).all()
+
+
 def calcular(meses=12, ate=None, empresa_id=None):
+    from erp.services import orcamento
     from erp.tenant import empresa_atual_id
     e = db.session.get(Empresa, empresa_id or empresa_atual_id())
     ate = ate or hoje()
-    colunas = [mes(_mes_anterior(ate.replace(day=1), n), e) for n in range(meses - 1, -1, -1)]
+    inicios = [_mes_anterior(ate.replace(day=1), n) for n in range(meses - 1, -1, -1)]
+    por_mes = {i: [] for i in inicios}
+    for o in orcamento.precarregar(_encerradas(inicios[0], _fim(inicios[-1]))):
+        d = (o.encerrada_em - timedelta(hours=3)).date().replace(day=1)
+        if d in por_mes:
+            por_mes[d].append(o)
+    colunas = [mes(i, e, por_mes[i]) for i in inicios]
     categorias = sorted({k for c in colunas for k in c["despesas"]},
                         key=lambda k: -sum((c["despesas"].get(k, ZERO) for c in colunas), ZERO))
     fechados = colunas[:-1] or colunas  # o mês corrente ainda está andando

@@ -32,20 +32,20 @@ def producao():
 
 def resultado_os():
     """Faturado no mês, margem real das OS encerradas no mês, a faturar e OS abertas com custo estourado."""
-    from erp.services import faturamento, margem
+    from erp.services import faturamento, margem, orcamento
     d = hoje()
     inicio = _inicio_mes(d)
     faturado_mes = Decimal(db.session.query(db.func.coalesce(db.func.sum(Lancamento.valor), 0))
                            .filter(Lancamento.os_id.isnot(None), Lancamento.criado_em >= _utc(inicio)).scalar() or 0)
     encerradas = (OrdemServico.query.filter(OrdemServico.status == "encerrada", OrdemServico.interna.is_(False),
                                             OrdemServico.encerrada_em >= _utc(inicio)).all())
-    linhas = [margem.linha(o) for o in encerradas]
+    linhas = [margem.linha(o) for o in orcamento.precarregar(encerradas)]
     receita = sum((x["receita"] for x in linhas), ZERO)
     resultado = sum((x["resultado_real"] for x in linhas), ZERO)
     a_faturar = faturamento.a_faturar()
     abertas = OrdemServico.query.filter(OrdemServico.status == "aberta", OrdemServico.interna.is_(False),
                                         OrdemServico.orcamento.any()).all()
-    estouradas = [x for x in (margem.linha(o) for o in abertas) if x["estouro"] is not None and x["estouro"] > 0]
+    estouradas = [x for x in (margem.linha(o) for o in orcamento.precarregar(abertas)) if x["estouro"] is not None and x["estouro"] > 0]
     return {"faturado_mes": faturado_mes, "encerradas": len(linhas), "receita_encerradas": receita,
             "resultado_encerradas": resultado,
             "margem_encerradas": (resultado * CEM / receita).quantize(CENTAVO) if receita else None,
