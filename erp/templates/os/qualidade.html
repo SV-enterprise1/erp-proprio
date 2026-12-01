@@ -75,6 +75,33 @@
 </div>
 </div>
 
+<div class="card" id="soldas"><h2>Soldagem <small class="mute">· quem soldou cada junta, entra no data book</small></h2>
+  {% if soldas %}<div class="tabela"><table><thead><tr><th>Data</th><th>Junta / peça</th><th>Soldador</th><th>Processo · EPS</th><th>RQS</th><th></th></tr></thead><tbody>
+  {% for s in soldas %}<tr><td>{{ s.data|dt }}</td><td>{{ s.junta }}{% if s.obs %}<br><small class="mute">{{ s.obs }}</small>{% endif %}</td>
+    <td>{{ s.colaborador.nome }}{% if s.colaborador.sinete %} <small class="mute">({{ s.colaborador.sinete }})</small>{% endif %}</td>
+    <td>{{ s.processo }}{% if s.procedimento %} · {{ s.procedimento.codigo }}{% endif %}</td><td>{{ s.qualificacao.numero if s.qualificacao and s.qualificacao.numero else '—' }}</td>
+    <td>{% if g.usuario.pode('os') %}<form method="post" class="inline">{{ csrf() }}<input type="hidden" name="acao" value="excluir_solda"><input type="hidden" name="solda" value="{{ s.id }}"><button class="btn sec peq" data-confirma="Apagar este registro de solda?">Apagar</button></form>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="mute">Nenhuma solda registrada.</p>{% endif %}
+  {% if g.usuario.pode('os') %}
+  {% if soldadores %}
+  <form method="post" class="mt">{{ csrf() }}<input type="hidden" name="acao" value="solda">
+    <div class="grade g3">
+      <label class="bloco">Junta / peça <input name="junta" required maxlength="200" placeholder="ex.: J-01, viga V3, base da coluna C2"></label>
+      <label class="bloco">Soldador <select name="soldador" required>{% for l in soldadores %}<option value="{{ l.c.id }}">{{ l.c.nome }}{% if l.c.sinete %} ({{ l.c.sinete }}){% endif %} · {{ l.processos|join(', ') }}</option>{% endfor %}</select></label>
+      <label class="bloco">Data <input name="data_solda" type="date" value="{{ hoje.isoformat() }}"></label>
+    </div>
+    <div class="grade g3">
+      <label class="bloco">Processo <select name="processo"><option value="">(o da EPS)</option>{% for k, v in processos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label class="bloco">EPS <select name="procedimento"><option value="">(sem EPS)</option>{% for x in eps %}<option value="{{ x.id }}">{{ x.codigo }} · {{ x.processo }}</option>{% endfor %}</select></label>
+      <label class="bloco">Observação <input name="obs" maxlength="300"></label>
+    </div>
+    <button class="btn sec mt">Registrar solda</button>
+  </form>
+  {% else %}<p class="mute mt">Nenhum soldador com qualificação válida. Cadastre o RQS em <a href="{{ url_for('solda.inicio') }}">Soldagem</a>.</p>{% endif %}
+  {% endif %}
+</div>
+
 {% if g.usuario.pode("os") %}
 <details class="card"><summary>Modelo do checklist da empresa</summary>
   <form method="post" class="mt">{{ csrf() }}<input type="hidden" name="acao" value="modelo">

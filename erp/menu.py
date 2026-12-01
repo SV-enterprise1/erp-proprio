@@ -41,6 +41,8 @@ SECOES = [
             "orc.rapido", "⚖️", lambda u: u.pode("os") or u.pode("vendas")),
          _o("Cronograma", "Entregas por semana e carga da equipe", "almox.cronograma", "🗓️",
             lambda u: u.pode("os_ver"), contador="os_atrasadas"),
+         _o("Capacidade da oficina", "Horas da equipe × horas das OS: o que vai atrasar e o prazo de uma obra nova",
+            "solda.capacidade", "⚙️", lambda u: u.pode("os_ver")),
          _o("Margem por OS", "Orçado × realizado e resultado de cada OS", "orc.margem", "📊",
             lambda u: u.pode("os") or (u.pode("os_ver") and u.pode("financeiro"))),
          _o("Apontar horas", "Horas trabalhadas em cada OS", "apont.inicio", "⏱️",
@@ -57,6 +59,8 @@ SECOES = [
          _o("Segurança do trabalho", "EPI com assinatura e treinamentos (NR) com validade", "sst.inicio", "🦺",
             lambda u: u.pode("os") or u.pode("almoxarifado"), ("sst.inicio", "sst.colaborador"),
             contador="sst_pendencias"),
+         _o("Soldagem", "EPS e qualificação dos soldadores (RQS) com validade", "solda.inicio", "🔥",
+            lambda u: u.pode("os") or u.pode("os_ver") or u.pode("almoxarifado"), ("solda.inicio",)),
      ]},
     {"chave": "vendas", "nome": "Vendas", "icone": "💼", "desc": "Vendas, orçamentos, caixa e clientes",
      "opcoes": [
