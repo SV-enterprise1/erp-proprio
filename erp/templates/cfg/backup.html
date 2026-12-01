@@ -18,4 +18,13 @@
     <p class="mute mt">Usa os mesmos secrets das rotinas (ERP_URL e ROTINAS_TOKEN). Guarde de vez em quando uma cópia completa no seu computador ou Google Drive.</p>
   </div>
 </div>
+<div class="card" id="teste"><h2>Teste de restauração</h2>
+  <p>Todo mês, o GitHub pega a cópia guardada, restaura num banco separado e confere tabela por tabela se todos os registros voltaram e se nada ficou apontando para o vazio. Assim se sabe que a cópia funciona antes de precisar dela.</p>
+  {% if tc %}<p class="mt">{% if tc.ok %}<span class="tag verde">ok</span>{% else %}<span class="tag verm">com problema</span>{% endif %}
+    Último teste: <b>{{ tc.em|dt('%d/%m/%Y %H:%M') }}</b> ({{ tc.origem }}) · {{ tc.tabelas }} tabelas, {{ tc.registros }} registros</p>
+    {% if tc.problemas %}<ul class="resumo-lista mt">{% for p in tc.problemas %}<li class="alerta">{{ p }}</li>{% endfor %}</ul>{% endif %}
+  {% else %}<p class="mt"><span class="tag amarela">ainda não testada</span></p>{% endif %}
+  <form method="post" class="mt">{{ csrf() }}<button class="btn sec" name="acao" value="testar">Testar a restauração agora</button></form>
+  <p class="mute mt">O teste daqui usa os dados de agora; o mensal usa o arquivo guardado no GitHub. As senhas não vão na cópia: numa restauração de verdade, cada pessoa define uma senha nova.</p>
+</div>
 {% endblock %}

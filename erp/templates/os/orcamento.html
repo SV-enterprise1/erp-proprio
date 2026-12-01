@@ -112,7 +112,9 @@
   <label class="bloco">Escopo do fornecimento
     <textarea name="proposta_escopo" rows="6" maxlength="8000" placeholder="ex.: Fabricação e montagem de escada metálica com guarda-corpo, em perfis ASTM A36, pintura em esmalte sintético..." {{ dis }}>{{ o.proposta_escopo or '' }}</textarea></label>
   <div class="campos mt">
-    <label>Prazo de entrega <input name="proposta_prazo" value="{{ o.proposta_prazo or '' }}" maxlength="120" placeholder="ex.: 20 dias úteis após o aceite" {{ dis }}></label>
+    <label>Prazo de entrega <input name="proposta_prazo" value="{{ o.proposta_prazo or '' }}" maxlength="120" placeholder="ex.: 20 dias úteis após o aceite" {{ dis }}>
+      {% if prazo_cap %}<small class="mute">Pela <a href="{{ url_for('solda.capacidade') }}">capacidade da oficina</a>: <b>{{ prazo_cap.texto }}</b> ({{ prazo_cap.horas|qtd }} h depois das {{ prazo_cap.fila|qtd }} h na fila, pronta ~{{ prazo_cap.pronta|dt }}, + 5 dias úteis de material)
+        {% if edita and o.proposta_prazo != prazo_cap.texto %}<button class="btn sec peq" name="acao" value="prazo_capacidade">Usar este prazo</button>{% endif %}</small>{% endif %}</label>
     <label>Condições de pagamento <input name="proposta_pagamento" value="{{ o.proposta_pagamento or '' }}" maxlength="200" placeholder="ex.: 30% no aceite e 70% na entrega" {{ dis }}></label>
     <label>Validade (dias) <input name="proposta_validade" value="{{ o.proposta_validade or '' }}" size="5" placeholder="ex.: 15" {{ dis }}></label>
     <label>Garantia <input name="proposta_garantia" value="{{ o.proposta_garantia or '' }}" maxlength="200" placeholder="ex.: 12 meses contra defeitos de fabricação" {{ dis }}></label>

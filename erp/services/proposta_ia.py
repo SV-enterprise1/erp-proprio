@@ -34,6 +34,10 @@ def contexto(o):
         linhas.append(f"Local da obra: {o.local_obra}")
     if o.previsao:
         linhas.append(f"Previsão de entrega interna: {o.previsao:%d/%m/%Y}")
+    from erp.services import capacidade
+    pz = capacidade.prazo_proposta(o)
+    if pz:
+        linhas.append(f"Prazo realista pela capacidade da oficina (use este no prazo): {pz['texto']}")
     if o.observacoes:
         linhas.append(f"Observações da OS: {o.observacoes}")
     for v in VisitaTecnica.query.filter_by(os_id=o.id).order_by(VisitaTecnica.data).all():

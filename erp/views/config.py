@@ -223,16 +223,27 @@ def cobranca():
     return render_template("cfg/cobranca.html", e=e, asaas_ligado=asaas.ligado(e))
 
 
-@bp.get("/backup")
+@bp.route("/backup", methods=["GET", "POST"])
 @login_obrigatorio("config")
 def backup():
     from erp.services import backup as svc_backup
+    from erp.services import saude
+    if request.method == "POST" and request.form.get("acao") == "testar":
+        arquivo, _nome, _ = svc_backup.gerar(g.usuario.empresa_id)
+        with arquivo:
+            resultado = svc_backup.testar(arquivo)
+        r = saude.registrar_teste_copia(g.usuario.empresa_id, resultado, "manual")
+        if r["ok"]:
+            flash(f"Restauração testada: {r['tabelas']} tabelas e {r['registros']} registros voltaram completos.", "ok")
+        else:
+            flash("A cópia não restaurou completa: veja os problemas abaixo.", "erro")
+        return redirect(url_for("cfg.backup"))
     if request.args.get("baixar"):
         arquivo, nome, _ = svc_backup.gerar(g.usuario.empresa_id, arquivos=request.args.get("arquivos") == "1")
         from flask import send_file
         return send_file(arquivo, mimetype="application/zip", as_attachment=True, download_name=nome)
     e = db.session.get(Empresa, g.usuario.empresa_id)
-    return render_template("cfg/backup.html", e=e)
+    return render_template("cfg/backup.html", e=e, tc=saude.estado(f"teste_copia:{e.id}"))
 
 
 @bp.route("/saude", methods=["GET", "POST"])

@@ -155,6 +155,33 @@ def create_app(config=None):
         from erp.migracao import preparar_banco
         click.echo(preparar_banco())
 
+    @app.cli.command("testar-copia")
+    @click.argument("arquivo", type=click.Path(exists=True, dir_okay=False))
+    @click.option("--empresa", type=int, help="Empresa da cópia (para registrar o resultado no sistema)")
+    @click.option("--enviar", is_flag=True, help="Registra o resultado no sistema (ERP_URL e ROTINAS_TOKEN)")
+    def testar_copia(arquivo, empresa, enviar):
+        """Restaura a cópia num banco separado e confere se está completa (o GitHub roda todo mês)."""
+        import json
+        import sys
+        import urllib.request
+
+        from erp.services import backup
+        with open(arquivo, "rb") as f:
+            r = backup.testar(f)
+        click.echo(f"{arquivo}: {'OK' if r['ok'] else 'COM PROBLEMA'} · {r['tabelas']} tabela(s), "
+                   f"{r['registros']} registro(s)")
+        for p in r["problemas"]:
+            click.echo(f"  ERRO {p}")
+        if enviar and empresa:
+            url = (os.getenv("ERP_URL") or "").rstrip("/") + f"/rotinas/teste-copia/{empresa}"
+            pedido = urllib.request.Request(url, data=json.dumps(r).encode(), method="POST", headers={
+                "Content-Type": "application/json", "X-Rotinas-Token": os.getenv("ROTINAS_TOKEN", ""),
+                "User-Agent": "erp-proprio"})
+            with urllib.request.urlopen(pedido, timeout=120) as resp:
+                click.echo(f"  resultado registrado no sistema ({resp.status})")
+        if not r["ok"]:
+            sys.exit(1)
+
     @app.cli.command("criar-empresa")
     @click.option("--nome", prompt="Nome da empresa")
     @click.option("--email", prompt="E-mail do dono")

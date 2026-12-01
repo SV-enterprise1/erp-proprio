@@ -9,7 +9,9 @@
     <small class="mute">{{ ('em ' ~ (chk.em|dt('%d/%m %H:%M')) ~ ', ' ~ chk.total ~ ' telas') if chk else 'ainda não rodou' }}</small></div>
   <div class="kpi {{ 'alerta' if s.rotinas_atrasadas or (s.rotinas and not s.rotinas.ok) }}"><small>Rotinas de hora em hora</small>
     <b>{{ ('ok' if s.rotinas.ok else 'com erro') if s.rotinas else '—' }}</b><small class="mute">{{ ('última: ' ~ (s.rotinas.em|dt('%d/%m %H:%M'))) if s.rotinas else 'ainda não rodaram' }}</small></div>
-  <div class="kpi {{ 'alerta' if s.backup_atrasado }}"><small>Cópia de segurança</small><b>{{ s.backup_em|dt('%d/%m') if s.backup_em else '—' }}</b><small class="mute">{{ 'atrasada' if s.backup_atrasado else 'em dia' }}</small></div>
+  {% set tc = s.teste_copia %}
+  <div class="kpi {{ 'alerta' if s.backup_atrasado or (tc and not tc.ok) }}"><small>Cópia de segurança</small><b>{{ s.backup_em|dt('%d/%m') if s.backup_em else '—' }}</b><small class="mute">{{ 'atrasada' if s.backup_atrasado else 'em dia' }} ·
+    {% if not tc %}restauração nunca testada{% elif not tc.ok %}<a href="{{ url_for('cfg.backup') }}">restauração com problema</a>{% else %}restauração testada {{ tc.em|dt('%d/%m') }}{% if s.teste_copia_atrasado %} (atrasado){% endif %}{% endif %}</small></div>
 </div>
 
 <div class="grade g2">

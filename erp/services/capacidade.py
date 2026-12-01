@@ -65,7 +65,7 @@ def _dias_uteis(segunda, d):
     return [segunda + timedelta(days=i) for i in range(5) if segunda + timedelta(days=i) >= d]
 
 
-def montar(e=None, d=None, nova_horas=None):
+def montar(e=None, d=None, nova_horas=None, excluir=None):
     from erp.tenant import empresa_atual_id
     e = e or db.session.get(Empresa, empresa_atual_id())
     d = d or hoje()
@@ -84,7 +84,7 @@ def montar(e=None, d=None, nova_horas=None):
         semanas.append({"inicio": seg, "rotulo": _rotulo(seg), "dias": dias, "capacidade": cap, "carga": ZERO,
                         "ausencia": ausencias.get(seg, ZERO), "os": [], "atual": n == 0})
 
-    abertas = OrdemServico.query.filter_by(status="aberta").all()
+    abertas = [o for o in OrdemServico.query.filter_by(status="aberta").all() if o.id != excluir]
     ids = [o.id for o in abertas]
     orcadas, feitas = _horas(OSOrcamentoItem, ids), _horas(OSCusto, ids)
     fila, sem_horas = [], []
@@ -166,6 +166,33 @@ def montar(e=None, d=None, nova_horas=None):
             "livre_em": next((s["inicio"] for s in semanas if s["capacidade"] - s["carga"] >= s["capacidade"] / 2
                               and s["capacidade"] > 0), None),
             "nova": nova, "hoje": d}
+
+
+FOLGA_MATERIAL = 5  # dias úteis para comprar e receber o material depois do aceite
+
+
+def _dias_uteis_entre(de, ate):
+    return sum(1 for i in range(1, (ate - de).days + 1) if (de + timedelta(days=i)).weekday() < 5)
+
+
+def prazo_proposta(o, e=None, d=None):
+    """Prazo de entrega realista para a proposta da OS: as horas de mão de obra orçadas (menos as já feitas) entram
+    no fim da fila da oficina, mais a folga do material. Devolve None (sem horas ou sem equipe) ou
+    {"horas", "pronta", "dias_uteis", "texto"}."""
+    d = d or hoje()
+    orc = _horas(OSOrcamentoItem, [o.id]).get(o.id, ZERO)
+    feitas = _horas(OSCusto, [o.id]).get(o.id, ZERO)
+    faltam = orc - feitas
+    if faltam <= 0:
+        return None
+    r = montar(e, d, nova_horas=faltam, excluir=o.id)
+    if r["sem_equipe"] or not r["nova"] or not r["nova"]["fim_fila"]:
+        return None
+    pronta = r["nova"]["fim_fila"]
+    dias = _dias_uteis_entre(d, pronta) + FOLGA_MATERIAL
+    dias = -(-dias // 5) * 5  # arredonda para cima, de 5 em 5 (uma semana)
+    return {"horas": faltam, "pronta": pronta, "dias_uteis": dias, "fila": r["carga_total"],
+            "texto": f"{dias} dias úteis após o aceite"}
 
 
 def horas_por_kg(limite=200):
