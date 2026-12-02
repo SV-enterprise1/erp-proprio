@@ -126,7 +126,9 @@ AJUDA = {
     "soldagem": ["Cadastre as EPS (procedimentos) e o RQS de cada soldador, com o certificado.",
                  "A qualificação vale enquanto o soldador usa o processo: cada solda registrada na OS renova os 6 meses.",
                  "Na OS, em Qualidade, registre quem soldou cada junta: só aparece quem está qualificado.",
-                 "O data book lista as soldas, os soldadores e anexa os certificados e as EPS."],
+                 "O data book lista as soldas, os soldadores e anexa os certificados e as EPS.",
+                 "Consumíveis: marque o eletrodo/arame do estoque; os lotes são os certificados do material. Eletrodo "
+                 "básico só fica liberado com a secagem registrada na estufa."],
     "dono": ["O mês contra a meta, margem, resultado, caixa, quem deve e o que precisa de atenção.",
              "Cada número leva à tela com o detalhe. As metas ficam no fim da página."],
     "qualidade": ["Comece o checklist e marque cada item: conforme, não conforme (com descrição) ou não se aplica.",

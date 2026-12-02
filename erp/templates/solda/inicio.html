@@ -58,6 +58,68 @@
 <div class="card"><p class="mute">Nenhum soldador qualificado ainda. Registre o RQS de cada soldador acima: depois, na OS (Qualidade), registre quem soldou cada junta.</p></div>
 {% endfor %}
 
+<div class="card" id="estufa"><h2>Registro da estufa</h2>
+  <p class="mute mb">Eletrodo básico e fluxo só ficam liberados para soldar com uma secagem dentro da faixa registrada aqui. A secagem vale pelos dias configurados no consumível (enquanto ele fica na estufa de manutenção).</p>
+  {% if registra_estufa and consumiveis|selectattr('ativo')|list %}
+  <form method="post">{{ csrf() }}<input type="hidden" name="acao" value="estufa">
+    <div class="grade g3">
+      <label class="bloco">Consumível <select name="consumivel" required>{% for c in consumiveis if c.ativo %}<option value="{{ c.id }}">{{ c.produto.nome }}{% if c.classe %} ({{ c.classe }}){% endif %}</option>{% endfor %}</select></label>
+      <label class="bloco">Lote <select name="lote"><option value="">(sem lote)</option>{% for cid, ls in lotes.items() %}{% for l in ls %}<option value="{{ l.id }}">{{ l.produto.nome }} · lote {{ l.corrida }}</option>{% endfor %}{% endfor %}</select></label>
+      <label class="bloco">Registro <select name="tipo"><option value="secagem">Secagem</option><option value="manutencao">Conferência da estufa de manutenção</option></select></label>
+    </div>
+    <div class="grade g3">
+      <label class="bloco">Data e hora <input type="datetime-local" name="quando" value="{{ agora_br }}"></label>
+      <label class="bloco">Temperatura (°C) <input name="temperatura" inputmode="numeric" required></label>
+      <label class="bloco">Tempo (horas) <input name="horas" inputmode="decimal" placeholder="na secagem"></label>
+    </div>
+    <div class="grade g3">
+      <label class="bloco">Estufa <input name="estufa" maxlength="60" placeholder="ex.: Estufa 1"></label>
+      <label class="bloco">Responsável <input name="responsavel" maxlength="120" value="{{ g.usuario.nome }}"></label>
+      <label class="bloco">Observação <input name="obs" maxlength="300"></label>
+    </div>
+    <button class="btn mt">Registrar</button>
+  </form>
+  {% elif registra_estufa %}<p class="mute">Cadastre primeiro os consumíveis (abaixo).</p>{% endif %}
+  {% if estufa %}<div class="tabela mt"><table><thead><tr><th>Quando</th><th>Consumível · lote</th><th>Registro</th><th>Temperatura</th><th>Tempo</th><th>Estufa · responsável</th></tr></thead><tbody>
+  {% for r in estufa %}<tr class="{{ 'linha-alerta' if not r.dentro_faixa }}"><td>{{ r.quando|dt('%d/%m/%Y %H:%M') }}</td>
+    <td>{{ r.consumivel.produto.nome }}{% if r.lote %} · lote {{ r.lote.corrida }}{% endif %}</td>
+    <td>{{ 'Secagem' if r.tipo == 'secagem' else 'Manutenção' }}{% if not r.dentro_faixa %} <span class="tag verm">fora da faixa</span>{% endif %}</td>
+    <td>{{ r.temperatura }} °C</td><td>{{ (r.horas|qtd ~ ' h') if r.horas else '' }}</td><td>{{ r.estufa }}{% if r.responsavel %} · {{ r.responsavel }}{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>{% endif %}
+</div>
+
+<div class="card" id="consumiveis"><h2>Consumíveis de solda</h2>
+  <div class="tabela"><table><thead><tr><th>Material</th><th>Tipo · classe</th><th>Processo</th><th>Secagem</th><th>Lotes</th><th></th></tr></thead><tbody>
+  {% for c in consumiveis %}<tr class="{{ 'mute' if not c.ativo }}"><td>{{ c.produto.nome }}</td><td>{{ tipos_consumivel[c.tipo] }}{% if c.classe %} · {{ c.classe }}{% endif %}</td>
+    <td>{{ c.processo or 'qualquer' }}</td><td>{{ faixa(c) }}</td><td>{{ (lotes.get(c.id) or [])|length }}</td>
+    <td>{% if edita %}<form method="post" class="inline">{{ csrf() }}<input type="hidden" name="acao" value="consumivel_ativo"><input type="hidden" name="id" value="{{ c.id }}"><button class="btn sec peq">{{ 'Reativar' if not c.ativo else 'Desativar' }}</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="mute">Nenhum consumível cadastrado.</td></tr>{% endfor %}
+  </tbody></table></div>
+  <p class="mute mt">Os lotes são os certificados cadastrados em <a href="{{ url_for('rastreio.lista') }}">Estoque → Certificados</a> para o material (o número do lote vai no campo corrida).</p>
+  {% if edita %}
+  <form method="post" class="mt">{{ csrf() }}<input type="hidden" name="acao" value="consumivel">
+    <h3>Marcar material como consumível</h3>
+    <div class="grade g3">
+      <label class="bloco">Material do estoque <select name="produto" required><option value="">Escolha…</option>{% for p in produtos %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}</select></label>
+      <label class="bloco">Tipo <select name="tipo">{% for k, v in tipos_consumivel.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label class="bloco">Classe <input name="classe" maxlength="40" placeholder="ex.: AWS E7018"></label>
+    </div>
+    <div class="grade g3">
+      <label class="bloco">Processo <select name="processo"><option value="">Qualquer</option>{% for k, v in processos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label class="bloco"><input type="checkbox" name="secagem" value="1"> Exige secagem na estufa</label>
+      <label class="bloco">Secagem vale (dias) <input name="validade_dias" type="number" min="1" value="7"></label>
+    </div>
+    <div class="grade g3">
+      <label class="bloco">Secagem mínima (°C) <input name="secagem_min" inputmode="numeric" placeholder="ex.: 300"></label>
+      <label class="bloco">Secagem máxima (°C) <input name="secagem_max" inputmode="numeric" placeholder="ex.: 400"></label>
+      <label class="bloco">Tempo mínimo (h) <input name="secagem_horas" inputmode="decimal" placeholder="ex.: 1"></label>
+    </div>
+    <p class="mute mt">Valores comuns (confira sempre a embalagem do fabricante): {% for k, v in sugestoes.items() %}{{ k }}: {{ v }}{{ '; ' if not loop.last }}{% endfor %}.</p>
+    <button class="btn mt">Salvar consumível</button>
+  </form>
+  {% endif %}
+</div>
+
 <div class="card" id="eps"><h2>Procedimentos (EPS)</h2>
   <div class="tabela"><table><thead><tr><th>Código</th><th>Processo</th><th>Norma</th><th>Material</th><th>Posições · espessura</th><th>Consumível</th><th></th></tr></thead><tbody>
   {% for x in eps %}<tr class="{{ 'mute' if not x.ativo }}"><td>{{ x.codigo }}{% if x.arquivo_nome %} · <a href="{{ url_for('solda.eps_documento', eid=x.id) }}" target="_blank" rel="noopener">documento</a>{% endif %}</td><td>{{ x.processo }}</td><td>{{ x.norma }}</td><td>{{ x.material }}</td>

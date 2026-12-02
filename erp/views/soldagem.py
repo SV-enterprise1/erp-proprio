@@ -1,15 +1,17 @@
 """Soldagem: EPS, qualificação dos soldadores (RQS) com validade, e a capacidade da oficina."""
+from datetime import datetime, timedelta
 from decimal import Decimal
 from urllib.parse import quote
 
 from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, url_for
 
-from erp.models import Colaborador, Empresa, ProcedimentoSolda, QualificacaoSoldador, db
+from erp.models import (Colaborador, ConsumivelSolda, Empresa, ProcedimentoSolda, Produto, QualificacaoSoldador,
+                        agora_utc, db)
 from erp.seguranca import login_obrigatorio
 from erp.services import capacidade as svc_cap
 from erp.services import soldagem as svc
 from erp.util import MILESIMO, data, numero
-from erp.views import achar
+from erp.views import achar, autor
 
 bp = Blueprint("solda", __name__)
 
@@ -38,9 +40,10 @@ def _documento(obj):
 def inicio():
     _pode_ver()
     if request.method == "POST":
-        if not g.usuario.pode("os"):
-            abort(403)
         f, acao = request.form, request.form.get("acao")
+        # o registro da estufa é do almoxarifado também; o resto (EPS, RQS, consumíveis) só de quem cuida das OS
+        if not (g.usuario.pode("os") or (acao == "estufa" and g.usuario.pode("almoxarifado"))):
+            abort(403)
         ancora = ""
         try:
             if acao == "eps":
@@ -62,6 +65,24 @@ def inicio():
                 q = achar(QualificacaoSoldador, f.get("qualificacao", type=int) or 0)
                 q.ativa = not q.ativa
                 ancora = f"#s{q.colaborador_id}"
+            elif acao == "consumivel":
+                c = achar(ConsumivelSolda, f.get("id", type=int)) if f.get("id") else None
+                c = svc.salvar_consumivel(f, c)
+                flash(f"{c.produto.nome} salvo como consumível de solda.", "ok")
+                ancora = "#consumiveis"
+            elif acao == "consumivel_ativo":
+                c = achar(ConsumivelSolda, f.get("id", type=int) or 0)
+                c.ativo = not c.ativo
+                ancora = "#consumiveis"
+            elif acao == "estufa":
+                quando = None
+                if (f.get("quando") or "").strip():
+                    quando = datetime.fromisoformat(f["quando"]) + timedelta(hours=3)  # Brasília → UTC
+                r = svc.registrar_estufa(f, quando, autor())
+                flash("Registro da estufa salvo." if r.dentro_faixa else
+                      f"Registro salvo, mas FORA da faixa ({svc.faixa(r.consumivel)}): este lote não fica liberado.",
+                      "ok" if r.dentro_faixa else "erro")
+                ancora = "#estufa"
             elif acao == "sinete":
                 c = achar(Colaborador, f.get("colaborador", type=int) or 0)
                 c.sinete = " ".join((f.get("sinete") or "").split())[:20]
@@ -75,7 +96,14 @@ def inicio():
                            eps=ProcedimentoSolda.query.order_by(ProcedimentoSolda.ativo.desc(),
                                                                 ProcedimentoSolda.codigo).all(),
                            colaboradores=Colaborador.query.filter_by(ativo=True).order_by(Colaborador.nome).all(),
-                           processos=svc.PROCESSOS, normas=svc.NORMAS, edita=g.usuario.pode("os"))
+                           processos=svc.PROCESSOS, normas=svc.NORMAS, edita=g.usuario.pode("os"),
+                           consumiveis=svc.consumiveis(ativos=False), tipos_consumivel=svc.TIPOS_CONSUMIVEL,
+                           sugestoes=svc.SUGESTOES, estufa=svc.estufa_recente(), faixa=svc.faixa,
+                           lotes={c.id: svc.lotes(c) for c in svc.consumiveis()},
+                           produtos=Produto.query.filter(Produto.ativo.is_(True)).order_by(Produto.nome).limit(2000).all()
+                           if g.usuario.pode("os") else [],
+                           registra_estufa=g.usuario.pode("os") or g.usuario.pode("almoxarifado"),
+                           agora_br=(agora_utc() - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M"))
 
 
 @bp.get("/soldagem/eps/<int:eid>/documento")
