@@ -232,6 +232,9 @@ def _pedir(c, metodo, caminho, base=None, **kw):
 def emitir(c, os_=None, cliente=None, valor=None, descricao="", ctribnac="", aliquota=None, iss_retido=False,
            local_prestacao="", competencia=None, autor=""):
     """Gera a DPS, manda e grava a NotaServico (autorizada ou rejeitada, com a mensagem)."""
+    from erp.services import treino
+    if treino.em_treino():
+        raise ErroNFSe(treino.SEM_NOTA)
     falta = faltando(c)
     if falta:
         raise ErroNFSe("Complete a configuração da NFS-e: " + ", ".join(falta) + ".")

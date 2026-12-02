@@ -69,7 +69,8 @@ class Empresa(db.Model):
     garantia_meses = db.Column(db.Integer, default=12)  # garantia padrão das obras
     horas_pessoa_semana = db.Column(db.Numeric(5, 1))
     contador_email = db.Column(db.String(160), default="")  # recebe o pacote do mês no dia 1
-    contador_enviar = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())  # horas produtivas por pessoa na semana (vazio = 40)
+    contador_enviar = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
+    treino_de = db.Column(db.Integer, db.ForeignKey("empresa.id", ondelete="CASCADE"), index=True)  # empresa de treino  # horas produtivas por pessoa na semana (vazio = 40)
     tv_token = db.Column(db.String(48), unique=True)  # link do painel da oficina (TV), sem login
     criada_em = db.Column(db.DateTime, default=agora_utc)
 

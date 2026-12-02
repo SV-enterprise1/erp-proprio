@@ -56,85 +56,91 @@ def carregar():
             u = Usuario(nome=nome, email=email, papel=papel)
             u.definir_senha("demo12345")
             db.session.add(u)
-        usina = Fornecedor(nome="Aços Exemplo (usina)", documento="11222333000181", uf="SP", frete_pct=Decimal(2))
-        revenda = Fornecedor(nome="Revenda de Aço Local", documento="44555666000172", uf="SP", frete_pct=Decimal(0))
-        abrasivos = Fornecedor(nome="Abrasivos & Solda Ltda", documento="77888999000105", uf="SP")
-        db.session.add_all([usina, revenda, abrasivos])
-        clientes = [Cliente(nome="Construtora Horizonte", documento="12345678000190", uf="SP"),
-                    Cliente(nome="Agro Silos do Vale", documento="98765432000110", uf="MG"),
-                    Cliente(nome="Indústria Plástica Norte", documento="11444777000161", uf="SP")]
-        db.session.add_all(clientes)
-        db.session.flush()
-        from werkzeug.datastructures import MultiDict
-        from erp.services import fiscal
-        fiscal.ler_config(fiscal.config(), MultiDict({
-            "razao_social": "Metalurgica Demo Ltda", "cnpj": "11444777000161", "ie": "110042490114", "crt": "1",
-            "logradouro": "Rua das Indústrias", "numero": "100", "bairro": "Distrito Industrial",
-            "municipio": "São Paulo", "cod_municipio": "3550308", "uf": "SP", "cep": "01001000", "ambiente": "2",
-            "serie": "1", "proximo_1": "1", "proximo_2": "1"}))
-        prods = []
-        for (nome, tec, un, tipo, fmt, comp, larg, peso, custo, ncm, troca, minimo) in MATERIAIS:
-            p = Produto(nome=nome, descricao_tecnica=tec.upper(), unidade=un, tipo=tipo, formato=fmt,
-                        comprimento_padrao=Decimal(comp) if comp else None,
-                        largura_padrao=Decimal(larg) if larg else None,
-                        peso_unitario=Decimal(peso) if peso else None, exige_troca=troca, ncm=ncm, estoque=0,
-                        estoque_minimo=minimo, preco=(Decimal(custo) * Decimal("1.6")).quantize(Decimal("0.01")),
-                        norma="ASTM A36" if "A36" in tec else ("SAE 1020" if "1020" in tec else ""))
-            forn = abrasivos if tipo == "consumivel" else usina
-            p.custos.append(ProdutoFornecedor(fornecedor=forn, preco_compra=Decimal(custo), principal=True))
-            if tipo == "materia_prima":
-                p.custos.append(ProdutoFornecedor(fornecedor=revenda, preco_compra=Decimal(custo) * Decimal("1.08")))
-            db.session.add(p)
-            prods.append(p)
-        db.session.flush()
-        autor = "Ana (dona)"
-        interna = almox.nova_os("Almoxarifado: reposição de estoque e consumíveis", autor, interna=True,
-                                responsavel="Marcos")
-        estrutura = almox.nova_os("Estrutura metálica do mezanino", autor, clientes[0].id, "Glauso",
-                                  previsao=hoje() + timedelta(days=20))
-        portao = almox.nova_os("Portão basculante 4 x 2,5 m", autor, clientes[1].id, "Glauso",
-                               previsao=hoje() + timedelta(days=8))
-        # compras recebidas: aço para a OS da estrutura, consumíveis para a OS interna
-        c1 = compras.nova(usina, [(p, {"M": 60, "M2": Decimal("7.2")}[p.unidade]) for p in prods
-                                  if p.tipo == "materia_prima"], autor, os=estrutura)
-        c1.condicao = "28/56"
-        compras.receber(c1, {"nota": "8821"}, autor)
-        c2 = compras.nova(abrasivos, [(p, 40) for p in prods if p.tipo == "consumivel"], autor, os=interna)
-        compras.receber(c2, {"nota": "3310"}, autor)
-        cant, chapa, tubo, disco = prods[0], prods[5], prods[3], prods[7]
-        almox.retirar(estrutura, cant, Decimal("14.5"), "João (soldador)", "Marcos (almoxarife)",
-                      sobra={"comprimento": Decimal("3.5"), "localizacao": "Rack A"})
-        almox.retirar(estrutura, chapa, Decimal("1.8"), "João (soldador)", "Marcos (almoxarife)",
-                      sobra={"comprimento": Decimal("1.5"), "largura": Decimal("1.2"), "localizacao": "Chapas 2"})
-        almox.retirar(estrutura, disco, 3, "Pedro (montador)", "Marcos (almoxarife)", gasto_devolvido=3)
-        almox.retirar(portao, tubo, 18, "Pedro (montador)", "Marcos (almoxarife)")
-        almox.registrar(estrutura, "anotacao", "Base soldada e conferida; falta pintura.", "Glauso (supervisor)")
-        # faturamento das OS a prazo, e títulos antigos para sanear
-        for cli, valor in ((clientes[0], "18500"), (clientes[1], "7400"), (clientes[2], "4200")):
-            servico = Produto(nome=f"Serviço de caldeiraria ({cli.nome})", unidade="UN", tipo="mercadoria",
-                              preco=Decimal(valor), estoque=Decimal(1), ncm="73089010")
-            db.session.add(servico)
-            db.session.flush()
-            v = vendas.nova("pedido", dono, cli)
-            vendas.incluir(v, servico, 1)
-            vendas.confirmar(v, "boleto", "0" if cli is clientes[2] else "30/60", "demo")
-        d = hoje()
-        for desc, valor, venc in (("Fatura 1022 (sistema antigo)", "499000.00", d - timedelta(days=40)),
-                                  ("Fatura 0877 (sistema antigo)", "4200.00", d - timedelta(days=420)),
-                                  ("Fatura 0877 (sistema antigo)", "4200.00", d - timedelta(days=420))):
-            db.session.add(Lancamento(tipo="receber", descricao=desc, valor=Decimal(valor), vencimento=venc,
-                                      cliente=clientes[1], categoria="Serviço"))
-        for desc, cat, valor in (("Aluguel do galpão", "Aluguel", "6800"),
-                                 ("Energia elétrica", "Energia, água e internet", "2350")):
-            financeiro.criar({"tipo": "pagar", "descricao": desc, "categoria": cat, "valor": Decimal(valor),
-                              "vencimento": d}, repetir=3)
+        povoar(dono)
         db.session.commit()
-        exemplos(d)
+        exemplos(hoje())
     return ("Empresa de demonstração criada (Metalúrgica Demo). Senha de todos: demo12345\n"
             "  Dono: demo@erp.local · Supervisor: supervisor@erp.local · Almoxarife: almox@erp.local\n"
             "  Compras: compras@erp.local · Financeiro: financeiro@erp.local\n"
             "  Para testar a importação: pasta exemplos/ (nota XML de fornecedor e extrato OFX)")
 
+
+
+def povoar(dono):
+    """Os dados de exemplo (fornecedores, clientes, aço, OS, compras, saídas, faturas, contas) na empresa ativa.
+    Usado pela demonstração e pela empresa de treino."""
+    usina = Fornecedor(nome="Aços Exemplo (usina)", documento="11222333000181", uf="SP", frete_pct=Decimal(2))
+    revenda = Fornecedor(nome="Revenda de Aço Local", documento="44555666000172", uf="SP", frete_pct=Decimal(0))
+    abrasivos = Fornecedor(nome="Abrasivos & Solda Ltda", documento="77888999000105", uf="SP")
+    db.session.add_all([usina, revenda, abrasivos])
+    clientes = [Cliente(nome="Construtora Horizonte", documento="12345678000190", uf="SP"),
+                Cliente(nome="Agro Silos do Vale", documento="98765432000110", uf="MG"),
+                Cliente(nome="Indústria Plástica Norte", documento="11444777000161", uf="SP")]
+    db.session.add_all(clientes)
+    db.session.flush()
+    from werkzeug.datastructures import MultiDict
+    from erp.services import fiscal
+    fiscal.ler_config(fiscal.config(), MultiDict({
+        "razao_social": "Metalurgica Demo Ltda", "cnpj": "11444777000161", "ie": "110042490114", "crt": "1",
+        "logradouro": "Rua das Indústrias", "numero": "100", "bairro": "Distrito Industrial",
+        "municipio": "São Paulo", "cod_municipio": "3550308", "uf": "SP", "cep": "01001000", "ambiente": "2",
+        "serie": "1", "proximo_1": "1", "proximo_2": "1"}))
+    prods = []
+    for (nome, tec, un, tipo, fmt, comp, larg, peso, custo, ncm, troca, minimo) in MATERIAIS:
+        p = Produto(nome=nome, descricao_tecnica=tec.upper(), unidade=un, tipo=tipo, formato=fmt,
+                    comprimento_padrao=Decimal(comp) if comp else None,
+                    largura_padrao=Decimal(larg) if larg else None,
+                    peso_unitario=Decimal(peso) if peso else None, exige_troca=troca, ncm=ncm, estoque=0,
+                    estoque_minimo=minimo, preco=(Decimal(custo) * Decimal("1.6")).quantize(Decimal("0.01")),
+                    norma="ASTM A36" if "A36" in tec else ("SAE 1020" if "1020" in tec else ""))
+        forn = abrasivos if tipo == "consumivel" else usina
+        p.custos.append(ProdutoFornecedor(fornecedor=forn, preco_compra=Decimal(custo), principal=True))
+        if tipo == "materia_prima":
+            p.custos.append(ProdutoFornecedor(fornecedor=revenda, preco_compra=Decimal(custo) * Decimal("1.08")))
+        db.session.add(p)
+        prods.append(p)
+    db.session.flush()
+    autor = "Ana (dona)"
+    interna = almox.nova_os("Almoxarifado: reposição de estoque e consumíveis", autor, interna=True,
+                            responsavel="Marcos")
+    estrutura = almox.nova_os("Estrutura metálica do mezanino", autor, clientes[0].id, "Glauso",
+                              previsao=hoje() + timedelta(days=20))
+    portao = almox.nova_os("Portão basculante 4 x 2,5 m", autor, clientes[1].id, "Glauso",
+                           previsao=hoje() + timedelta(days=8))
+    # compras recebidas: aço para a OS da estrutura, consumíveis para a OS interna
+    c1 = compras.nova(usina, [(p, {"M": 60, "M2": Decimal("7.2")}[p.unidade]) for p in prods
+                              if p.tipo == "materia_prima"], autor, os=estrutura)
+    c1.condicao = "28/56"
+    compras.receber(c1, {"nota": "8821"}, autor)
+    c2 = compras.nova(abrasivos, [(p, 40) for p in prods if p.tipo == "consumivel"], autor, os=interna)
+    compras.receber(c2, {"nota": "3310"}, autor)
+    cant, chapa, tubo, disco = prods[0], prods[5], prods[3], prods[7]
+    almox.retirar(estrutura, cant, Decimal("14.5"), "João (soldador)", "Marcos (almoxarife)",
+                  sobra={"comprimento": Decimal("3.5"), "localizacao": "Rack A"})
+    almox.retirar(estrutura, chapa, Decimal("1.8"), "João (soldador)", "Marcos (almoxarife)",
+                  sobra={"comprimento": Decimal("1.5"), "largura": Decimal("1.2"), "localizacao": "Chapas 2"})
+    almox.retirar(estrutura, disco, 3, "Pedro (montador)", "Marcos (almoxarife)", gasto_devolvido=3)
+    almox.retirar(portao, tubo, 18, "Pedro (montador)", "Marcos (almoxarife)")
+    almox.registrar(estrutura, "anotacao", "Base soldada e conferida; falta pintura.", "Glauso (supervisor)")
+    # faturamento das OS a prazo, e títulos antigos para sanear
+    for cli, valor in ((clientes[0], "18500"), (clientes[1], "7400"), (clientes[2], "4200")):
+        servico = Produto(nome=f"Serviço de caldeiraria ({cli.nome})", unidade="UN", tipo="mercadoria",
+                          preco=Decimal(valor), estoque=Decimal(1), ncm="73089010")
+        db.session.add(servico)
+        db.session.flush()
+        v = vendas.nova("pedido", dono, cli)
+        vendas.incluir(v, servico, 1)
+        vendas.confirmar(v, "boleto", "0" if cli is clientes[2] else "30/60", "demo")
+    d = hoje()
+    for desc, valor, venc in (("Fatura 1022 (sistema antigo)", "499000.00", d - timedelta(days=40)),
+                              ("Fatura 0877 (sistema antigo)", "4200.00", d - timedelta(days=420)),
+                              ("Fatura 0877 (sistema antigo)", "4200.00", d - timedelta(days=420))):
+        db.session.add(Lancamento(tipo="receber", descricao=desc, valor=Decimal(valor), vencimento=venc,
+                                  cliente=clientes[1], categoria="Serviço"))
+    for desc, cat, valor in (("Aluguel do galpão", "Aluguel", "6800"),
+                             ("Energia elétrica", "Energia, água e internet", "2350")):
+        financeiro.criar({"tipo": "pagar", "descricao": desc, "categoria": cat, "valor": Decimal(valor),
+                          "vencimento": d}, repetir=3)
 
 def exemplos(d):
     """Grava em exemplos/ uma NF-e de fornecedor (com descrições diferentes do cadastro) e um extrato OFX."""

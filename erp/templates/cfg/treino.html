@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titulo %}Empresa de treino{% endblock %}
+{% block conteudo %}
+{{ ajuda('treino') }}
+{% if senha %}
+<div class="card"><h2>Acessos do treino</h2>
+  <p class="mb">Senha de todos: <b class="senha-treino">{{ senha }}</b></p>
+  <div class="tabela"><table><thead><tr><th>Função</th><th>E-mail para entrar</th></tr></thead><tbody>
+  {% for nome, email in acessos %}<tr><td>{{ nome }}</td><td>{{ email }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <p class="mute mt">Anote agora: a senha não fica guardada em lugar nenhum. Se perder, gere senhas novas.</p>
+</div>
+{% endif %}
+<div class="card"><h2>Para que serve</h2>
+  <p>Uma empresa de mentira, com aço, clientes, OS, compras e contas de exemplo, e um usuário por função. A equipe pratica abrir OS, apontar horas, dar saída de material e lançar contas sem mexer nos dados de verdade.</p>
+  <ul class="resumo-lista mt">
+    <li>Todas as telas do treino mostram uma faixa avisando que é treino.</li>
+    <li>Nota fiscal não é emitida, nenhum e-mail sai e o treino não entra na cópia de segurança.</li>
+    <li>Terminado o treino, apague: some tudo, e a sua empresa não é tocada.</li>
+  </ul>
+</div>
+{% if t %}
+<div class="card"><h2>{{ t.nome }}</h2>
+  <ul class="resumo-lista">{% for u in usuarios %}<li>{{ u.nome }} · {{ u.email }}</li>{% endfor %}</ul>
+  <div class="barra-acoes mt">
+    <form method="post">{{ csrf() }}<input type="hidden" name="acao" value="senhas"><button class="btn sec">Gerar senhas novas</button></form>
+    <form method="post">{{ csrf() }}<input type="hidden" name="acao" value="apagar"><button class="btn sec" data-confirma="Apagar a empresa de treino e tudo o que a equipe fez nela?">Apagar o treino</button></form>
+  </div>
+  <p class="mute mt">Para entrar no treino, saia da sua conta e entre com um dos e-mails acima. No celular de cada pessoa, use o e-mail da função dela.</p>
+</div>
+{% else %}
+<form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="criar"><h2>Criar a empresa de treino</h2>
+  <p class="mb">Leva alguns segundos. Depois aparecem os e-mails e a senha para passar à equipe.</p>
+  <button class="btn">Criar empresa de treino</button>
+</form>
+{% endif %}
+{% endblock %}

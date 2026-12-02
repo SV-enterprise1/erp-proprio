@@ -164,6 +164,8 @@ SECOES = [
             lambda u: u.pode("certificado") and not u.pode("fiscal")),
          _o("Agenda Google (avisos)", "Vencimentos na agenda", "cfg.agenda", "📅", lambda u: u.pode("config")),
          _o("Cobrança (PIX e boleto)", "Chave PIX da empresa e conta Asaas", "cfg.cobranca", "💳", lambda u: u.pode("config")),
+         _o("Empresa de treino", "Uma empresa de mentira para a equipe praticar", "cfg.treino", "🎓",
+            lambda u: u.pode("config") and not u.empresa.treino_de),
          _o("Cópia de segurança", "Baixar todos os dados e a cópia automática diária", "cfg.backup", "💾",
             lambda u: u.pode("config")),
          _o("Primeiros passos", "O que falta configurar para cada recurso funcionar", "painel.primeiros_passos", "🚀",
