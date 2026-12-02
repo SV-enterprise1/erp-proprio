@@ -492,7 +492,7 @@ def qualidade(oid):
                 try:
                     soldagem.registrar_solda(o, f.get("soldador", type=int), f.get("processo"), f.get("junta"),
                                              data(f.get("data_solda")), f.get("procedimento", type=int), f.get("obs"),
-                                             autor())
+                                             autor(), f.get("consumivel", type=int), f.get("lote", type=int))
                 except soldagem.ErroSoldagem as ex:
                     raise svc.ErroQualidade(str(ex))
                 except ValueError:
@@ -523,6 +523,8 @@ def qualidade(oid):
                            certificados=rastreio.da_os(o), faltam=faltam, opcoes_cert=opcoes,
                            instrumentos=manutencao.instrumentos_validos(), soldas=soldagem.da_os(o),
                            soldadores=soldagem.opcoes_os(), processos=soldagem.PROCESSOS, hoje=hoje(),
+                           consumiveis=soldagem.consumiveis(),
+                           lotes_consumivel=[l for c in soldagem.consumiveis() for l in soldagem.lotes(c)],
                            eps=ProcedimentoSolda.query.filter_by(ativo=True).order_by(ProcedimentoSolda.codigo).all(),
                            modelo="\n".join(f"{a}: {b}" for a, b in svc.modelo(e)))
 

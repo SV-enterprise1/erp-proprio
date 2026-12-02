@@ -333,6 +333,31 @@ def databook_pdf(o):
                     linha.cell(_txt((q.numero or "registrado") + (f" · até {v:%d/%m/%Y}" if v else "")))
                 else:
                     linha.cell("")
+        usados = {}
+        for x in soldas:
+            if x.consumivel:
+                k = (x.consumivel_id, x.lote_id)
+                if k not in usados or (x.secagem and (not usados[k].secagem or x.secagem.quando > usados[k].secagem.quando)):
+                    usados[k] = x
+        if usados:
+            pdf.ln(3)
+            pdf.set_font("Helvetica", "B", 10)
+            pdf.cell(0, 6, _txt("Consumíveis de solda"), new_x="LMARGIN", new_y="NEXT")
+            with pdf.table(col_widths=(60, 30, 40, 50), line_height=4.6) as t:
+                pdf.set_font("Helvetica", "", 8.5)
+                cab = t.row()
+                for c in ("Consumível", "Lote", "Certificado", "Secagem na estufa"):
+                    cab.cell(c)
+                for x in sorted(usados.values(), key=lambda x: x.consumivel.produto.nome):
+                    linha = t.row()
+                    linha.cell(_txt(x.consumivel.produto.nome + (f" ({x.consumivel.classe})" if x.consumivel.classe else "")))
+                    linha.cell(_txt(x.lote.corrida if x.lote else "-"))
+                    linha.cell(_txt(" · ".join(v for v in ((x.lote.norma if x.lote else ""),
+                                                           ("anexo" if x.lote and x.lote.arquivo_nome else "")) if v)))
+                    sec = x.secagem
+                    linha.cell(_txt(f"{(sec.quando - timedelta(hours=3)):%d/%m/%Y %H:%M} · {sec.temperatura} °C"
+                                    + (f" · {sec.horas:f} h" if sec.horas else "") if sec else
+                                    ("não exige" if not x.consumivel.secagem else "-")))
         eps = {x.procedimento for x in soldas if x.procedimento}
         if eps:
             pdf.ln(2)
@@ -370,6 +395,9 @@ def databook_pdf(o):
                        q.arquivo_mime, q.arquivo))
     for p in {x.procedimento for x in soldas if x.procedimento and x.procedimento.arquivo_nome}:
         extras.append((f"EPS {p.codigo}", p.arquivo_mime, p.arquivo))
+    ja = {x["c"].id for x in certs}
+    for lt in {x.lote for x in soldas if x.lote and x.lote.arquivo_nome and x.lote.id not in ja}:
+        extras.append((f"Certificado do consumível {lt.produto.nome} - lote {lt.corrida}", lt.arquivo_mime, lt.arquivo))
     return _anexar_certificados(bytes(pdf.output()), certs, extras)
 
 

@@ -5,9 +5,11 @@ A qualificação vale enquanto o soldador usa o processo: sem soldar nele por `c
 ASME IX e na AWS D1.1), perde. Cada solda registrada numa OS renova essa continuidade. Se o certificado tiver data
 limite, vale até ela também."""
 import calendar
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
 
-from erp.models import Colaborador, ProcedimentoSolda, QualificacaoSoldador, SoldaOS, db
+from erp.models import (CertificadoMaterial, Colaborador, ConsumivelSolda, ProcedimentoSolda, Produto,
+                        QualificacaoSoldador, RegistroEstufa, SoldaOS, agora_utc, db)
 from erp.util import hoje
 
 PROCESSOS = {"SMAW": "Eletrodo revestido (SMAW)", "GMAW": "MIG/MAG (GMAW)", "FCAW": "Arame tubular (FCAW)",
@@ -207,7 +209,124 @@ def texto_aviso(d=None):
 
 
 # ---------- soldas da OS ----------
-def registrar_solda(o, colaborador_id, processo, junta, d=None, procedimento_id=None, obs="", autor=""):
+# ---------- consumíveis e estufa ----------
+TIPOS_CONSUMIVEL = {"eletrodo": "Eletrodo revestido", "arame": "Arame (MIG/MAG ou tubular)", "vareta": "Vareta (TIG)",
+                    "fluxo": "Fluxo (arco submerso)"}
+# sugestões comuns (confira sempre a recomendação do fabricante na embalagem)
+SUGESTOES = {"Eletrodo básico (E7018, E7016)": "secagem 300 a 400 °C por 1 h; manutenção a 100–150 °C",
+             "Fluxo de arco submerso": "secagem 250 a 350 °C por 1 h",
+             "Eletrodo rutílico (E6013) e arames": "sem secagem: guardar em local seco"}
+
+
+def _num(v, nome, inteiro=False):
+    if v in (None, ""):
+        return None
+    try:
+        n = Decimal(str(v).strip().replace(",", "."))
+    except InvalidOperation:
+        raise ErroSoldagem(f"{nome}: número inválido.")
+    if n < 0 or n > 1000:
+        raise ErroSoldagem(f"{nome}: número fora do esperado.")
+    return int(n) if inteiro else n.quantize(Decimal("0.1"))
+
+
+def salvar_consumivel(f, c=None):
+    p = Produto.query.filter_by(id=int(f.get("produto") or 0)).first() if not c else c.produto
+    if p is None:
+        raise ErroSoldagem("Escolha o material do estoque (cadastre o eletrodo ou arame em Produtos antes).")
+    if not c:
+        if ConsumivelSolda.query.filter_by(produto_id=p.id).first():
+            raise ErroSoldagem(f"{p.nome} já é um consumível.")
+        c = ConsumivelSolda(produto_id=p.id)
+    tipo = f.get("tipo")
+    if tipo not in TIPOS_CONSUMIVEL:
+        raise ErroSoldagem("Escolha o tipo do consumível.")
+    c.tipo, c.classe = tipo, _txt(f.get("classe"), 40)
+    c.processo = _processo(f.get("processo")) if f.get("processo") else ""
+    c.secagem = bool(f.get("secagem"))
+    c.secagem_min, c.secagem_max = _num(f.get("secagem_min"), "Secagem mínima", True), _num(f.get("secagem_max"), "Secagem máxima", True)
+    c.secagem_horas = _num(f.get("secagem_horas"), "Tempo de secagem")
+    c.validade_dias = _num(f.get("validade_dias"), "Validade da secagem", True) or 7
+    if c.secagem:
+        if not c.secagem_min or not c.secagem_max or not c.secagem_horas:
+            raise ErroSoldagem("Com secagem: informe a faixa de temperatura e o tempo (veja a embalagem).")
+        if c.secagem_min > c.secagem_max:
+            raise ErroSoldagem("A temperatura mínima está acima da máxima.")
+    db.session.add(c)
+    db.session.flush()
+    return c
+
+
+def lotes(c):
+    """Lotes (certificados) do material do consumível, os mais novos primeiro."""
+    return (CertificadoMaterial.query.filter_by(produto_id=c.produto_id)
+            .order_by(CertificadoMaterial.id.desc()).limit(30).all())
+
+
+def _lote(c, lote_id):
+    if not lote_id:
+        return None
+    lt = CertificadoMaterial.query.filter_by(id=int(lote_id)).first()
+    if lt is None or lt.produto_id != c.produto_id:
+        raise ErroSoldagem(f"Esse lote não é de {c.produto.nome}.")
+    return lt
+
+
+def registrar_estufa(f, quando=None, autor=""):
+    c = ConsumivelSolda.query.filter_by(id=int(f.get("consumivel") or 0)).first()
+    if c is None:
+        raise ErroSoldagem("Escolha o consumível.")
+    tipo = f.get("tipo") if f.get("tipo") in ("secagem", "manutencao") else None
+    if tipo is None:
+        raise ErroSoldagem("Escolha: secagem ou conferência da estufa de manutenção.")
+    t = _num(f.get("temperatura"), "Temperatura", True)
+    if t is None:
+        raise ErroSoldagem("Informe a temperatura lida na estufa (°C).")
+    horas = _num(f.get("horas"), "Tempo (horas)")
+    quando = quando or agora_utc()
+    if quando > agora_utc() + timedelta(minutes=5):
+        raise ErroSoldagem("A data do registro está no futuro.")
+    if tipo == "secagem":
+        if not horas:
+            raise ErroSoldagem("Na secagem, informe quanto tempo o consumível ficou na estufa.")
+        ok = (not c.secagem) or (c.secagem_min <= t <= c.secagem_max and horas >= c.secagem_horas)
+    else:
+        ok = t >= 100 if c.secagem else True
+    lt = _lote(c, f.get("lote"))
+    r = RegistroEstufa(quando=quando, tipo=tipo, consumivel_id=c.id, lote_id=lt.id if lt else None,
+                       estufa=_txt(f.get("estufa"), 60), temperatura=t, horas=horas,
+                       dentro_faixa=ok, responsavel=_txt(f.get("responsavel") or autor, 120), obs=_txt(f.get("obs"), 300))
+    db.session.add(r)
+    db.session.flush()
+    return r
+
+
+def faixa(c):
+    if not c.secagem:
+        return "sem secagem"
+    return f"{c.secagem_min}–{c.secagem_max} °C por {c.secagem_horas:f} h, vale {c.validade_dias} dia(s)"
+
+
+def secagem_valida(c, lote, d):
+    """A secagem dentro da faixa que libera o consumível (o lote, se informado) para soldar no dia `d`."""
+    fim = datetime.combine(d + timedelta(days=1), datetime.min.time()) + timedelta(hours=3)  # fim do dia em Brasília
+    ini = fim - timedelta(days=(c.validade_dias or 7) + 1)
+    q = RegistroEstufa.query.filter(RegistroEstufa.consumivel_id == c.id, RegistroEstufa.tipo == "secagem",
+                                    RegistroEstufa.dentro_faixa.is_(True), RegistroEstufa.quando >= ini,
+                                    RegistroEstufa.quando < fim)
+    if lote is not None:
+        q = q.filter(RegistroEstufa.lote_id == lote.id)
+    return q.order_by(RegistroEstufa.quando.desc()).first()
+
+
+def estufa_recente(limite=40):
+    return (RegistroEstufa.query.options(db.selectinload(RegistroEstufa.consumivel).selectinload(ConsumivelSolda.produto),
+                                         db.selectinload(RegistroEstufa.lote))
+            .order_by(RegistroEstufa.quando.desc()).limit(limite).all())
+
+
+def registrar_solda(o, colaborador_id, processo, junta, d=None, procedimento_id=None, obs="", autor="",
+                    consumivel_id=None, lote_id=None):
     from erp.services import almox
     junta = _txt(junta, 200)
     if not junta:
@@ -228,22 +347,49 @@ def registrar_solda(o, colaborador_id, processo, junta, d=None, procedimento_id=
     if q is None:
         raise ErroSoldagem(f"{c.nome} não tem qualificação válida em {processo} em {d:%d/%m/%Y}. "
                            "Registre a qualificação (RQS) em Soldagem ou escolha outro soldador.")
+    cons = lt = sec = None
+    if consumivel_id:
+        cons = ConsumivelSolda.query.filter_by(id=consumivel_id, ativo=True).first()
+        if cons is None:
+            raise ErroSoldagem("Consumível não encontrado.")
+        if cons.processo and cons.processo != processo:
+            raise ErroSoldagem(f"{cons.produto.nome} é para {cons.processo}, não para {processo}.")
+        lt = _lote(cons, lote_id)
+        if cons.secagem:
+            sec = secagem_valida(cons, lt, d)
+            if sec is None:
+                raise ErroSoldagem(
+                    f"{cons.produto.nome}" + (f" lote {lt.corrida}" if lt else "") + " não tem secagem dentro da "
+                    f"faixa ({faixa(cons)}) registrada na estufa até {d:%d/%m/%Y}. Registre a secagem em Soldagem.")
+    elif lote_id:
+        raise ErroSoldagem("Escolha o consumível do lote.")
     s = SoldaOS(os_id=o.id, colaborador_id=c.id, qualificacao_id=q.id, procedimento_id=eps.id if eps else None,
-                processo=processo, data=d, junta=junta, obs=_txt(obs, 300), autor=(autor or "")[:120])
+                processo=processo, data=d, junta=junta, obs=_txt(obs, 300), autor=(autor or "")[:120],
+                consumivel_id=cons.id if cons else None, lote_id=lt.id if lt else None, secagem_id=sec.id if sec else None)
     db.session.add(s)
     db.session.flush()
     almox.registrar(o, "qualidade", f"Solda {junta}: {c.nome}" + (f" ({c.sinete})" if c.sinete else "")
-                    + f", {processo}" + (f", {eps.codigo}" if eps else ""), autor)
+                    + f", {processo}" + (f", {eps.codigo}" if eps else "")
+                    + (f", {cons.produto.nome}" + (f" lote {lt.corrida}" if lt else "") if cons else ""), autor)
     return s
 
 
 def da_os(o):
     return (SoldaOS.query.filter_by(os_id=o.id)
             .options(db.selectinload(SoldaOS.colaborador), db.selectinload(SoldaOS.qualificacao),
-                     db.selectinload(SoldaOS.procedimento))
+                     db.selectinload(SoldaOS.procedimento), db.selectinload(SoldaOS.lote),
+                     db.selectinload(SoldaOS.secagem),
+                     db.selectinload(SoldaOS.consumivel).selectinload(ConsumivelSolda.produto))
             .order_by(SoldaOS.data, SoldaOS.id).all())
 
 
 def opcoes_os(d=None):
     """Para o formulário da OS: soldadores com algum processo válido hoje."""
     return [l for l in soldadores(d) if l["processos"] and l["c"].ativo]
+
+
+def consumiveis(ativos=True):
+    q = ConsumivelSolda.query.options(db.selectinload(ConsumivelSolda.produto))
+    if ativos:
+        q = q.filter(ConsumivelSolda.ativo.is_(True))
+    return sorted(q.all(), key=lambda c: c.produto.nome)

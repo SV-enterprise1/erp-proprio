@@ -77,7 +77,7 @@
 
 <div class="card" id="soldas"><h2>Soldagem <small class="mute">· quem soldou cada junta, entra no data book</small></h2>
   {% if soldas %}<div class="tabela"><table><thead><tr><th>Data</th><th>Junta / peça</th><th>Soldador</th><th>Processo · EPS</th><th>RQS</th><th></th></tr></thead><tbody>
-  {% for s in soldas %}<tr><td>{{ s.data|dt }}</td><td>{{ s.junta }}{% if s.obs %}<br><small class="mute">{{ s.obs }}</small>{% endif %}</td>
+  {% for s in soldas %}<tr><td>{{ s.data|dt }}</td><td>{{ s.junta }}{% if s.consumivel %}<br><small class="mute">{{ s.consumivel.produto.nome }}{% if s.lote %} · lote {{ s.lote.corrida }}{% endif %}{% if s.secagem %} · secagem {{ s.secagem.quando|dt }}{% endif %}</small>{% endif %}{% if s.obs %}<br><small class="mute">{{ s.obs }}</small>{% endif %}</td>
     <td>{{ s.colaborador.nome }}{% if s.colaborador.sinete %} <small class="mute">({{ s.colaborador.sinete }})</small>{% endif %}</td>
     <td>{{ s.processo }}{% if s.procedimento %} · {{ s.procedimento.codigo }}{% endif %}</td><td>{{ s.qualificacao.numero if s.qualificacao and s.qualificacao.numero else '—' }}</td>
     <td>{% if g.usuario.pode('os') %}<form method="post" class="inline">{{ csrf() }}<input type="hidden" name="acao" value="excluir_solda"><input type="hidden" name="solda" value="{{ s.id }}"><button class="btn sec peq" data-confirma="Apagar este registro de solda?">Apagar</button></form>{% endif %}</td></tr>{% endfor %}
@@ -96,6 +96,10 @@
       <label class="bloco">EPS <select name="procedimento"><option value="">(sem EPS)</option>{% for x in eps %}<option value="{{ x.id }}">{{ x.codigo }} · {{ x.processo }}</option>{% endfor %}</select></label>
       <label class="bloco">Observação <input name="obs" maxlength="300"></label>
     </div>
+    {% if consumiveis %}<div class="grade g2">
+      <label class="bloco">Consumível <select name="consumivel"><option value="">(não informar)</option>{% for c in consumiveis %}<option value="{{ c.id }}">{{ c.produto.nome }}{% if c.classe %} ({{ c.classe }}){% endif %}</option>{% endfor %}</select></label>
+      <label class="bloco">Lote do consumível <select name="lote"><option value="">(sem lote)</option>{% for l in lotes_consumivel %}<option value="{{ l.id }}">{{ l.produto.nome }} · lote {{ l.corrida }}</option>{% endfor %}</select></label>
+    </div>{% endif %}
     <button class="btn sec mt">Registrar solda</button>
   </form>
   {% else %}<p class="mute mt">Nenhum soldador com qualificação válida. Cadastre o RQS em <a href="{{ url_for('solda.inicio') }}">Soldagem</a>.</p>{% endif %}

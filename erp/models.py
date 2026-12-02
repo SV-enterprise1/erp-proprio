@@ -1165,6 +1165,42 @@ class QualificacaoSoldador(DaEmpresa, db.Model):
     procedimento = db.relationship("ProcedimentoSolda")
 
 
+class ConsumivelSolda(DaEmpresa, db.Model):
+    """Material do estoque que é consumível de solda (eletrodo, arame, vareta, fluxo), com a secagem exigida na estufa
+    (eletrodo básico e fluxo): faixa de temperatura, tempo mínimo e por quantos dias a secagem vale."""
+    id = db.Column(db.Integer, primary_key=True)
+    produto_id = db.Column(db.Integer, db.ForeignKey("produto.id"), nullable=False, index=True)
+    tipo = db.Column(db.String(10), nullable=False)  # eletrodo | arame | vareta | fluxo
+    classe = db.Column(db.String(40), default="")  # ex.: AWS E7018, ER70S-6
+    processo = db.Column(db.String(10), default="")  # SMAW, GMAW... (vazio = qualquer)
+    secagem = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
+    secagem_min = db.Column(db.Integer)  # °C
+    secagem_max = db.Column(db.Integer)  # °C
+    secagem_horas = db.Column(db.Numeric(4, 1))
+    validade_dias = db.Column(db.Integer, default=7)  # depois da secagem, vale por quantos dias (na estufa de manutenção)
+    ativo = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
+    produto = db.relationship("Produto")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "produto_id"),)
+
+
+class RegistroEstufa(DaEmpresa, db.Model):
+    """Secagem ou conferência da estufa de manutenção de um consumível (por lote, quando houver)."""
+    id = db.Column(db.Integer, primary_key=True)
+    quando = db.Column(db.DateTime, nullable=False, index=True)  # UTC
+    tipo = db.Column(db.String(10), nullable=False)  # secagem | manutencao
+    consumivel_id = db.Column(db.Integer, db.ForeignKey("consumivel_solda.id"), nullable=False, index=True)
+    lote_id = db.Column(db.Integer, db.ForeignKey("certificado_material.id", ondelete="SET NULL"), index=True)
+    estufa = db.Column(db.String(60), default="")
+    temperatura = db.Column(db.Integer, nullable=False)  # °C
+    horas = db.Column(db.Numeric(4, 1))
+    dentro_faixa = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
+    responsavel = db.Column(db.String(120), default="")
+    obs = db.Column(db.String(300), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    consumivel = db.relationship("ConsumivelSolda")
+    lote = db.relationship("CertificadoMaterial")
+
+
 class SoldaOS(DaEmpresa, db.Model):
     """Quem soldou o quê na OS: junta ou peça, soldador (qualificação válida na data), processo e EPS."""
     id = db.Column(db.Integer, primary_key=True)
@@ -1175,12 +1211,18 @@ class SoldaOS(DaEmpresa, db.Model):
     processo = db.Column(db.String(10), nullable=False)
     data = db.Column(db.Date, nullable=False)
     junta = db.Column(db.String(200), nullable=False)
+    consumivel_id = db.Column(db.Integer, db.ForeignKey("consumivel_solda.id", ondelete="SET NULL"))
+    lote_id = db.Column(db.Integer, db.ForeignKey("certificado_material.id", ondelete="SET NULL"))
+    secagem_id = db.Column(db.Integer, db.ForeignKey("registro_estufa.id", ondelete="SET NULL"))  # a que liberou o lote
     obs = db.Column(db.String(300), default="")
     autor = db.Column(db.String(120), default="")
     criado_em = db.Column(db.DateTime, default=agora_utc)
     colaborador = db.relationship("Colaborador")
     qualificacao = db.relationship("QualificacaoSoldador")
     procedimento = db.relationship("ProcedimentoSolda")
+    consumivel = db.relationship("ConsumivelSolda")
+    lote = db.relationship("CertificadoMaterial")
+    secagem = db.relationship("RegistroEstufa")
 
 
 class NotaServico(DaEmpresa, db.Model):
