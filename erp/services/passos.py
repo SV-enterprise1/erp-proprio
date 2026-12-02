@@ -141,6 +141,8 @@ AJUDA = {
     "despesas": ["O técnico tira a foto do recibo no Meu espaço; a IA lê valor, data e estabelecimento.",
                  "Confira a foto, corrija se precisar e aprove: vira conta a pagar (o reembolso) e, se tiver OS, custo dela.",
                  "Recusou? O técnico recebe o motivo no celular."],
+    "treino": ["Crie o treino, passe o e-mail da função e a senha para cada pessoa e deixe praticarem à vontade.",
+               "Antes de começar de verdade (etapa 1 do cronograma), apague o treino."],
     "contador": ["O pacote junta os XML das notas e uma planilha com contas pagas e recebidas, extrato, horas, férias "
                  "e admissões do mês.",
                  "Com o e-mail do contador e o envio ligado, o mês anterior vai sozinho no dia 1 (precisa do SMTP)."],

@@ -460,3 +460,5 @@ form.inline{display:inline-block;margin-left:6px}
 .tv-vazio{color:#6f82a8}
 @media(max-width:1000px){.tv-grade{grid-template-columns:1fr}.tv-largo{grid-row:auto}}
 .assinatura-img{max-width:360px;width:100%;border:1px solid #DCE3EF;border-radius:8px;background:#fff;margin-top:6px}
+.faixa-treino{background:var(--amarelo-bg,#FFF4D6);color:#7A5200;border:1px solid #F0D58A;border-radius:8px;padding:8px 12px;margin-bottom:12px;font-weight:600;text-align:center}
+.senha-treino{font-family:ui-monospace,monospace;font-size:1.2rem;letter-spacing:.05em}

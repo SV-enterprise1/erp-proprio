@@ -62,7 +62,9 @@ def notificacoes():
                 from erp.services import resumo_semanal
                 base = request.host_url.rstrip("/") if has_request_context() else ""
                 from erp.services import contador
-                feitas = avisos.rotina() + resumo_semanal.rotina(url_base=base) + contador.rotina()
+                feitas = avisos.rotina()
+                if db.session.get(Empresa, eid).treino_de is None:  # treino: só os avisos no celular, nada de e-mail
+                    feitas += resumo_semanal.rotina(url_base=base) + contador.rotina()
                 db.session.commit()
                 linhas += [f"{nome}: avisos: {l}" for l in feitas]
             except Exception as e:  # um problema numa empresa não para as outras
@@ -96,7 +98,7 @@ def regua():
     from erp.services import regua as svc
     base = request.host_url.rstrip("/") if has_request_context() else ""
     linhas = []
-    for eid in _empresas(db.select(Empresa.id).where(Empresa.regua_ligada.is_(True))):
+    for eid in _empresas(db.select(Empresa.id).where(Empresa.regua_ligada.is_(True), Empresa.treino_de.is_(None))):
         with usar_empresa(eid):
             nome = db.session.get(Empresa, eid).nome
             try:
@@ -119,7 +121,9 @@ def _token_ok():
 def backup_empresas():
     if not _token_ok():
         abort(404)
-    return jsonify(empresas=[i for i in _empresas(db.select(Empresa.id).where(Empresa.ativa.is_(True)))])
+    # a empresa de treino não entra na cópia de segurança
+    return jsonify(empresas=[i for i in _empresas(db.select(Empresa.id).where(Empresa.ativa.is_(True),
+                                                                             Empresa.treino_de.is_(None)))])
 
 
 @bp.post("/rotinas/backup/<int:eid>")

@@ -679,6 +679,9 @@ def _enviar(v, c, dados, avisos, autor):
 
 def emitir(v, f, autor=""):
     """Emite (ou reenvia) a NF-e da venda. Devolve (ok, mensagem, avisos)."""
+    from erp.services import treino
+    if treino.em_treino():
+        return False, treino.SEM_NOTA, []
     c = config()
     if _ja_tem_nota(v, c.ambiente):
         return False, "Esta venda já tem nota fiscal.", []
@@ -696,6 +699,9 @@ def _ja_tem_nota(v, ambiente):
 def emitir_nfce(v, documento="", autor=""):
     """Emite (ou reenvia) a NFC-e da venda do PDV. Sem resposta da SEFAZ (ou com a contingência ligada), emite
     offline (tpEmis 9) para transmitir depois. Devolve (ok, mensagem, avisos)."""
+    from erp.services import treino
+    if treino.em_treino():
+        return False, treino.SEM_NOTA, []
     c = config()
     if _ja_tem_nota(v, c.ambiente):
         return False, "Esta venda já tem nota fiscal.", []

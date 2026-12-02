@@ -39,6 +39,7 @@
         <form method="post" action="{{ url_for('auth.sair') }}">{{ csrf() }}<button class="btn sec peq">Sair</button></form></div>
     </div>
     {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+    {% if g.usuario and g.usuario.empresa.treino_de %}<div class="faixa-treino" role="status">EMPRESA DE TREINO · nada aqui vale de verdade: pratique à vontade</div>{% endif %}
     {% block conteudo %}{% endblock %}
   </main>
   {# atalhos embaixo, só no celular: os mais usados que a pessoa pode abrir #}

@@ -307,3 +307,39 @@ def auditoria():
         q = q.filter(Auditoria.quando < datetime.combine(ate + timedelta(days=1), datetime.min.time()) + timedelta(hours=3))
     itens = q.order_by(Auditoria.quando.desc(), Auditoria.id.desc()).limit(300).all()
     return render_template("cfg/auditoria.html", itens=itens, rotulos=svc_aud.ROTULOS, mudancas=svc_aud.mudancas, f=a)
+
+
+@bp.route("/treino", methods=["GET", "POST"])
+@login_obrigatorio("config")
+def treino():
+    from erp.services import treino as svc
+    e = db.session.get(Empresa, g.usuario.empresa_id)
+    if e.treino_de:
+        flash("Você está na empresa de treino. Para criar ou apagar o treino, entre na empresa de verdade.", "erro")
+        return redirect(url_for("painel.inicio"))
+    acessos, senha = None, None
+    if request.method == "POST":
+        acao = request.form.get("acao")
+        try:
+            if acao == "criar":
+                _t, senha, acessos = svc.criar(e)
+                flash("Empresa de treino criada. Anote a senha abaixo: ela não aparece de novo.", "ok")
+            elif acao == "senhas":
+                senha, acessos = svc.novas_senhas(e)
+                flash("Senhas novas do treino. Anote: elas não aparecem de novo.", "ok")
+            elif acao == "apagar":
+                svc.apagar(e)
+                flash("Empresa de treino apagada, com tudo o que tinha.", "ok")
+                return redirect(url_for("cfg.treino"))
+        except svc.ErroTreino as ex:
+            db.session.rollback()
+            flash(str(ex), "erro")
+            return redirect(url_for("cfg.treino"))
+    t = svc.da_empresa(e.id)
+    resp = render_template("cfg/treino.html", t=t, usuarios=svc.usuarios(t) if t else [], acessos=acessos,
+                           senha=senha)
+    if senha:  # a senha só aparece nesta resposta: não fica em cache
+        from flask import make_response
+        resp = make_response(resp)
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
