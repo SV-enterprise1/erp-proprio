@@ -129,6 +129,18 @@ AJUDA = {
                  "O data book lista as soldas, os soldadores e anexa os certificados e as EPS.",
                  "Consumíveis: marque o eletrodo/arame do estoque; os lotes são os certificados do material. Eletrodo "
                  "básico só fica liberado com a secagem registrada na estufa."],
+    "pessoas": ["Informe a admissão de cada um: as férias são calculadas pelos períodos (12 meses de trabalho dão 30 "
+                "dias, a tirar nos 12 meses seguintes; depois disso, pagas em dobro).",
+                "Registre os exames (ASO): o sistema avisa antes do próximo periódico.",
+                "Holerites: suba o PDF único do contador e cada página vai para o dono do nome; ele vê no Meu espaço."],
+    "documentos": ["Cadastre alvará, AVCB, certidões (CND, CRF do FGTS, CNDT), seguros e licenças com o vencimento.",
+                   "Às segundas, aviso no celular do que vence em 30 dias. Ao renovar, cadastre o novo com o mesmo nome."],
+    "ferramentas": ["Cadastre as ferramentas e, na entrega, o técnico assina na tela.",
+                    "Na devolução, marque o estado: danificada vai para manutenção, perdida sai do estoque.",
+                    "O termo de cautela em PDF (clique no nome) lista o que está com cada um, com as assinaturas."],
+    "contador": ["O pacote junta os XML das notas e uma planilha com contas pagas e recebidas, extrato, horas, férias "
+                 "e admissões do mês.",
+                 "Com o e-mail do contador e o envio ligado, o mês anterior vai sozinho no dia 1 (precisa do SMTP)."],
     "dono": ["O mês contra a meta, margem, resultado, caixa, quem deve e o que precisa de atenção.",
              "Cada número leva à tela com o detalhe. As metas ficam no fim da página."],
     "qualidade": ["Comece o checklist e marque cada item: conforme, não conforme (com descrição) ou não se aplica.",

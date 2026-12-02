@@ -66,6 +66,8 @@ class TestSeguranca(Base):
             (f"/seguranca/colaborador/{r['colaborador']}/ficha.pdf", True),
             (f"/soldagem/eps/{r['eps']}/documento", True),
             (f"/soldagem/qualificacao/{r['qualif']}/documento", True),
+            (f"/pessoas/{r['colaborador']}", True), (f"/os/{r['os']}/rdo", True),
+            (f"/ferramentas/termo/{r['colaborador']}.pdf", True),
         ]
 
     def test_idor_entre_empresas_get(self):

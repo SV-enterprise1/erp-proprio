@@ -459,3 +459,4 @@ form.inline{display:inline-block;margin-left:6px}
 .tv-ruim{outline:3px solid #b42318}
 .tv-vazio{color:#6f82a8}
 @media(max-width:1000px){.tv-grade{grid-template-columns:1fr}.tv-largo{grid-row:auto}}
+.assinatura-img{max-width:360px;width:100%;border:1px solid #DCE3EF;border-radius:8px;background:#fff;margin-top:6px}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}Documentos da empresa{% endblock %}
+{% block conteudo %}
+{{ ajuda('documentos') }}
+{% set nomes = {'ok': 'em dia', 'vencendo': 'vence logo', 'vencido': 'vencido', 'sem_validade': 'sem validade'} %}
+<div class="grade g2">
+  <div class="card"><h2>A resolver</h2>
+    {% if p.alertas %}<ul class="resumo-lista">{% for l in p.alertas %}<li class="{{ 'alerta' if l.situacao == 'vencido' }}">{{ l.x.nome }} · {{ 'venceu' if l.situacao == 'vencido' else 'vence' }} {{ l.x.vence_em|dt }}</li>{% endfor %}</ul>
+    {% else %}<p class="mute">Nada vencendo nos próximos 30 dias.</p>{% endif %}
+    {% if p.faltam %}<p class="mt mute">Ainda não cadastrados: {{ p.faltam|join(', ') }}.</p>{% endif %}
+  </div>
+  <form method="post" class="card" enctype="multipart/form-data">{{ csrf() }}<h2>Cadastrar ou renovar</h2>
+    <div class="grade g2">
+      <label class="bloco">Tipo <select name="tipo">{% for k, v in tipos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label class="bloco">Nome <input name="nome" maxlength="120" placeholder="vazio = o tipo"></label>
+    </div>
+    <div class="grade g3">
+      <label class="bloco">Número <input name="numero" maxlength="60"></label>
+      <label class="bloco">Emitido em <input type="date" name="emitido_em"></label>
+      <label class="bloco">Vence em <input type="date" name="vence_em"></label>
+    </div>
+    <div class="grade g2">
+      <label class="bloco">Órgão <input name="orgao" maxlength="120"></label>
+      <label class="bloco">Arquivo (PDF ou foto) <input type="file" name="arquivo" accept=".pdf,image/*"></label>
+    </div>
+    <p class="mute mt">Sem o vencimento, usa a validade padrão: CND Federal e CNDT 180 dias, CRF do FGTS 30 dias. O documento com o mesmo nome que já existia sai da lista (fica no histórico).</p>
+    <button class="btn mt">Salvar</button>
+  </form>
+</div>
+<div class="card"><h2>Em vigor</h2>
+  <div class="tabela"><table><thead><tr><th>Documento</th><th>Número · órgão</th><th>Emitido</th><th>Vence</th><th>Situação</th><th></th></tr></thead><tbody>
+  {% for l in p.linhas %}<tr class="{{ 'linha-alerta' if l.situacao == 'vencido' }}"><td>{{ l.x.nome }}{% if l.x.arquivo_nome %} · <a href="{{ url_for('pessoas.documento_empresa_arquivo', did=l.x.id) }}" target="_blank" rel="noopener">arquivo</a>{% endif %}</td>
+    <td>{{ l.x.numero }}{% if l.x.orgao %} · {{ l.x.orgao }}{% endif %}</td><td>{{ l.x.emitido_em|dt if l.x.emitido_em else '' }}</td><td>{{ l.x.vence_em|dt if l.x.vence_em else '' }}</td><td>{{ nomes[l.situacao] }}</td>
+    <td><form method="post" class="inline">{{ csrf() }}<input type="hidden" name="acao" value="arquivar"><input type="hidden" name="documento" value="{{ l.x.id }}"><button class="btn sec peq" data-confirma="Tirar {{ l.x.nome }} da lista?">Arquivar</button></form></td></tr>
+  {% else %}<tr><td colspan="6" class="mute">Nenhum documento cadastrado.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if historico %}<details class="mt"><summary>Histórico (renovados e arquivados)</summary><ul class="resumo-lista mt">{% for x in historico %}<li>{{ x.nome }}{% if x.vence_em %} · venceu {{ x.vence_em|dt }}{% endif %}{% if x.arquivo_nome %} · <a href="{{ url_for('pessoas.documento_empresa_arquivo', did=x.id) }}" target="_blank" rel="noopener">arquivo</a>{% endif %}</li>{% endfor %}</ul></details>{% endif %}
+</div>
+{% endblock %}

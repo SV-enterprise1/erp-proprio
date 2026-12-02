@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titulo %}Meu espaço{% endblock %}
+{% block conteudo %}
+{% if not c %}
+<div class="card"><h2>Meu espaço</h2><p>Seu usuário ainda não está ligado ao seu cadastro de colaborador. Peça para quem cuida do RH ligar (Pessoas → seu nome → Usuário).</p></div>
+{% else %}
+<div class="grade g2">
+  <div class="card"><h2>Meus documentos</h2>
+    {% if docs %}<ul class="resumo-lista">{% for x in docs %}<li>{% if not x.visto_em %}<span class="tag verde">novo</span> {% endif %}<a href="{{ url_for('pessoas.documento', did=x.id) }}" target="_blank" rel="noopener">{{ tipos_doc[x.tipo] }}{% if x.competencia %} {{ x.competencia[5:] }}/{{ x.competencia[:4] }}{% endif %}</a>{% if x.descricao %} · {{ x.descricao }}{% endif %}</li>{% endfor %}</ul>
+    {% else %}<p class="mute">Nenhum documento ainda. Quando o RH enviar o holerite, chega aviso no celular.</p>{% endif %}
+  </div>
+  <div class="card"><h2>Minhas férias</h2>
+    {% for f in proximas %}<p><span class="tag verde">marcadas</span> {{ f.inicio|dt }}, {{ f.dias }} dias</p>{% endfor %}
+    {% set abertos = periodos|rejectattr('situacao', 'in', ['quitado', 'aquisicao'])|list %}
+    {% if abertos %}<ul class="resumo-lista">{% for p in abertos %}<li>{{ p.saldo }} dia(s) do período {{ p.inicio|dt }} a {{ p.fim|dt }} · tirar até {{ p.limite|dt }}</li>{% endfor %}</ul>
+    {% elif periodos %}<p class="mute">Nada pendente. O período atual completa em {{ (periodos|last).fim|dt }}.</p>
+    {% else %}<p class="mute">Sem data de admissão cadastrada.</p>{% endif %}
+  </div>
+</div>
+<div class="grade g2">
+  <div class="card"><h2>Minha semana</h2>
+    {% if agenda %}<ul class="resumo-lista">{% for a in agenda %}<li>{{ a.data|dt('%d/%m') }} · {{ a.os.numero ~ ' · ' if a.os }}{{ a.local or (a.os.local_obra if a.os else '') }}{% if a.veiculo %} · carro {{ a.veiculo }}{% endif %}{% if a.saida %} · sai {{ a.saida }}{% endif %}</li>{% endfor %}</ul>
+    {% else %}<p class="mute">Nada marcado na agenda nos próximos 7 dias.</p>{% endif %}
+  </div>
+  <div class="card"><h2>Saúde e segurança</h2>
+    <p>ASO: {% if aso.ultimo %}último {{ aso.ultimo.data|dt }}{% if aso.proximo %}, próximo até <b class="{{ 'txt-verm' if aso.situacao in ('vencido', 'vencendo') }}">{{ aso.proximo|dt }}</b>{% endif %}{% else %}<span class="mute">sem registro</span>{% endif %}</p>
+    {% if sst.treinamentos %}<ul class="resumo-lista mt">{% for t in sst.treinamentos %}<li class="{{ 'alerta' if t.situacao != 'ok' }}">{{ t.t.nome }}{% if t.vence %} · vence {{ t.vence|dt }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+    {% if sst.epis %}<p class="mt mute">EPIs: {% for e in sst.epis %}{{ e.x.item }}{% if e.troca %} (troca {{ e.troca|dt }}){% endif %}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+    {% if ferramentas %}<p class="mt">Ferramentas comigo: {% for x in ferramentas %}{{ x.ferramenta.nome }}{% if x.previsao %} (até {{ x.previsao|dt }}){% endif %}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

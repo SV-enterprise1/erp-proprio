@@ -32,6 +32,10 @@ TIPOS = {
     "agenda_amanha": ("Minha agenda de amanhã (obra, carro e horário, à tarde)", ("os_ver",)),
     "chamado_garantia": ("Cliente abriu chamado depois da entrega (garantia)", ("os",)),
     "pos_obra": ("Oferecer manutenção: aniversário ou fim da garantia de uma obra", ("os", "vendas")),
+    "rh": ("Férias e exames (ASO) vencendo (segunda de manhã)", ("rh",)),
+    "documentos": ("Documentos da empresa vencendo: alvará, AVCB, certidões (segunda de manhã)", ("rh", "config",
+                                                                                                  "financeiro")),
+    "ferramentas": ("Ferramentas com devolução atrasada (segunda de manhã)", ("almoxarifado", "os")),
 }
 HORA_ROTINA = 7  # avisos do dia a partir das 7h (Brasília)
 
@@ -204,6 +208,21 @@ def rotina(agora_brasilia=None):
         if titulo:
             n = avisar("sst", titulo, texto, "/seguranca", "sst", chave=f"sst:{d.isoformat()}")
             linhas.append(f"segurança: {titulo} ({n} aparelho(s))")
+        from erp.services import documentos, pessoas
+        titulo, texto = pessoas.texto_aviso(d)
+        if titulo:
+            n = avisar("rh", titulo, texto, "/pessoas", "rh", chave=f"rh:{d.isoformat()}")
+            linhas.append(f"pessoas: {titulo} ({n} aparelho(s))")
+        titulo, texto = documentos.texto_aviso(d)
+        if titulo:
+            n = avisar("documentos", titulo, texto, "/documentos-empresa", "documentos", chave=f"documentos:{d.isoformat()}")
+            linhas.append(f"documentos: {titulo} ({n} aparelho(s))")
+        atrasadas_f = documentos.atrasadas(d)
+        if atrasadas_f:
+            n = avisar("ferramentas", f"{len(atrasadas_f)} ferramenta(s) com devolução atrasada",
+                       "; ".join(f"{c.ferramenta.nome} com {c.colaborador.nome}" for c in atrasadas_f[:6]),
+                       "/ferramentas", "ferramentas", chave=f"ferramentas:{d.isoformat()}")
+            linhas.append(f"ferramentas atrasadas: {len(atrasadas_f)} ({n} aparelho(s))")
         from erp.services import soldagem
         titulo, texto = soldagem.texto_aviso(d)
         if titulo:
