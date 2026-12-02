@@ -30,7 +30,7 @@ def _utc(d):
 
 def mes(inicio, empresa, oss=None):
     """Uma coluna do DRE (o mês que começa em `inicio`)."""
-    from erp.services import financeiro, orcamento
+    from erp.services import despesas, financeiro, orcamento
     fim = _fim(inicio)
     imposto = Decimal(empresa.imposto_venda or 0)
     c = {"inicio": inicio, "rotulo": f"{MESES[inicio.month - 1]}/{inicio.year % 100:02d}", "os": 0,
@@ -57,7 +57,8 @@ def mes(inicio, empresa, oss=None):
     for l in Lancamento.query.filter(Lancamento.tipo == "pagar", Lancamento.vencimento >= inicio,
                                      Lancamento.vencimento <= fim, Lancamento.compra_id.is_(None),
                                      Lancamento.os_id.is_(None),
-                                     Lancamento.categoria != "Compra de mercadoria").all():
+                                     # reembolso de despesa de OS já está no custo da OS
+                                     Lancamento.categoria.notin_(("Compra de mercadoria", despesas.CAT_OBRA))).all():
         cat = l.categoria or "Outros"
         c["despesas"][cat] = c["despesas"].get(cat, ZERO) + Decimal(l.valor)
     c["receita"] = c["receita_os"] + c["receita_vendas"] + c["outras_receitas"]

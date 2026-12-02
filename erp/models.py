@@ -1592,3 +1592,30 @@ class RelatorioObra(DaEmpresa, db.Model):
     criado_em = db.Column(db.DateTime, default=agora_utc)
     os = db.relationship("OrdemServico")
     __table_args__ = (db.UniqueConstraint("empresa_id", "os_id", "data"),)
+
+
+class Despesa(DaEmpresa, db.Model):
+    """Despesa de campo de um técnico (recibo), para reembolso: pendente → aprovada (vira conta a pagar e custo da OS)
+    ou recusada."""
+    id = db.Column(db.Integer, primary_key=True)
+    colaborador_id = db.Column(db.Integer, db.ForeignKey("colaborador.id"), nullable=False, index=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id", ondelete="SET NULL"), index=True)
+    data = db.Column(db.Date, nullable=False)
+    categoria = db.Column(db.String(16), nullable=False)
+    valor = db.Column(db.Numeric(12, 2), nullable=False)
+    estabelecimento = db.Column(db.String(120), default="")
+    descricao = db.Column(db.String(300), default="")
+    arquivo_nome = db.Column(db.String(160), nullable=False)
+    arquivo_mime = db.Column(db.String(100), nullable=False)
+    arquivo = db.deferred(db.Column(db.LargeBinary, nullable=False))
+    lido_ia = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
+    status = db.Column(db.String(10), default="pendente", nullable=False, index=True)  # pendente|aprovada|recusada
+    motivo = db.Column(db.String(300), default="")
+    decidido_por = db.Column(db.String(120), default="")
+    decidido_em = db.Column(db.DateTime)
+    lancamento_id = db.Column(db.Integer, db.ForeignKey("lancamento.id", ondelete="SET NULL"))
+    custo_id = db.Column(db.Integer, db.ForeignKey("os_custo.id", ondelete="SET NULL"))
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    colaborador = db.relationship("Colaborador")
+    os = db.relationship("OrdemServico")

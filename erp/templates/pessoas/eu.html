@@ -17,6 +17,20 @@
     {% else %}<p class="mute">Sem data de admissão cadastrada.</p>{% endif %}
   </div>
 </div>
+<div class="card" id="despesas"><h2>Minhas despesas de campo</h2>
+  <form method="post" action="{{ url_for('pessoas.despesa_minha') }}" enctype="multipart/form-data">{{ csrf() }}
+    <label class="bloco">Foto do recibo <input type="file" name="recibo" accept="image/*,.pdf" capture="environment" required></label>
+    <div class="grade g3">
+      <label class="bloco">OS <select name="os"><option value="">(sem OS)</option>{% for o in abertas %}<option value="{{ o.id }}">{{ o.numero }} · {{ o.descricao[:40] }}</option>{% endfor %}</select></label>
+      <label class="bloco">Valor <input name="valor" inputmode="decimal" placeholder="vazio = lê do recibo"></label>
+      <label class="bloco">Tipo <select name="categoria"><option value="">(lê do recibo)</option>{% for k, v in categorias.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    </div>
+    <button class="btn mt">Enviar para reembolso</button>
+  </form>
+  {% if despesas %}<ul class="resumo-lista mt">{% for x in despesas %}<li class="{{ 'alerta' if x.status == 'recusada' }}">{{ x.data|dt }} · {{ categorias[x.categoria] }} · {{ x.valor|brl }}{% if x.os %} · OS {{ x.os.numero }}{% endif %} ·
+    {% if x.status == 'pendente' %}<span class="tag amarela">aguardando</span>{% elif x.status == 'aprovada' %}<span class="tag verde">aprovada</span>{% else %}<span class="tag verm">recusada</span> {{ x.motivo }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+</div>
+
 <div class="grade g2">
   <div class="card"><h2>Minha semana</h2>
     {% if agenda %}<ul class="resumo-lista">{% for a in agenda %}<li>{{ a.data|dt('%d/%m') }} · {{ a.os.numero ~ ' · ' if a.os }}{{ a.local or (a.os.local_obra if a.os else '') }}{% if a.veiculo %} · carro {{ a.veiculo }}{% endif %}{% if a.saida %} · sai {{ a.saida }}{% endif %}</li>{% endfor %}</ul>

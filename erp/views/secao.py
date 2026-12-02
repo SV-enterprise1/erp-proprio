@@ -28,6 +28,8 @@ def _contadores(chaves):
         "chamados_abertos": lambda: (__import__("erp.models", fromlist=["x"]).ChamadoGarantia.query.filter(
             __import__("erp.models", fromlist=["x"]).ChamadoGarantia.status == "aberto").count(), "abertos"),
         "cotacoes": lambda: (Cotacao.query.filter_by(status="aberta").count(), "abertas"),
+        "despesas_pendentes": lambda: (__import__("erp.models", fromlist=["x"]).Despesa.query.filter_by(
+            status="pendente").count(), "para aprovar"),
         "pedidos_receber": lambda: (Compra.query.filter_by(status="enviada").count(), "a receber"),
         "notas": lambda: (NotaEntrada.query.filter(NotaEntrada.status.in_(("pendente", "resumo"))).count(),
                           "para dar entrada"),
