@@ -122,3 +122,15 @@ class TestDespesas(BaseAlmox):
         # usuário sem cadastro de colaborador não lança pelo Meu espaço
         o = self.cliente_http("outro@x.com")
         self.assertEqual(o.post("/despesas/minha", data={"_csrf": o.token}).status_code, 403)
+
+
+class TestEmailDeTeste(BaseAlmox):
+    def test_botao_testar_email(self):
+        h = self.cliente_http("um@x.com")
+        r = h.post("/config/saude", data={"_csrf": h.token, "acao": "testar_email"}, follow_redirects=True)
+        self.assertIn("não saiu", r.get_data(as_text=True))  # sem SMTP
+        self.app.config["SMTP_HOST"] = "smtp.teste"
+        with mock.patch("erp.services.correio.enviar") as enviar:
+            r = h.post("/config/saude", data={"_csrf": h.token, "acao": "testar_email"}, follow_redirects=True)
+            self.assertEqual(enviar.call_args.args[0], "um@x.com")
+        self.assertIn("E-mail de teste enviado", r.get_data(as_text=True))

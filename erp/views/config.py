@@ -257,6 +257,15 @@ def saude():
             r = svc_saude.checar(empresa_id=g.usuario.empresa_id)
             flash(f"Checagem: {r['total']} tela(s) abertas, " + ("nenhuma com erro." if r["ok"] else
                   f"{len(r['falhas'])} com erro."), "ok" if r["ok"] else "erro")
+        elif acao == "testar_email":
+            from erp.services import correio
+            try:
+                correio.enviar(g.usuario.email, "Teste do e-mail do sistema",
+                               "Se você recebeu esta mensagem, o e-mail do sistema está funcionando: resumo semanal, "
+                               "régua de cobrança e pacote do contador já podem sair por e-mail.")
+                flash(f"E-mail de teste enviado para {g.usuario.email}. Confira a caixa de entrada (e o spam).", "ok")
+            except correio.ErroCorreio as e:
+                flash(f"O e-mail não saiu: {e}. Confira as variáveis SMTP no Render.", "erro")
         elif acao in ("resolver", "resolver_todos"):
             q = ErroSistema.query.filter(ErroSistema.empresa_id == g.usuario.empresa_id, ErroSistema.resolvido.is_(False))
             if acao == "resolver":
@@ -266,7 +275,8 @@ def saude():
             db.session.commit()
             flash("Marcado como resolvido.", "ok")
         return redirect(url_for("cfg.saude"))
-    return render_template("cfg/saude.html", s=svc_saude.resumo(g.usuario.empresa_id))
+    from erp.services import correio
+    return render_template("cfg/saude.html", s=svc_saude.resumo(g.usuario.empresa_id), email_ligado=correio.ligado())
 
 
 @bp.get("/auditoria")
