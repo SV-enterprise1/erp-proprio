@@ -17,7 +17,8 @@ PAGINAS = ["/painel", "/dono", "/os", "/os/cronograma", "/os/propostas", "/secao
            "/compras/cotacoes/", "/estoque/", "/estoque/certificados/", "/maquinas/", "/seguranca/", "/visitas",
            "/fiscal/nfse/", "/config/backup", "/config/cobranca", "/assistente", "/avisos", "/primeiros-passos",
            "/config/auditoria", "/config/saude", "/config/minha-senha", "/os/avaliacoes", "/agenda/", "/agenda/minha",
-           "/os/chamados", "/oficina/tv", "/os/capacidade", "/soldagem"]
+           "/os/chamados", "/oficina/tv", "/os/capacidade", "/soldagem", "/pessoas", "/eu",
+           "/documentos-empresa", "/ferramentas", "/contador"]
 
 
 def commit_publicado():
@@ -112,7 +113,8 @@ def _paginas_da_empresa():
     extras = []
     o = OrdemServico.query.order_by(OrdemServico.id.desc()).first()
     if o:
-        extras += [f"/os/{o.id}", f"/os/{o.id}/orcamento", f"/os/{o.id}/qualidade", f"/os/{o.id}/databook.pdf"]
+        extras += [f"/os/{o.id}", f"/os/{o.id}/orcamento", f"/os/{o.id}/qualidade", f"/os/{o.id}/databook.pdf",
+                   f"/os/{o.id}/rdo"]
     c = Compra.query.order_by(Compra.id.desc()).first()
     if c:
         extras.append(f"/compras/{c.id}")

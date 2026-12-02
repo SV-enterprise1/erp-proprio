@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}Pacote do contador{% endblock %}
+{% block conteudo %}
+{{ ajuda('contador') }}
+<div class="grade g2">
+  <form method="get" class="card"><h2>Baixar o pacote do mês</h2>
+    <p class="mb">Um ZIP com os XML das notas emitidas (NF-e, NFC-e, NFS-e) e recebidas, e uma planilha com as contas pagas e recebidas, o extrato, as horas por colaborador, as férias e as admissões do mês.</p>
+    <div class="linha-form"><label>Mês <input type="month" name="mes" value="{{ mes }}" required></label><input type="hidden" name="baixar" value="1"><button class="btn">Baixar</button></div>
+  </form>
+  <form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="config"><h2>Enviar sozinho todo mês</h2>
+    <label class="bloco">E-mail do contador <input type="email" name="email" value="{{ e.contador_email or '' }}" maxlength="160"></label>
+    <label class="mt"><input type="checkbox" name="enviar" value="1" {{ 'checked' if e.contador_enviar }}> Mandar o mês anterior no dia 1</label>
+    {% if not email_ligado %}<p class="flash erro mt">O e-mail do sistema (SMTP) não está configurado no Render: o envio automático só funciona depois disso. O download funciona sempre.</p>{% endif %}
+    <button class="btn sec mt">Salvar</button>
+  </form>
+</div>
+{% if e.contador_email and email_ligado %}
+<form method="post" class="card linha-form">{{ csrf() }}<input type="hidden" name="acao" value="enviar"><label>Mandar agora o mês <input type="month" name="mes" value="{{ mes }}" required></label><button class="btn sec">Enviar para {{ e.contador_email }}</button></form>
+{% endif %}
+{% endblock %}

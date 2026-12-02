@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}Pessoas{% endblock %}
+{% block conteudo %}
+{{ ajuda('pessoas') }}
+{% set sit = {'a_tirar': 'a tirar', 'vencendo': 'vence logo', 'vencida': 'vencida (dobra)', 'aquisicao': 'em aquisição', 'quitado': 'tirada'} %}
+<div class="grade g2">
+  <div class="card"><h2>A resolver</h2>
+    {% if p.alertas %}<ul class="resumo-lista">{% for a in p.alertas %}
+      <li class="{{ 'alerta' if a.grave }}"><a href="{{ url_for('pessoas.colaborador', cid=a.c.id) }}">{{ a.c.nome }}</a> · {{ a.texto }}</li>{% endfor %}</ul>
+    {% else %}<p class="mute">Nenhuma férias ou exame vencendo.</p>{% endif %}
+  </div>
+  <form method="post" class="card" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="acao" value="holerites">
+    <h2>Holerites do mês (PDF único)</h2>
+    <p class="mute mb">O PDF que o contador manda com todos: cada página vai para o colaborador cujo nome aparece nela, e ele vê no Meu espaço (com aviso no celular).</p>
+    <div class="grade g3">
+      <label class="bloco">PDF <input type="file" name="pdf" accept=".pdf" required></label>
+      <label class="bloco">Competência <input type="month" name="competencia" value="{{ mes }}"></label>
+      <label class="bloco">Tipo <select name="tipo">{% for k, v in tipos_doc.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    </div>
+    <button class="btn mt">Separar e enviar</button>
+  </form>
+</div>
+
+<div class="card"><h2>Colaboradores</h2>
+  <div class="tabela"><table><thead><tr><th>Nome</th><th>Setor</th><th>Admissão</th><th>Férias</th><th>ASO</th><th>Usuário</th></tr></thead><tbody>
+  {% for l in p.linhas %}{% set aberto = l.periodos|rejectattr('situacao', 'in', ['quitado', 'aquisicao'])|list %}
+    <tr><td><a href="{{ url_for('pessoas.colaborador', cid=l.c.id) }}">{{ l.c.nome }}</a></td><td>{{ l.c.setor }}</td><td>{{ l.c.admitido_em|dt if l.c.admitido_em else '—' }}</td>
+    <td>{% if l.ferias_agora %}<span class="tag verde">de férias</span>{% elif aberto %}{% set pior = aberto|first %}{{ l.saldo }} dia(s) · <span class="{{ 'txt-verm' if pior.situacao in ('vencida', 'vencendo') }}">{{ sit[pior.situacao] }}</span>{% elif l.c.admitido_em %}em dia{% else %}<span class="mute">sem admissão</span>{% endif %}</td>
+    <td>{% if l.aso.situacao == 'sem' %}<span class="mute">—</span>{% else %}<span class="{{ 'txt-verm' if l.aso.situacao in ('vencido', 'vencendo', 'inapto') }}">{{ {'ok': 'em dia', 'vencendo': 'vence', 'vencido': 'vencido', 'inapto': 'inapto'}[l.aso.situacao] }}</span>{% if l.aso.proximo %} {{ l.aso.proximo|dt }}{% endif %}{% endif %}</td>
+    <td>{{ '✓' if l.c.usuario_id else '' }}</td></tr>
+  {% endfor %}</tbody></table></div>
+  <form method="post" class="linha-form mt">{{ csrf() }}<input type="hidden" name="acao" value="novo">
+    <label>Nome <input name="nome" required maxlength="120"></label><label>Setor <input name="setor" maxlength="60"></label>
+    <label>Admissão <input type="date" name="admitido_em"></label><button class="btn sec">Cadastrar</button></form>
+</div>
+{% endblock %}

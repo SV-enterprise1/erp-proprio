@@ -67,7 +67,9 @@ class Empresa(db.Model):
     meta_margem = db.Column(db.Numeric(5, 2))  # margem de contribuição desejada, em %
     google_avaliacao_url = db.Column(db.String(300), default="")  # link "avalie no Google" (perfil da empresa)
     garantia_meses = db.Column(db.Integer, default=12)  # garantia padrão das obras
-    horas_pessoa_semana = db.Column(db.Numeric(5, 1))  # horas produtivas por pessoa na semana (vazio = 40)
+    horas_pessoa_semana = db.Column(db.Numeric(5, 1))
+    contador_email = db.Column(db.String(160), default="")  # recebe o pacote do mês no dia 1
+    contador_enviar = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())  # horas produtivas por pessoa na semana (vazio = 40)
     tv_token = db.Column(db.String(48), unique=True)  # link do painel da oficina (TV), sem login
     criada_em = db.Column(db.DateTime, default=agora_utc)
 
@@ -100,13 +102,13 @@ PAPEIS = {"dono": "Dono (tudo)", "gerente": "Gerente", "supervisor": "Supervisor
 # ("estoque") ficam só com almoxarife, supervisor, gerente e dono: toda retirada tem um responsável.
 ACESSOS = {"dono": {"*"},
            "gerente": {"produtos", "clientes", "fornecedores", "estoque", "compras", "vendas", "pdv", "financeiro",
-                       "relatorios", "fiscal", "os", "almoxarifado"},
+                       "relatorios", "fiscal", "os", "almoxarifado", "rh"},
            "supervisor": {"os", "almoxarifado", "estoque", "produtos_ver", "compras_ver", "fornecedores_ver"},
            "almoxarife": {"almoxarifado", "estoque", "produtos", "os_ver", "compras_ver", "fornecedores_ver"},
            "estoquista": {"produtos", "fornecedores", "compras", "estoque_ver", "os_ver"},
            "vendedor": {"pdv", "vendas", "clientes", "produtos_ver"},
            "financeiro": {"financeiro", "relatorios", "clientes", "fornecedores", "vendas_ver", "fiscal",
-                          "compras_ver", "os_ver"}}
+                          "compras_ver", "os_ver", "rh"}}
 # módulos que a empresa pode desligar (fica só o que usa) e as áreas que dependem de cada um
 MODULOS = {"vendas": "Vendas e orçamentos", "pdv": "PDV de loja (frente de caixa e cupom NFC-e)",
            "nfe": "Emissão de NF-e de venda", "relatorios": "Relatórios de lucro, curva ABC e DRE"}
@@ -119,7 +121,8 @@ AREAS = {"os": "Abrir, encerrar e cancelar OS", "os_ver": "Ver OS e o diário",
          "compras_ver": "Ver compras", "fornecedores": "Cadastrar fornecedores", "fornecedores_ver": "Ver fornecedores",
          "clientes": "Clientes", "financeiro": "Financeiro: contas, banco, saneamento e alertas",
          "relatorios": "Relatórios", "vendas": "Vendas e orçamentos", "vendas_ver": "Ver vendas", "pdv": "PDV",
-         "fiscal": "Emitir NF-e", "config": "Configurações, usuários e agenda"}
+         "fiscal": "Emitir NF-e", "rh": "Pessoas: férias, exames, holerites e documentos da empresa",
+         "config": "Configurações, usuários e agenda"}
 
 
 class Usuario(DaEmpresa, db.Model):
@@ -654,6 +657,7 @@ class OSAnexo(DaEmpresa, db.Model):
     autor = db.Column(db.String(120), default="")
     criado_em = db.Column(db.DateTime, default=agora_utc)
     visivel_cliente = db.Column(db.Boolean, default=False, nullable=False)  # aparece no acompanhamento do cliente
+    rdo_id = db.Column(db.Integer, db.ForeignKey("relatorio_obra.id", ondelete="SET NULL"), index=True)  # foto do RDO
 
     @property
     def imagem(self):
@@ -743,6 +747,7 @@ class Colaborador(DaEmpresa, db.Model):
     usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id", ondelete="SET NULL"))  # para avisar no celular dele
     ativo = db.Column(db.Boolean, default=True, nullable=False)
     na_producao = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())  # conta na capacidade
+    admitido_em = db.Column(db.Date)  # base das férias
     sinete = db.Column(db.String(20), default="")  # marca do soldador (identifica quem soldou a junta)
     __table_args__ = (db.UniqueConstraint("empresa_id", "nome"),)
 
@@ -1473,3 +1478,117 @@ class ChamadoGarantia(DaEmpresa, db.Model):
     respondido_em = db.Column(db.DateTime)
     os = db.relationship("OrdemServico", foreign_keys=[os_id])
     os_servico = db.relationship("OrdemServico", foreign_keys=[os_servico_id])
+
+
+class Ferias(DaEmpresa, db.Model):
+    """Férias gozadas (ou programadas) de um período aquisitivo. Período = o ano que começa em `aquisitivo_inicio`."""
+    id = db.Column(db.Integer, primary_key=True)
+    colaborador_id = db.Column(db.Integer, db.ForeignKey("colaborador.id"), nullable=False, index=True)
+    aquisitivo_inicio = db.Column(db.Date, nullable=False)
+    inicio = db.Column(db.Date, nullable=False)
+    dias = db.Column(db.Integer, nullable=False)
+    abono_dias = db.Column(db.Integer, default=0, nullable=False)  # dias vendidos (até 10)
+    obs = db.Column(db.String(300), default="")
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    colaborador = db.relationship("Colaborador")
+
+
+class ExameOcupacional(DaEmpresa, db.Model):
+    """ASO: admissional, periódico, retorno ao trabalho, mudança de função ou demissional."""
+    id = db.Column(db.Integer, primary_key=True)
+    colaborador_id = db.Column(db.Integer, db.ForeignKey("colaborador.id"), nullable=False, index=True)
+    tipo = db.Column(db.String(12), nullable=False)
+    data = db.Column(db.Date, nullable=False)
+    validade_meses = db.Column(db.Integer)  # até o próximo periódico (vazio = não vence)
+    apto = db.Column(db.Boolean, default=True, nullable=False)
+    restricoes = db.Column(db.String(300), default="")
+    clinica = db.Column(db.String(120), default="")
+    arquivo_nome = db.Column(db.String(160), default="")
+    arquivo_mime = db.Column(db.String(100), default="")
+    arquivo = db.deferred(db.Column(db.LargeBinary))
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    colaborador = db.relationship("Colaborador")
+
+
+class DocumentoColaborador(DaEmpresa, db.Model):
+    """Holerite, recibo de férias, informe de rendimentos... que o colaborador vê no Meu espaço."""
+    id = db.Column(db.Integer, primary_key=True)
+    colaborador_id = db.Column(db.Integer, db.ForeignKey("colaborador.id"), nullable=False, index=True)
+    tipo = db.Column(db.String(12), nullable=False)
+    competencia = db.Column(db.String(7), default="")  # AAAA-MM
+    descricao = db.Column(db.String(160), default="")
+    arquivo_nome = db.Column(db.String(160), nullable=False)
+    arquivo_mime = db.Column(db.String(100), nullable=False)
+    arquivo = db.deferred(db.Column(db.LargeBinary, nullable=False))
+    visto_em = db.Column(db.DateTime)
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    colaborador = db.relationship("Colaborador")
+
+
+class DocumentoEmpresa(DaEmpresa, db.Model):
+    """Documento da empresa com validade: alvará, AVCB, certidões negativas, seguros, licenças."""
+    id = db.Column(db.Integer, primary_key=True)
+    tipo = db.Column(db.String(16), nullable=False)
+    nome = db.Column(db.String(120), nullable=False)
+    numero = db.Column(db.String(60), default="")
+    orgao = db.Column(db.String(120), default="")
+    emitido_em = db.Column(db.Date)
+    vence_em = db.Column(db.Date)
+    arquivo_nome = db.Column(db.String(160), default="")
+    arquivo_mime = db.Column(db.String(100), default="")
+    arquivo = db.deferred(db.Column(db.LargeBinary))
+    obs = db.Column(db.String(300), default="")
+    ativo = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())  # o renovado sai da lista
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+
+
+class Ferramenta(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(120), nullable=False)
+    codigo = db.Column(db.String(40), default="")  # patrimônio
+    categoria = db.Column(db.String(60), default="")
+    valor = db.Column(db.Numeric(12, 2))
+    situacao = db.Column(db.String(12), default="disponivel", nullable=False)  # disponivel|emprestada|manutencao|baixada
+    obs = db.Column(db.String(300), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+
+
+class CautelaFerramenta(DaEmpresa, db.Model):
+    """Ferramenta entregue a um colaborador, com a assinatura dele, e a devolução."""
+    id = db.Column(db.Integer, primary_key=True)
+    ferramenta_id = db.Column(db.Integer, db.ForeignKey("ferramenta.id"), nullable=False, index=True)
+    colaborador_id = db.Column(db.Integer, db.ForeignKey("colaborador.id"), nullable=False, index=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id", ondelete="SET NULL"))
+    retirada_em = db.Column(db.DateTime, default=agora_utc, nullable=False)
+    previsao = db.Column(db.Date)
+    assinatura = db.Column(db.LargeBinary)
+    devolvida_em = db.Column(db.DateTime)
+    estado = db.Column(db.String(10), default="")  # ok | danificada | perdida
+    obs = db.Column(db.String(300), default="")
+    autor = db.Column(db.String(120), default="")
+    recebido_por = db.Column(db.String(120), default="")
+    ferramenta = db.relationship("Ferramenta")
+    colaborador = db.relationship("Colaborador")
+    os = db.relationship("OrdemServico")
+
+
+class RelatorioObra(DaEmpresa, db.Model):
+    """RDO: o dia na obra (clima, equipe, o que foi feito, ocorrências, fotos) com a assinatura do cliente."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    data = db.Column(db.Date, nullable=False)
+    clima_manha = db.Column(db.String(12), default="")
+    clima_tarde = db.Column(db.String(12), default="")
+    equipe = db.Column(db.Text, default="")
+    atividades = db.Column(db.Text, default="")
+    ocorrencias = db.Column(db.Text, default="")
+    cliente_nome = db.Column(db.String(120), default="")
+    assinatura = db.Column(db.LargeBinary)
+    assinado_em = db.Column(db.DateTime)
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    os = db.relationship("OrdemServico")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "os_id", "data"),)

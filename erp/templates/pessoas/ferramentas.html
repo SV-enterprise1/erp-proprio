@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titulo %}Ferramentas{% endblock %}
+{% block conteudo %}
+{{ ajuda('ferramentas') }}
+<div class="card"><h2>Com os técnicos</h2>
+  {% if em_uso %}<div class="tabela"><table><thead><tr><th>Ferramenta</th><th>Com</th><th>Desde</th><th>Devolver até</th><th>Devolução</th></tr></thead><tbody>
+  {% for x in em_uso %}<tr class="{{ 'linha-alerta' if x.previsao and x.previsao < hoje }}"><td>{{ x.ferramenta.nome }}{% if x.ferramenta.codigo %} <small class="mute">{{ x.ferramenta.codigo }}</small>{% endif %}{% if x.os %}<br><small class="mute">OS {{ x.os.numero }}</small>{% endif %}</td>
+    <td><a href="{{ url_for('pessoas.termo', cid=x.colaborador_id) }}" target="_blank" rel="noopener">{{ x.colaborador.nome }}</a></td><td>{{ x.retirada_em|dt }}</td>
+    <td>{{ x.previsao|dt if x.previsao else '—' }}{% if x.previsao and x.previsao < hoje %} <span class="tag verm">atrasada</span>{% endif %}</td>
+    <td><form method="post" class="linha-form">{{ csrf() }}<input type="hidden" name="acao" value="devolver"><input type="hidden" name="cautela" value="{{ x.id }}">
+      <select name="estado" aria-label="Estado na devolução">{% for k, v in estados.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+      <input name="obs" maxlength="200" placeholder="observação" aria-label="Observação"><button class="btn sec peq">Devolvida</button></form></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="mute">Nenhuma ferramenta com técnico agora.</p>{% endif %}
+</div>
+<div class="grade g2">
+  <form method="post" class="card" data-assinatura>{{ csrf() }}<input type="hidden" name="acao" value="entregar"><h2>Entregar ferramenta</h2>
+    <div class="grade g2">
+      <label class="bloco">Ferramenta <select name="ferramenta" required>{% for x in todas if x.situacao == 'disponivel' %}<option value="{{ x.id }}">{{ x.nome }}{% if x.codigo %} ({{ x.codigo }}){% endif %}</option>{% endfor %}</select></label>
+      <label class="bloco">Para <select name="colaborador" required>{% for c in colaboradores %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="grade g2">
+      <label class="bloco">Devolver até <input type="date" name="previsao"></label>
+      <label class="bloco">OS <select name="os"><option value="">(nenhuma)</option>{% for o in abertas %}<option value="{{ o.id }}">{{ o.numero }} · {{ o.descricao[:40] }}</option>{% endfor %}</select></label>
+    </div>
+    <input type="hidden" name="assinatura" value="">
+    <p class="mb mt"><b>Assinatura de quem recebe</b> <button type="button" class="btn sec peq" data-limpar-assinatura>Limpar</button></p>
+    <canvas class="quadro-assinatura" width="900" height="300" aria-label="Quadro para assinar com o dedo"></canvas>
+    <button class="btn mt">Entregar</button>
+  </form>
+  <form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="cadastrar"><h2>Cadastrar ferramenta</h2>
+    <label class="bloco">Nome <input name="nome" required maxlength="120" placeholder="ex.: Esmerilhadeira 7&quot; Bosch"></label>
+    <div class="grade g3">
+      <label class="bloco">Código / patrimônio <input name="codigo" maxlength="40"></label>
+      <label class="bloco">Categoria <input name="categoria" maxlength="60" placeholder="ex.: elétrica"></label>
+      <label class="bloco">Valor (R$) <input name="valor" inputmode="decimal"></label>
+    </div>
+    <button class="btn mt">Cadastrar</button>
+  </form>
+</div>
+<div class="card"><h2>Todas as ferramentas</h2>
+  <div class="tabela"><table><thead><tr><th>Ferramenta</th><th>Código</th><th>Categoria</th><th>Valor</th><th>Situação</th></tr></thead><tbody>
+  {% for x in todas %}<tr><td>{{ x.nome }}</td><td>{{ x.codigo }}</td><td>{{ x.categoria }}</td><td>{{ x.valor|brl if x.valor else '' }}</td>
+    <td>{% if x.situacao == 'emprestada' %}{{ situacoes[x.situacao] }}{% else %}<form method="post" class="linha-form">{{ csrf() }}<input type="hidden" name="acao" value="situacao"><input type="hidden" name="ferramenta" value="{{ x.id }}">
+      <select name="situacao" aria-label="Situação de {{ x.nome }}">{% for k, v in situacoes.items() if k != 'emprestada' %}<option value="{{ k }}" {{ 'selected' if x.situacao == k }}>{{ v }}</option>{% endfor %}</select><button class="btn sec peq">Mudar</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5" class="mute">Nenhuma ferramenta cadastrada.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+<script src="{{ url_for('static', filename='assinatura.js') }}"></script>
+{% endblock %}

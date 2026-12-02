@@ -367,12 +367,31 @@ def databook_pdf(o):
                     f" · {v}" for v in (p.norma, p.material, p.consumivel, p.posicoes, p.espessura) if v)),
                     new_x="LMARGIN", new_y="NEXT")
 
+    # relatórios diários de obra
+    from erp.services import rdo as svc_rdo
+    rdos = sorted(svc_rdo.da_os(o), key=lambda r: r.data)
+    if rdos:
+        pdf.add_page()
+        titulo("6. Relatórios diários de obra (RDO)")
+        with pdf.table(col_widths=(20, 26, 84, 48), line_height=4.6) as t:
+            pdf.set_font("Helvetica", "", 8.5)
+            cab = t.row()
+            for c in ("Data", "Clima", "Atividades e ocorrências", "Equipe / assinado por"):
+                cab.cell(c)
+            for r in rdos:
+                linha = t.row()
+                linha.cell(f"{r.data:%d/%m/%Y}")
+                linha.cell(_txt(" / ".join(svc_rdo.CLIMAS.get(x, "") for x in (r.clima_manha, r.clima_tarde) if x)))
+                linha.cell(_txt(r.atividades[:900] + (f"\nOcorrências: {r.ocorrencias[:400]}" if r.ocorrencias else "")))
+                linha.cell(_txt((r.equipe or "")[:200] + (f"\nAssinado: {r.cliente_nome}" if r.assinado_em
+                                                          else "\n(sem assinatura)")))
+
     # documentos
     docs = [a for a in OSAnexo.query.filter_by(os_id=o.id).order_by(OSAnexo.id).all() if not a.imagem]
     if docs or o.entrega_em:
         if pdf.get_y() > pdf.h - 70:
             pdf.add_page()
-        titulo("6. Documentos e entrega")
+        titulo("7. Documentos e entrega")
         pdf.set_font("Helvetica", "", 9.5)
         for a in docs:
             pdf.multi_cell(largura, 5, _txt(f"- {a.descricao or a.nome} ({a.nome})"), new_x="LMARGIN", new_y="NEXT")

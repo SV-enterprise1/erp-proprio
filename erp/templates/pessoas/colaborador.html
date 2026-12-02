@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block titulo %}{{ c.nome }} · pessoas{% endblock %}
+{% block conteudo %}
+{% set sit = {'a_tirar': 'a tirar', 'vencendo': 'vence logo', 'vencida': 'vencida: pagar em dobro', 'aquisicao': 'em aquisição', 'quitado': 'tirada'} %}
+<div class="barra-acoes mb"><a href="{{ url_for('pessoas.inicio') }}">← Pessoas</a><span class="esp"></span>
+  <a class="btn sec" href="{{ url_for('sst.colaborador', cid=c.id) }}">EPI e treinamentos</a></div>
+
+<form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="dados"><h2>{{ c.nome }}</h2>
+  <div class="grade g3">
+    <label class="bloco">Admissão <input type="date" name="admitido_em" value="{{ c.admitido_em.isoformat() if c.admitido_em else '' }}"></label>
+    <label class="bloco">Setor <input name="setor" value="{{ c.setor or '' }}" maxlength="60"></label>
+    <label class="bloco">Usuário (Meu espaço) <select name="usuario"><option value="">(nenhum)</option>{% for u in usuarios %}<option value="{{ u.id }}" {{ 'selected' if c.usuario_id == u.id }}>{{ u.nome }} · {{ u.email }}</option>{% endfor %}</select></label>
+  </div>
+  <label class="mt"><input type="checkbox" name="ativo" value="1" {{ 'checked' if c.ativo }}> Ativo</label>
+  <button class="btn sec mt">Salvar</button>
+</form>
+
+<div class="card" id="ferias"><h2>Férias</h2>
+  {% if not c.admitido_em %}<p class="mute">Informe a data de admissão para calcular os períodos.</p>{% else %}
+  <div class="tabela"><table><thead><tr><th>Período aquisitivo</th><th>Tirar até</th><th>Tiradas</th><th>Saldo</th><th>Situação</th></tr></thead><tbody>
+  {% for p in periodos|reverse %}<tr class="{{ 'linha-alerta' if p.situacao in ('vencida', 'vencendo') }}">
+    <td>{{ p.inicio|dt }} a {{ p.fim|dt }}</td><td>{{ p.limite|dt }}</td>
+    <td>{% for f in p.ferias %}{{ f.inicio|dt }} ({{ f.dias }}d{% if f.abono_dias %} + {{ f.abono_dias }} vendidos{% endif %})
+      <form method="post" class="inline">{{ csrf() }}<input type="hidden" name="acao" value="cancelar_ferias"><input type="hidden" name="ferias" value="{{ f.id }}"><button class="btn sec peq" data-confirma="Cancelar estas férias (sai da agenda também)?">Cancelar</button></form>{{ '; ' if not loop.last }}{% else %}—{% endfor %}</td>
+    <td>{{ p.saldo }}</td><td>{{ sit[p.situacao] }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if abertos %}
+  <form method="post" class="mt">{{ csrf() }}<input type="hidden" name="acao" value="ferias"><h3>Marcar férias</h3>
+    <div class="grade g3">
+      <label class="bloco">Período <select name="periodo">{% for p in abertos %}<option value="{{ p.inicio.isoformat() }}">{{ p.inicio|dt }} a {{ p.fim|dt }} ({{ p.saldo }} dias)</option>{% endfor %}</select></label>
+      <label class="bloco">Primeiro dia <input type="date" name="inicio" required></label>
+      <label class="bloco">Dias <input type="number" name="dias" min="5" max="30" value="30" required></label>
+    </div>
+    <div class="grade g2">
+      <label class="bloco">Dias vendidos (abono, até 10) <input type="number" name="abono" min="0" max="10" value="0"></label>
+      <label class="bloco">Observação <input name="obs" maxlength="300"></label>
+    </div>
+    <p class="mute mt">Regras da CLT conferidas: até 3 partes (uma com 14 dias ou mais, as outras com 5 ou mais), não começa na sexta nem no sábado, aviso com 30 dias. As férias entram na agenda da equipe e saem da capacidade da oficina.</p>
+    <button class="btn mt">Marcar</button>
+  </form>{% endif %}{% endif %}
+</div>
+
+<div class="card" id="aso"><h2>Exames ocupacionais (ASO)</h2>
+  {% if aso.proximo %}<p class="mb">Próximo periódico: <b class="{{ 'txt-verm' if aso.situacao in ('vencido', 'vencendo') }}">{{ aso.proximo|dt }}</b></p>{% endif %}
+  {% if exames %}<ul class="resumo-lista">{% for x in exames %}<li class="{{ 'alerta' if not x.apto }}">{{ tipos_aso[x.tipo] }} · {{ x.data|dt }} · {{ 'apto' if x.apto else 'inapto' }}{% if x.restricoes %} ({{ x.restricoes }}){% endif %}{% if x.clinica %} · {{ x.clinica }}{% endif %}
+    {% if x.arquivo_nome %}<a href="{{ url_for('pessoas.aso_arquivo', xid=x.id) }}" target="_blank" rel="noopener">ASO</a>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  <form method="post" class="mt" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="acao" value="aso">
+    <div class="grade g3">
+      <label class="bloco">Tipo <select name="tipo">{% for k, v in tipos_aso.items() %}<option value="{{ k }}" {{ 'selected' if k == 'periodico' }}>{{ v }}</option>{% endfor %}</select></label>
+      <label class="bloco">Data <input type="date" name="data" value="{{ hoje.isoformat() }}" required></label>
+      <label class="bloco">Próximo periódico em (meses) <input type="number" name="validade_meses" min="1" max="60" value="12"></label>
+    </div>
+    <div class="grade g3">
+      <label class="bloco">Resultado <select name="apto"><option value="1">Apto</option><option value="0">Inapto</option></select></label>
+      <label class="bloco">Restrições <input name="restricoes" maxlength="300"></label>
+      <label class="bloco">Clínica / médico <input name="clinica" maxlength="120"></label>
+    </div>
+    <label class="bloco">ASO (PDF ou foto) <input type="file" name="arquivo" accept=".pdf,image/*"></label>
+    <button class="btn sec mt">Registrar exame</button>
+  </form>
+</div>
+
+<div class="card" id="documentos"><h2>Documentos do colaborador</h2>
+  {% if docs %}<ul class="resumo-lista">{% for x in docs %}<li>{{ tipos_doc[x.tipo] }}{% if x.competencia %} {{ x.competencia[5:] }}/{{ x.competencia[:4] }}{% endif %}{% if x.descricao %} · {{ x.descricao }}{% endif %}
+    · <a href="{{ url_for('pessoas.documento', did=x.id) }}" target="_blank" rel="noopener">abrir</a> <small class="mute">{{ ('visto em ' ~ (x.visto_em|dt)) if x.visto_em else 'ainda não visto' }}</small>
+    <form method="post" class="inline">{{ csrf() }}<input type="hidden" name="acao" value="apagar_documento"><input type="hidden" name="documento" value="{{ x.id }}"><button class="btn sec peq" data-confirma="Apagar este documento?">Apagar</button></form></li>{% endfor %}</ul>
+  {% else %}<p class="mute">Nenhum documento enviado.</p>{% endif %}
+  <form method="post" class="mt" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="acao" value="documento">
+    <div class="grade g3">
+      <label class="bloco">Tipo <select name="tipo">{% for k, v in tipos_doc.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label class="bloco">Competência <input type="month" name="competencia"></label>
+      <label class="bloco">Arquivo <input type="file" name="arquivo" accept=".pdf,image/*" required></label>
+    </div>
+    <label class="bloco">Descrição <input name="descricao" maxlength="160"></label>
+    <button class="btn sec mt">Enviar</button>
+  </form>
+</div>
+
+{% if ferramentas %}<div class="card"><h2>Ferramentas com ele</h2><ul class="resumo-lista">{% for x in ferramentas %}<li>{{ x.ferramenta.nome }}{% if x.ferramenta.codigo %} ({{ x.ferramenta.codigo }}){% endif %} · desde {{ x.retirada_em|dt }}{% if x.previsao %} · devolver até {{ x.previsao|dt }}{% endif %}</li>{% endfor %}</ul>
+  <a class="btn sec mt" href="{{ url_for('pessoas.termo', cid=c.id) }}" target="_blank" rel="noopener">Termo de cautela (PDF)</a></div>{% endif %}
+{% endblock %}

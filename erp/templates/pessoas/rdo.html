@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block titulo %}RDO · OS {{ o.numero }}{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb"><a href="{{ url_for('almox.ver', oid=o.id) }}">← OS {{ o.numero }} · {{ o.descricao[:60] }}</a></div>
+<form method="get" class="card linha-form"><label>Dia <input type="date" name="dia" value="{{ dia.isoformat() }}" max="{{ hoje.isoformat() }}"></label><button class="btn sec">Abrir</button>
+  <span class="mute">Relatório diário de obra: um por dia, assinado pelo cliente.</span></form>
+
+{% if atual and atual.assinado_em %}
+<div class="card"><h2>RDO de {{ dia|dt }} <span class="tag verde">assinado</span></h2>
+  <p>Clima: manhã {{ climas.get(atual.clima_manha, '—') }}, tarde {{ climas.get(atual.clima_tarde, '—') }}</p>
+  <p class="mt"><b>Equipe:</b> {{ atual.equipe or '—' }}</p>
+  <p class="mt"><b>O que foi feito:</b><br>{{ atual.atividades|e|replace('\n', '<br>'|safe) }}</p>
+  {% if atual.ocorrencias %}<p class="mt"><b>Ocorrências:</b><br>{{ atual.ocorrencias|e|replace('\n', '<br>'|safe) }}</p>{% endif %}
+  {% if fotos %}<p class="mt">Fotos: {% for a in fotos %}<a href="{{ url_for('almox.anexo', aid=a.id) }}" target="_blank" rel="noopener">{{ a.nome }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  <p class="mt">Assinado por <b>{{ atual.cliente_nome }}</b> em {{ atual.assinado_em|dt('%d/%m/%Y %H:%M') }}</p>
+  <img class="assinatura-img" src="{{ url_for('pessoas.rdo_assinatura', oid=o.id, rid=atual.id) }}" alt="Assinatura de {{ atual.cliente_nome }}">
+</div>
+{% elif edita %}
+<form method="post" class="card" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="dia" value="{{ dia.isoformat() }}">
+  <h2>RDO de {{ dia|dt }}{% if atual %} <small class="mute">(rascunho: falta a assinatura)</small>{% endif %}</h2>
+  <div class="grade g2">
+    <label class="bloco">Clima de manhã <select name="clima_manha"><option value="">—</option>{% for k, v in climas.items() %}<option value="{{ k }}" {{ 'selected' if atual and atual.clima_manha == k }}>{{ v }}</option>{% endfor %}</select></label>
+    <label class="bloco">Clima à tarde <select name="clima_tarde"><option value="">—</option>{% for k, v in climas.items() %}<option value="{{ k }}" {{ 'selected' if atual and atual.clima_tarde == k }}>{{ v }}</option>{% endfor %}</select></label>
+  </div>
+  <label class="bloco">Equipe <input name="equipe" value="{{ atual.equipe if atual else equipe_agenda }}" maxlength="2000" placeholder="quem estava na obra"></label>
+  <label class="bloco">O que foi feito <textarea name="atividades" rows="5" maxlength="6000" required>{{ atual.atividades if atual else '' }}</textarea></label>
+  <label class="bloco">Ocorrências (chuva, falta de frente de serviço, pedido do cliente, acidente) <textarea name="ocorrencias" rows="3" maxlength="4000">{{ atual.ocorrencias if atual else '' }}</textarea></label>
+  <label class="bloco">Fotos <input type="file" name="fotos" accept="image/*" multiple capture="environment"></label>
+  {% if fotos %}<p class="mute mt">Já anexadas: {% for a in fotos %}{{ a.nome }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  <button class="btn mt">Salvar o RDO</button>
+</form>
+{% if atual %}
+<form method="post" class="card" data-assinatura>{{ csrf() }}<input type="hidden" name="acao" value="assinar"><input type="hidden" name="rdo" value="{{ atual.id }}"><input type="hidden" name="dia" value="{{ dia.isoformat() }}">
+  <h2>Assinatura do cliente</h2>
+  <p class="mb">Mostre o RDO ao responsável do cliente na obra e peça para assinar. Depois de assinado, não muda mais.</p>
+  <label class="bloco">Nome de quem assina <input name="nome" required maxlength="120"></label>
+  <input type="hidden" name="assinatura" value="">
+  <p class="mb mt"><b>Assinatura</b> <button type="button" class="btn sec peq" data-limpar-assinatura>Limpar</button></p>
+  <canvas class="quadro-assinatura" width="900" height="300" aria-label="Quadro para assinar com o dedo"></canvas>
+  <button class="btn mt">Confirmar assinatura</button>
+</form>
+<script src="{{ url_for('static', filename='assinatura.js') }}"></script>
+{% endif %}
+{% elif atual %}
+<div class="card"><h2>RDO de {{ dia|dt }}</h2><p>{{ atual.atividades }}</p></div>
+{% else %}<div class="card"><p class="mute">Sem RDO neste dia.</p></div>{% endif %}
+
+<div class="card"><h2>Todos os RDOs da OS</h2>
+  {% if lista %}<ul class="resumo-lista">{% for r in lista %}<li><a href="{{ url_for('pessoas.rdo_os', oid=o.id, dia=r.data.isoformat()) }}">{{ r.data|dt }}</a> · {{ r.atividades[:90] }}{% if r.assinado_em %} <span class="tag verde">assinado</span>{% else %} <span class="tag amarela">falta assinar</span>{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="mute">Nenhum RDO ainda.</p>{% endif %}
+</div>
+{% endblock %}

@@ -61,7 +61,8 @@ def notificacoes():
                 from flask import has_request_context
                 from erp.services import resumo_semanal
                 base = request.host_url.rstrip("/") if has_request_context() else ""
-                feitas = avisos.rotina() + resumo_semanal.rotina(url_base=base)
+                from erp.services import contador
+                feitas = avisos.rotina() + resumo_semanal.rotina(url_base=base) + contador.rotina()
                 db.session.commit()
                 linhas += [f"{nome}: avisos: {l}" for l in feitas]
             except Exception as e:  # um problema numa empresa não para as outras
