@@ -136,6 +136,19 @@ def backup(eid):
     return send_file(arquivo, mimetype="application/zip", as_attachment=True, download_name=nome)
 
 
+@bp.post("/rotinas/teste-copia/<int:eid>")
+def teste_copia(eid):
+    """Resultado do teste mensal de restauração da cópia (GitHub Actions): fica na Saúde do sistema da empresa."""
+    if not _token_ok():
+        abort(404)
+    if db.session.execute(db.select(Empresa.id).where(Empresa.id == eid)).scalar() is None:
+        abort(404)
+    d = request.get_json(silent=True) or {}
+    from erp.services import saude
+    r = saude.registrar_teste_copia(eid, d, "automático (GitHub)")
+    return jsonify(ok=r["ok"])
+
+
 @bp.post("/rotinas/executar")
 def executar():
     esperado = current_app.config.get("ROTINAS_TOKEN") or ""

@@ -1,0 +1,37 @@
+name: teste-da-copia
+
+# Todo mês: baixa a cópia de segurança de cada empresa, restaura num banco separado (aqui no GitHub, longe da
+# produção) e confere se todos os registros voltaram. O resultado aparece em Configurações > Cópia de segurança e na
+# Saúde do sistema; se falhar, avisa no celular. Usa os mesmos secrets das rotinas: ERP_URL e ROTINAS_TOKEN.
+on:
+  schedule:
+    - cron: "17 7 2 * *"  # dia 2 de cada mês, 04:17 em Brasília (depois da cópia da madrugada)
+  workflow_dispatch:
+
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Baixar, restaurar e conferir
+        env:
+          ERP_URL: ${{ secrets.ERP_URL || vars.ERP_URL || 'https://erp-oqmb.onrender.com' }}
+          ROTINAS_TOKEN: ${{ secrets.ROTINAS_TOKEN }}
+        run: |
+          if [ -z "$ROTINAS_TOKEN" ]; then echo "Configure o secret ROTINAS_TOKEN."; exit 0; fi
+          mkdir -p copias
+          ids=$(curl -fsS --retry 3 --retry-delay 30 --max-time 120 -X POST -H "X-Rotinas-Token: $ROTINAS_TOKEN" \
+            "$ERP_URL/rotinas/backup/empresas" | python3 -c "import json,sys; print(' '.join(map(str, json.load(sys.stdin)['empresas'])))")
+          falhou=0
+          for id in $ids; do
+            curl -fsS --retry 3 --retry-delay 30 --max-time 900 -X POST -H "X-Rotinas-Token: $ROTINAS_TOKEN" \
+              -o "copias/empresa_${id}.zip" "$ERP_URL/rotinas/backup/${id}?arquivos=0"
+            flask --app wsgi testar-copia "copias/empresa_${id}.zip" --empresa "$id" --enviar || falhou=1
+          done
+          exit $falhou

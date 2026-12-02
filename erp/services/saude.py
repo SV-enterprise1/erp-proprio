@@ -162,6 +162,23 @@ def checar(app=None, empresa_id=None):
     return r
 
 
+# ---------- teste de restauração da cópia ----------
+DIAS_TESTE_COPIA = 40  # o teste roda todo mês; passou disso, a Saúde mostra atrasado
+
+
+def registrar_teste_copia(empresa_id, r, origem):
+    """Guarda o resultado (só os campos conhecidos, com tamanho limitado) e avisa se a cópia não restaurou."""
+    problemas = [str(p)[:300] for p in (r.get("problemas") or [])][:30]
+    limpo = {"ok": bool(r.get("ok")) and not problemas, "tabelas": int(r.get("tabelas") or 0),
+             "registros": int(r.get("registros") or 0), "problemas": problemas, "origem": origem[:40]}
+    guardar_estado(f"teste_copia:{empresa_id}", limpo)
+    db.session.commit()
+    if not limpo["ok"]:
+        registrar_erro(RuntimeError("; ".join(problemas)[:500] or "a cópia não restaurou"),
+                       "teste de restauração da cópia", "POST", empresa_id=empresa_id)
+    return limpo
+
+
 def _da_empresa(linhas, e):
     """Das linhas das rotinas (todas as empresas), só as gerais e as desta empresa."""
     nomes = [n for (n,) in db.session.execute(db.select(Empresa.nome), execution_options={"todas_empresas": True})
@@ -180,8 +197,11 @@ def resumo(empresa_id):
         chk["falhas"] = [f for f in chk.get("falhas") or [] if f.get("empresa_id") == empresa_id]
         chk["ok"] = not chk["falhas"]
     agora = agora_utc()
+    tc = estado(f"teste_copia:{empresa_id}")
     return {"commit": commit_publicado(), "rotinas": rot,
             "rotinas_atrasadas": not rot or rot["em"] < agora - timedelta(hours=3),
             "checagem": chk, "backup_em": e.backup_em,
             "backup_atrasado": not e.backup_em or e.backup_em < agora - timedelta(days=2),
+            "teste_copia": tc,
+            "teste_copia_atrasado": not tc or tc["em"] < agora - timedelta(days=DIAS_TESTE_COPIA),
             "erros": erros(empresa_id)}

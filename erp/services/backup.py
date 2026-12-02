@@ -93,6 +93,8 @@ def gerar(empresa_id, arquivos=False):
                         final = f"{r[0]}_{b.name}" + (f"_{nome_arq}" if nome_arq else ext)
                         z.writestr(f"arquivos/{tabela}/{final[:180]}", bytes(r[1]))
         z.writestr("planilha.xlsx", _planilha(planilha))
+        z.writestr("manifesto.json", json.dumps({"empresa_id": empresa_id, "gerada_em": agora_utc().isoformat(),
+                                                 "tabelas": resumo}, ensure_ascii=False))
         z.writestr("LEIAME.txt", (
             f"Cópia de segurança de {e.nome}, gerada em {agora_utc():%d/%m/%Y %H:%M} (UTC).\n\n"
             "planilha.xlsx: as principais tabelas para consulta.\n"
@@ -123,3 +125,111 @@ def registrar_automatica(empresa_id):
     e = db.session.get(Empresa, empresa_id)
     e.backup_em = agora_utc()
     db.session.commit()
+
+
+# ---------- teste de restauração ----------
+SEM_SENHA = "restaurado:sem-senha"  # senha_hash não vai na cópia: quem restaurar define senhas novas
+
+
+def _converter(col, v):
+    """Do JSON da cópia para o tipo da coluna."""
+    if v is None:
+        return None
+    t = col.type
+    if isinstance(t, db.DateTime):
+        return datetime.fromisoformat(v)
+    if isinstance(t, db.Date):
+        return date.fromisoformat(v[:10])
+    if isinstance(t, db.Numeric):
+        return Decimal(str(v))
+    if isinstance(t, db.Boolean):
+        return bool(v)
+    return v
+
+
+def _faltando(col):
+    """Valor para coluna obrigatória que não está na cópia (segredos e arquivos)."""
+    if isinstance(col.type, db.LargeBinary):
+        return b""
+    if col.name == "senha_hash":
+        return SEM_SENHA
+    return ""
+
+
+def restaurar(arquivo_zip, url_banco="sqlite://"):
+    """Restaura a cópia num banco vazio e separado (por padrão, um SQLite em memória). Devolve (engine, contagens)."""
+    from sqlalchemy import create_engine, event as ev
+    engine = create_engine(url_banco)
+    if engine.dialect.name == "sqlite":
+        ev.listen(engine, "connect", lambda c, _r: c.execute("PRAGMA foreign_keys=OFF"))
+    db.metadata.create_all(engine)
+    contagens = {}
+    with zipfile.ZipFile(arquivo_zip) as z, engine.begin() as con:
+        nomes = set(z.namelist())
+        for t in db.metadata.sorted_tables:
+            caminho = f"dados/{t.name}.json"
+            if caminho not in nomes:
+                continue
+            linhas = json.loads(z.read(caminho))
+            if not linhas:
+                contagens[t.name] = 0
+                continue
+            obrigatorias = [c for c in t.columns if not c.nullable and c.name not in linhas[0]
+                            and c.server_default is None and c.default is None and not c.primary_key]
+            prontas = []
+            for l in linhas:
+                r = {k: _converter(t.c[k], v) for k, v in l.items() if k in t.c}
+                for c in obrigatorias:
+                    r[c.name] = _faltando(c)
+                prontas.append(r)
+            for i in range(0, len(prontas), 500):
+                con.execute(t.insert(), prontas[i:i + 500])
+            contagens[t.name] = len(prontas)
+    return engine, contagens
+
+
+def testar(arquivo_zip):
+    """Abre a cópia, restaura num banco separado e confere: todas as tabelas presentes, quantidade de registros igual
+    ao que a cópia diz ter, e nenhuma ligação quebrada (registro apontando para outro que não está na cópia).
+    Devolve {"ok", "tabelas", "registros", "problemas": [...]}."""
+    from sqlalchemy import func, select, text
+    problemas = []
+    try:
+        with zipfile.ZipFile(arquivo_zip) as z:
+            ruim = z.testzip()
+            if ruim:
+                return {"ok": False, "tabelas": 0, "registros": 0, "problemas": [f"Arquivo corrompido no ZIP: {ruim}"]}
+            nomes = set(z.namelist())
+            manifesto = json.loads(z.read("manifesto.json")) if "manifesto.json" in nomes else None
+            esperado = (manifesto or {}).get("tabelas") or {
+                n[len("dados/"):-5]: len(json.loads(z.read(n))) for n in nomes if n.startswith("dados/")}
+        if hasattr(arquivo_zip, "seek"):
+            arquivo_zip.seek(0)
+        for t in sorted(set(esperado) - {x.name for x in db.metadata.sorted_tables}):
+            problemas.append(f"Tabela {t} da cópia não existe nesta versão do sistema")
+        engine, contagens = restaurar(arquivo_zip)
+    except (zipfile.BadZipFile, ValueError, KeyError) as e:
+        return {"ok": False, "tabelas": 0, "registros": 0, "problemas": [f"Cópia ilegível: {e}"]}
+    except Exception as e:  # erro ao gravar no banco separado: a cópia não restaura
+        return {"ok": False, "tabelas": 0, "registros": 0,
+                "problemas": [f"Não restaurou: {type(e).__name__}: {str(e)[:300]}"]}
+    nomes_esperados = {tabela for tabela, _ in _tabelas()}
+    for t in sorted(nomes_esperados - set(esperado)):
+        problemas.append(f"Tabela {t} não está na cópia")
+    with engine.connect() as con:
+        for t in db.metadata.sorted_tables:
+            if t.name not in esperado:
+                continue
+            n = con.execute(select(func.count()).select_from(t)).scalar()
+            if n != esperado[t.name]:
+                problemas.append(f"{t.name}: a cópia diz {esperado[t.name]} registro(s), restaurou {n}")
+        if engine.dialect.name == "sqlite":
+            quebradas = {}
+            for tabela, _rowid, pai, _fk in con.execute(text("PRAGMA foreign_key_check")).all():
+                if pai in esperado:  # ligação para tabela que não vai na cópia (avisos, inscrições) não conta
+                    quebradas[(tabela, pai)] = quebradas.get((tabela, pai), 0) + 1
+            for (tabela, pai), n in sorted(quebradas.items()):
+                problemas.append(f"{tabela}: {n} registro(s) apontando para {pai} que não está na cópia")
+    engine.dispose()
+    return {"ok": not problemas, "tabelas": len(esperado), "registros": sum(esperado.values()),
+            "problemas": problemas, "com_manifesto": manifesto is not None}

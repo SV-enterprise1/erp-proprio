@@ -42,6 +42,19 @@ def ver(oid):
                     raise svc.ErroOrcamento(str(e))
                 flash("Proposta salva. Use Gerar PDF para baixar.", "ok")
                 ancora = "#proposta"
+            elif acao == "prazo_capacidade":
+                from erp.services import capacidade, proposta
+                try:
+                    proposta.salvar(o, request.form)  # guarda o que já foi digitado no formulário
+                except proposta.ErroProposta as e:
+                    raise svc.ErroOrcamento(str(e))
+                pz = capacidade.prazo_proposta(o)
+                if pz is None:
+                    raise svc.ErroOrcamento("Sem prazo pela capacidade: orce as horas de mão de obra e marque a "
+                                            "equipe da produção em Capacidade da oficina.")
+                o.proposta_prazo = pz["texto"]
+                flash(f"Prazo pela capacidade da oficina: {pz['texto']}.", "ok")
+                ancora = "#proposta"
             elif acao == "proposta_ia":
                 from erp.services import correspondencia, proposta, proposta_ia
                 try:
@@ -114,7 +127,12 @@ def ver(oid):
             flash(str(e), "erro")
         return redirect(url_for("orc.ver", oid=o.id) + ancora)
     from erp.models import Produto
+    prazo_cap = None
+    if not o.interna and o.cliente_id and o.status == "aberta":
+        from erp.services import capacidade
+        prazo_cap = capacidade.prazo_proposta(o)
     return render_template("os/orcamento.html", o=o, r=svc.calcular(o), grupos=svc.GRUPOS, bases=svc.BASES,
+                           prazo_cap=prazo_cap,
                            produtos=Produto.query.filter(Produto.ativo.is_(True)).order_by(Produto.nome).limit(2000).all()
                            if g.usuario.pode("os") else [], rotulo_produto=svc.rotulo_produto,
                            pode_cotar=g.usuario.pode("compras"),
