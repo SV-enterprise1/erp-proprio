@@ -82,6 +82,8 @@ SECOES = [
             "pessoas.documentos_empresa", "📑", lambda u: u.pode("rh") or u.pode("config") or u.pode("financeiro")),
          _o("Ferramentas", "Quem está com qual ferramenta, com assinatura", "pessoas.ferramentas", "🧰",
             lambda u: u.pode("almoxarifado") or u.pode("os")),
+         _o("Despesas de campo", "Recibos dos técnicos para aprovar: reembolso e custo da OS", "pessoas.despesas_lista",
+            "🧾", lambda u: u.pode("financeiro"), contador="despesas_pendentes"),
          _o("Pacote do contador", "Notas, contas, extrato e horas do mês num ZIP (e por e-mail)",
             "pessoas.contador_pacote", "🗂️", lambda u: u.pode("financeiro")),
      ]},

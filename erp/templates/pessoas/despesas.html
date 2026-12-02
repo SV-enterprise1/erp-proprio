@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block titulo %}Despesas de campo{% endblock %}
+{% block conteudo %}
+{{ ajuda('despesas') }}
+<div class="card"><h2>Para aprovar <small class="mute">· {{ pendentes|length }}</small></h2>
+  {% for x in pendentes %}
+  <div class="cron-os">
+    <div class="cron-desc"><b>{{ x.colaborador.nome }}</b> · {{ x.data|dt }} · <a href="{{ url_for('pessoas.despesa_recibo', did=x.id) }}" target="_blank" rel="noopener">ver recibo</a>
+      {% if x.os %}<br><small class="mute">OS {{ x.os.numero }} · {{ x.os.descricao[:50] }}</small>{% else %}<br><small class="mute">sem OS (despesa geral)</small>{% endif %}
+      {% if x.descricao %}<br><small>{{ x.descricao }}</small>{% endif %}{% if x.lido_ia %} <span class="tag">lido pela IA: confira</span>{% endif %}</div>
+    <form method="post" class="linha-form">{{ csrf() }}<input type="hidden" name="despesa" value="{{ x.id }}">
+      <select name="categoria" aria-label="Categoria">{% for k, v in categorias.items() %}<option value="{{ k }}" {{ 'selected' if x.categoria == k }}>{{ v }}</option>{% endfor %}</select>
+      <input name="estabelecimento" value="{{ x.estabelecimento }}" maxlength="120" aria-label="Estabelecimento" placeholder="estabelecimento">
+      <input name="valor" value="{{ x.valor }}" size="8" inputmode="decimal" aria-label="Valor">
+      <input type="date" name="data" value="{{ x.data.isoformat() }}" aria-label="Data do recibo">
+      <label>Pagar em <input type="date" name="vencimento" value="{{ hoje.isoformat() }}"></label>
+      <button class="btn" name="acao" value="aprovar">Aprovar</button></form>
+    <form method="post" class="linha-form">{{ csrf() }}<input type="hidden" name="despesa" value="{{ x.id }}"><input type="hidden" name="acao" value="recusar">
+      <input name="motivo" maxlength="300" placeholder="motivo da recusa" aria-label="Motivo da recusa"><button class="btn sec peq">Recusar</button></form>
+  </div>
+  {% else %}<p class="mute">Nenhuma despesa para aprovar.</p>{% endfor %}
+</div>
+<div class="grade g2">
+  <form method="post" class="card" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="acao" value="lancar"><h2>Lançar por um técnico</h2>
+    <div class="grade g2">
+      <label class="bloco">Colaborador <select name="colaborador" required>{% for c in colaboradores %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}</select></label>
+      <label class="bloco">OS <select name="os"><option value="">(sem OS)</option>{% for o in abertas %}<option value="{{ o.id }}">{{ o.numero }} · {{ o.descricao[:40] }}</option>{% endfor %}</select></label>
+    </div>
+    <label class="bloco">Recibo (foto ou PDF) <input type="file" name="recibo" accept="image/*,.pdf" capture="environment" required></label>
+    <div class="grade g2"><label class="bloco">Valor <input name="valor" inputmode="decimal" placeholder="vazio = a IA lê"></label>
+      <label class="bloco">Categoria <select name="categoria"><option value="">(a IA escolhe)</option>{% for k, v in categorias.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label></div>
+    <button class="btn sec mt">Lançar</button>
+  </form>
+  <div class="card"><h2>Aprovado neste mês</h2>
+    {% if resumo %}<ul class="resumo-lista">{% for nome, v in resumo %}<li>{{ nome }} · {{ v|brl }}</li>{% endfor %}</ul>{% else %}<p class="mute">Nada aprovado ainda.</p>{% endif %}
+  </div>
+</div>
+<div class="card"><h2>Decididas</h2>
+  <div class="tabela"><table><thead><tr><th>Data</th><th>Colaborador</th><th>Despesa</th><th>OS</th><th>Valor</th><th>Situação</th><th></th></tr></thead><tbody>
+  {% for x in decididas %}<tr><td>{{ x.data|dt }}</td><td>{{ x.colaborador.nome }}</td><td>{{ categorias[x.categoria] }}{% if x.estabelecimento %} · {{ x.estabelecimento }}{% endif %} · <a href="{{ url_for('pessoas.despesa_recibo', did=x.id) }}" target="_blank" rel="noopener">recibo</a></td>
+    <td>{{ x.os.numero if x.os else '' }}</td><td>{{ x.valor|brl }}</td>
+    <td>{% if x.status == 'aprovada' %}<span class="tag verde">aprovada</span>{% else %}<span class="tag verm">recusada</span> <small class="mute">{{ x.motivo }}</small>{% endif %}<br><small class="mute">{{ x.decidido_por }}</small></td>
+    <td><form method="post" class="inline">{{ csrf() }}<input type="hidden" name="despesa" value="{{ x.id }}"><input type="hidden" name="acao" value="desfazer"><button class="btn sec peq" data-confirma="Voltar esta despesa para pendente?">Desfazer</button></form></td></tr>
+  {% else %}<tr><td colspan="7" class="mute">Nenhuma ainda.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

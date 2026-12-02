@@ -36,6 +36,7 @@ TIPOS = {
     "documentos": ("Documentos da empresa vencendo: alvará, AVCB, certidões (segunda de manhã)", ("rh", "config",
                                                                                                   "financeiro")),
     "ferramentas": ("Ferramentas com devolução atrasada (segunda de manhã)", ("almoxarifado", "os")),
+    "despesa": ("Despesa de campo de técnico para aprovar", ("financeiro",)),
 }
 HORA_ROTINA = 7  # avisos do dia a partir das 7h (Brasília)
 

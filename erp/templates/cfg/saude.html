@@ -19,7 +19,9 @@
     <p class="mb">A cada nova versão publicada, o sistema abre {{ chk.total if chk else 'as' }} telas principais como o dono e avisa no celular se alguma quebrar.
       {% if s.commit %}<br><small class="mute">Versão no ar: {{ s.commit[:7] }}{% if chk and chk.commit and chk.commit != s.commit %} (a última checagem foi de outra versão){% endif %}</small>{% endif %}</p>
     {% if chk and chk.falhas %}<ul class="resumo-lista">{% for f in chk.falhas %}<li class="alerta">{{ f.url }} → {{ f.status }}{% if f.erro %} ({{ f.erro }}){% endif %}</li>{% endfor %}</ul>{% endif %}
-    <form method="post" class="mt">{{ csrf() }}<button class="btn sec" name="acao" value="checar">Checar as telas agora</button></form>
+    <form method="post" class="mt barra-acoes">{{ csrf() }}<button class="btn sec" name="acao" value="checar">Checar as telas agora</button>
+      <button class="btn sec" name="acao" value="testar_email">Enviar e-mail de teste</button></form>
+    <p class="mute mt">E-mail do sistema: {{ 'configurado' if email_ligado else 'não configurado (variáveis SMTP no Render)' }}.</p>
   </div>
   <div class="card"><h2>Rotinas</h2>
     {% if s.rotinas %}<ul class="passos">{% for l in s.rotinas.resultado %}<li class="{{ 'txt-verm' if 'ERRO' in l }}">{{ l }}</li>{% endfor %}</ul>

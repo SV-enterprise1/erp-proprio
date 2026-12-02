@@ -160,6 +160,7 @@ def meu_espaco():
     c = pessoas.colaborador_do_usuario(g.usuario)
     if c is None:
         return render_template("pessoas/eu.html", c=None)
+    from erp.services import despesas as desp
     from erp.services import sst
     d = hoje()
     agenda = (AlocacaoEquipe.query.filter(AlocacaoEquipe.colaborador_id == c.id, AlocacaoEquipe.data >= d,
@@ -171,7 +172,10 @@ def meu_espaco():
                            tipos_doc=pessoas.TIPOS_DOC, sst=sst.situacao_colaborador(c, d),
                            ferramentas=documentos.em_uso(c.id), agenda=agenda,
                            proximas=Ferias.query.filter(Ferias.colaborador_id == c.id, Ferias.inicio >= d)
-                           .order_by(Ferias.inicio).all())
+                           .order_by(Ferias.inicio).all(),
+                           despesas=desp.do_colaborador(c), categorias=desp.CATEGORIAS, hoje=d,
+                           abertas=OrdemServico.query.filter_by(status="aberta").order_by(OrdemServico.numero.desc())
+                           .limit(100).all())
 
 
 # ---------- documentos da empresa ----------
@@ -360,3 +364,72 @@ def rdo_assinatura(oid, rid):
     if r.os_id != oid or not r.assinatura:
         abort(404)
     return Response(r.assinatura, mimetype="image/png", headers={"Cache-Control": "private, max-age=3600"})
+
+
+# ---------- despesas de campo ----------
+@bp.route("/despesas", methods=["GET", "POST"])
+@login_obrigatorio("financeiro")
+def despesas_lista():
+    from erp.models import Despesa
+    from erp.services import despesas as svc
+    if request.method == "POST":
+        f, acao = request.form, request.form.get("acao")
+        try:
+            if acao == "lancar":
+                c = achar(Colaborador, f.get("colaborador", type=int) or 0)
+                x = svc.lancar(c, f, _arq("recibo"), autor())
+                flash(f"Despesa de {c.nome} lançada: R$ {x.valor}.", "ok")
+            else:
+                x = achar(Despesa, f.get("despesa", type=int) or 0)
+                if acao == "aprovar":
+                    svc.editar(x, f)
+                    svc.aprovar(x, autor(), data(f.get("vencimento")))
+                    flash(f"Aprovada: R$ {x.valor} no contas a pagar" + (f" e no custo da OS {x.os.numero}." if x.os
+                                                                         else "."), "ok")
+                elif acao == "recusar":
+                    svc.recusar(x, f.get("motivo"), autor())
+                    flash("Recusada; o técnico recebe o motivo.", "ok")
+                elif acao == "desfazer":
+                    svc.desfazer(x)
+                    flash("Voltou para pendente.", "ok")
+            db.session.commit()
+        except (svc.ErroDespesa, ValueError) as ex:
+            db.session.rollback()
+            flash(str(ex) if isinstance(ex, svc.ErroDespesa) else "Data ou valor inválido.", "erro")
+        return redirect(url_for("pessoas.despesas_lista"))
+    return render_template("pessoas/despesas.html", pendentes=svc.pendentes(), categorias=svc.CATEGORIAS,
+                           decididas=Despesa.query.filter(Despesa.status != "pendente")
+                           .options(db.selectinload(Despesa.colaborador), db.selectinload(Despesa.os))
+                           .order_by(Despesa.decidido_em.desc()).limit(60).all(),
+                           resumo=svc.resumo_mes(), hoje=hoje(),
+                           colaboradores=Colaborador.query.filter_by(ativo=True).order_by(Colaborador.nome).all(),
+                           abertas=OrdemServico.query.filter_by(status="aberta").order_by(OrdemServico.numero.desc())
+                           .limit(200).all())
+
+
+@bp.post("/despesas/minha")
+@login_obrigatorio()
+def despesa_minha():
+    from erp.services import despesas as svc
+    c = pessoas.colaborador_do_usuario(g.usuario)
+    if c is None:
+        abort(403)
+    try:
+        x = svc.lancar(c, request.form, _arq("recibo"), autor())
+        db.session.commit()
+        flash(f"Despesa enviada para aprovação: R$ {x.valor}"
+              + (f" ({svc.CATEGORIAS[x.categoria].lower()}, {x.estabelecimento})" if x.estabelecimento else "") + ".", "ok")
+    except svc.ErroDespesa as ex:
+        db.session.rollback()
+        flash(str(ex), "erro")
+    return redirect(url_for("pessoas.meu_espaco") + "#despesas")
+
+
+@bp.get("/despesas/<int:did>/recibo")
+@login_obrigatorio()
+def despesa_recibo(did):
+    from erp.models import Despesa
+    x = achar(Despesa, did)
+    if not g.usuario.pode("financeiro") and x.colaborador.usuario_id != g.usuario.id:
+        abort(404)
+    return _baixar(x)

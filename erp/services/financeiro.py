@@ -6,7 +6,8 @@ from erp.models import Empresa, Lancamento, Venda, db
 from erp.util import CEM, CENTAVO, ZERO, data, hoje, mais_meses, numero
 
 CATEGORIAS = {"pagar": ["Compra de mercadoria", "Frete", "Aluguel", "Salários e pró-labore", "Impostos",
-                        "Energia, água e internet", "Marketing", "Manutenção", "Tarifas bancárias", "Outros"],
+                        "Energia, água e internet", "Marketing", "Manutenção", "Tarifas bancárias",
+                        "Despesas de viagem (reembolso)", "Despesas de obra (reembolso)", "Outros"],
               "receber": ["Venda", "Serviço", "Outros"]}
 FORMAS = {"dinheiro": "Dinheiro", "pix": "Pix", "debito": "Débito", "credito": "Crédito", "boleto": "Boleto",
           "transferencia": "Transferência", "prazo": "Crediário"}
