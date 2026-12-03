@@ -1678,3 +1678,13 @@ class NaoConformidade(DaEmpresa, db.Model):
     responsavel = db.relationship("Usuario")
     ensaio = db.relationship("EnsaioSolda")
     __table_args__ = (db.UniqueConstraint("empresa_id", "numero"),)
+
+
+@event.listens_for(Lancamento, "before_delete")
+def _ao_apagar_lancamento(mapper, conn, alvo):
+    """Conta apagada (venda cancelada, despesa desfeita...): some o histórico de lembretes da régua e a linha do
+    extrato que estava conciliada com ela volta a pendente (senão o banco recusa apagar)."""
+    conn.execute(CobrancaLembrete.__table__.delete().where(CobrancaLembrete.__table__.c.lancamento_id == alvo.id))
+    t = ExtratoLinha.__table__
+    conn.execute(t.update().where(t.c.lancamento_id == alvo.id).values(lancamento_id=None, status="pendente",
+                                                                        automatica=False))

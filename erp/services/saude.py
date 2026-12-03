@@ -92,9 +92,14 @@ def ligar(app):
     from flask import g, got_request_exception, request
 
     def _ao_errar(sender, exception, **kw):
-        u = getattr(g, "usuario", None)
-        regra = request.url_rule.rule if request.url_rule else request.path
-        registrar_erro(exception, regra, request.method, u.nome if u else "", u.empresa_id if u else None)
+        # a transação da tela que errou pode ter ficado inválida: desfaz antes de ler o usuário e gravar o erro
+        try:
+            db.session.rollback()
+            u = getattr(g, "usuario", None)
+            regra = request.url_rule.rule if request.url_rule else request.path
+            registrar_erro(exception, regra, request.method, u.nome if u else "", u.empresa_id if u else None)
+        except Exception:  # registrar o erro nunca pode virar outro erro
+            db.session.rollback()
 
     got_request_exception.connect(_ao_errar, app, weak=False)
 
