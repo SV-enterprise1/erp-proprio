@@ -498,6 +498,20 @@ def qualidade(oid):
                 except ValueError:
                     raise svc.ErroQualidade("Data inválida.")
                 ancora = "#soldas"
+            elif acao == "ensaio":
+                from erp.services import ensaios
+                arq = request.files.get("laudo_arquivo")
+                try:
+                    e = ensaios.registrar(o, f, data(f.get("data_ensaio")),
+                                          (arq.filename, arq.read()) if arq and arq.filename else None, autor())
+                except ensaios.ErroEnsaio as ex:
+                    raise svc.ErroQualidade(str(ex))
+                except ValueError:
+                    raise svc.ErroQualidade("Data inválida.")
+                if e.resultado == "reprovado":
+                    flash("Ensaio reprovado: a não conformidade foi aberta. Depois do reparo, registre o reensaio.",
+                          "erro")
+                ancora = "#ensaios"
             elif acao == "excluir_solda":
                 from erp.models import SoldaOS
                 s = achar(SoldaOS, f.get("solda", type=int) or 0)
@@ -516,14 +530,16 @@ def qualidade(oid):
             flash(str(ex), "erro")
         return redirect(url_for("almox.qualidade", oid=o.id) + ancora)
     from erp.models import ProcedimentoSolda
-    from erp.services import manutencao, rastreio, soldagem
+    from erp.services import ensaios, manutencao, rastreio, soldagem
+    from erp.services import nc as svc_nc
     faltam = rastreio.sem_certificado(o)
     opcoes = [c for p in faltam for c in rastreio.do_produto(p)[:10]]
     return render_template("os/qualidade.html", o=o, r=svc.resumo(o), nomes=svc.RESULTADOS,
                            certificados=rastreio.da_os(o), faltam=faltam, opcoes_cert=opcoes,
                            instrumentos=manutencao.instrumentos_validos(), soldas=soldagem.da_os(o),
                            soldadores=soldagem.opcoes_os(), processos=soldagem.PROCESSOS, hoje=hoje(),
-                           consumiveis=soldagem.consumiveis(),
+                           consumiveis=soldagem.consumiveis(), metodos=ensaios.METODOS,
+                           end=ensaios.da_os(o), rncs=svc_nc.da_os(o),
                            lotes_consumivel=[l for c in soldagem.consumiveis() for l in soldagem.lotes(c)],
                            eps=ProcedimentoSolda.query.filter_by(ativo=True).order_by(ProcedimentoSolda.codigo).all(),
                            modelo="\n".join(f"{a}: {b}" for a, b in svc.modelo(e)))

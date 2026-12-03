@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Não conformidades{% endblock %}
+{% block conteudo %}
+{{ ajuda('nc') }}
+<div class="grade g3">
+  <div class="card"><h2>Abertas</h2><p class="numero-grande">{{ p.abertas }}</p></div>
+  <div class="card"><h2>Vencidas</h2><p class="numero-grande {{ 'txt-verm' if p.vencidas }}">{{ p.vencidas|length }}</p><p class="mute">prazo da ação passou</p></div>
+  <div class="card"><h2>Nos últimos 12 meses</h2>
+    {% if p.por_origem %}<ul class="resumo-lista">{% for k, n in p.por_origem.items()|sort(attribute='1', reverse=True) %}<li>{{ origens[k] }} · {{ n }}</li>{% endfor %}</ul>{% else %}<p class="mute">Nenhuma.</p>{% endif %}</div>
+</div>
+<div class="card">
+  <form method="get" class="linha-form mb"><label>Mostrar <select name="status"><option value="abertas" {{ 'selected' if status == 'abertas' }}>Em aberto</option>{% for k, v in nomes.items() %}<option value="{{ k }}" {{ 'selected' if status == k }}>{{ v }}</option>{% endfor %}<option value="todas" {{ 'selected' if status == 'todas' }}>Todas</option></select></label><button class="btn sec">Ver</button></form>
+  <div class="tabela"><table><thead><tr><th>RNC</th><th>O que deu errado</th><th>Origem</th><th>OS</th><th>Responsável</th><th>Prazo</th><th>Situação</th></tr></thead><tbody>
+  {% for x in p.lista %}<tr class="{{ 'linha-alerta' if x.prazo and x.prazo < p.hoje and x.status not in ('fechada', 'cancelada') }}">
+    <td><a href="{{ url_for('nc.ver', nid=x.id) }}">{{ x.numero }}</a></td><td>{{ x.titulo }}{% if x.gravidade == 'alta' %} <span class="tag verm">alta</span>{% endif %}</td>
+    <td>{{ origens[x.origem] }}</td><td>{{ x.os.numero if x.os else '' }}</td><td>{{ x.responsavel.nome if x.responsavel else '—' }}</td>
+    <td>{{ x.prazo|dt if x.prazo else '' }}</td><td>{{ nomes[x.status] }}</td></tr>
+  {% else %}<tr><td colspan="7" class="mute">Nenhuma não conformidade aqui.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% if edita %}
+<form method="post" class="card">{{ csrf() }}<h2>Abrir não conformidade</h2>
+  <label class="bloco">O que deu errado <input name="titulo" required maxlength="160" placeholder="ex.: furação da base fora de posição"></label>
+  <div class="grade g3">
+    <label class="bloco">Origem <select name="origem">{% for k, v in origens.items() %}<option value="{{ k }}" {{ 'selected' if k == 'processo' }}>{{ v }}</option>{% endfor %}</select></label>
+    <label class="bloco">OS <select name="os"><option value="">(nenhuma)</option>{% for o in abertas_os %}<option value="{{ o.id }}">{{ o.numero }} · {{ o.descricao[:40] }}</option>{% endfor %}</select></label>
+    <label class="bloco">Gravidade <select name="gravidade">{% for k, v in gravidades.items() %}<option value="{{ k }}" {{ 'selected' if k == 'media' }}>{{ v }}</option>{% endfor %}</select></label>
+  </div>
+  <label class="bloco">Detalhes <textarea name="descricao" rows="3" maxlength="4000"></textarea></label>
+  <button class="btn mt">Abrir</button>
+  <p class="mute mt">Item reprovado no checklist de qualidade e ensaio de solda reprovado abrem a RNC sozinhos.</p>
+</form>
+{% endif %}
+{% endblock %}
