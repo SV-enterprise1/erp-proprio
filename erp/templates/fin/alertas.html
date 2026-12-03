@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Alertas do financeiro{% endblock %}
 {% block conteudo %}
+{{ ajuda('alertas') }}
 {% if a.negativo_em %}<div class="flash erro">Pelo previsto, o caixa fica negativo em <b>{{ a.negativo_em[0]|dt }}</b> ({{ a.negativo_em[1]|brl }}): saldo do banco + contas a receber − contas a pagar. <a href="{{ url_for('fin.fluxo') }}">Ver fluxo de caixa</a></div>
 {% elif a.saldo_banco is none %}<div class="flash ok">Importe o extrato OFX em <a href="{{ url_for('banco.inicio') }}">Conciliação bancária</a> para o sistema avisar quando o caixa previsto ficar negativo.</div>{% endif %}
 <div class="grade g4 mb">

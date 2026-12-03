@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Pedidos de compra{% endblock %}
 {% block conteudo %}
+{{ ajuda('compras') }}
 <div class="card">
   {% if fornecedores and g.usuario.pode("compras") %}
   <form method="post" action="{{ url_for('compras.nova') }}" class="linha-form mb">{{ csrf() }}

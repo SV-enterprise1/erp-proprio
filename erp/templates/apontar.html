@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Apontar horas{% endblock %}
 {% block conteudo %}
+{{ ajuda('apontar') }}
 <p class="mute mb">Sem sinal na obra ou na oficina? Use o <a href="{{ url_for('campo.tela') }}">modo campo</a>: lança sem internet e envia depois.</p>
 <form method="post" class="card apontar">{{ csrf() }}<input type="hidden" name="acao" value="apontar">
   {% if not abertas %}<p class="mute">Nenhuma OS aberta para apontar.</p>{% else %}

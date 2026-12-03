@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Notas de fornecedores{% endblock %}
 {% block conteudo %}
+{{ ajuda('entradas') }}
 <div class="grade g2">
   <form method="post" action="{{ url_for('entrada.importar') }}" enctype="multipart/form-data" class="card">{{ csrf() }}
     <h2>Importar XML</h2>

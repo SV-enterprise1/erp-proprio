@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}OS {{ o.numero }}{% endblock %}
 {% block conteudo %}
+{{ ajuda('os_ver') }}
 <div class="barra-acoes mb">
   <span class="tag {{ 'verde' if o.status == 'aberta' else ('verm' if o.status == 'cancelada' else '') }}">{{ nomes[o.status] }}</span>
   <b>{{ o.descricao }}</b>{% if o.interna %} <span class="tag">interna</span>{% endif %}{% if o.importada %} <span class="tag">histórico importado{% if o.peso_historico %} · {{ o.peso_historico|qtd }} kg{% endif %}</span>{% endif %}

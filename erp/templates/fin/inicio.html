@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Contas a {{ tipo }}{% endblock %}
 {% block conteudo %}
+{{ ajuda('financeiro') }}
 {% set rs = resumo[tipo] %}
 <div class="grade g3 mb">
   <div class="kpi"><small>Em aberto</small><b>{{ rs.aberto|brl }}</b></div>

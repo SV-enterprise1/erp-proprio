@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Orçado × realizado · OS {{ o.numero }}{% endblock %}
 {% block conteudo %}
+{{ ajuda('orcamento') }}
 {% set dis = '' if edita else 'disabled' %}
 <div class="barra-acoes mb">
   <a class="btn sec" href="{{ url_for('almox.ver', oid=o.id) }}">← OS {{ o.numero }}</a>
