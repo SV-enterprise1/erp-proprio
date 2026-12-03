@@ -106,6 +106,45 @@
   {% endif %}
 </div>
 
+{% if end.total %}
+<div class="card" id="ensaios"><h2>Ensaios das soldas (END) <small class="mute">· {{ end.ensaiadas }} de {{ end.total }} junta(s) ensaiada(s){% if end.reparos %} · <span class="txt-verm">{{ end.reparos }} com reparo pendente</span>{% endif %}</small></h2>
+  <div class="tabela"><table><thead><tr><th>Junta</th><th>Ensaios</th><th>Situação</th></tr></thead><tbody>
+  {% for l in end.linhas %}<tr class="{{ 'linha-alerta' if l.reparo }}"><td>{{ l.s.junta }}<br><small class="mute">{{ l.s.colaborador.nome }} · {{ l.s.processo }}</small></td>
+    <td>{% for e in l.ensaios %}{{ e.metodo }} {{ e.data|dt('%d/%m') }}: {% if e.resultado == 'aprovado' %}<span class="tag verde">aprovado</span>{% else %}<span class="tag verm">reprovado</span>{% endif %}{% if e.arquivo_nome %} <a href="{{ url_for('nc.laudo', eid=e.id) }}" target="_blank" rel="noopener">laudo{{ ' ' ~ e.laudo if e.laudo }}</a>{% elif e.laudo %} <small class="mute">laudo {{ e.laudo }}</small>{% endif %}{% if e.inspetor %} <small class="mute">· {{ e.inspetor }}</small>{% endif %}{% if e.defeito %}<br><small class="mute">{{ e.defeito }}</small>{% endif %}<br>{% else %}<span class="mute">sem ensaio</span>{% endfor %}</td>
+    <td>{% if l.reparo %}reparar e reensaiar: {{ l.reparo|join(', ') }}{% elif l.ultimo %}em dia{% else %}—{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if g.usuario.pode('os') %}
+  <form method="post" class="mt" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="acao" value="ensaio">
+    <h3>Registrar ensaio</h3>
+    <div class="grade g3">
+      <label class="bloco">Junta <select name="solda" required>{% for l in end.linhas %}<option value="{{ l.s.id }}">{{ l.s.junta }}{% if l.reparo %} (reensaio){% endif %}</option>{% endfor %}</select></label>
+      <label class="bloco">Método <select name="metodo">{% for k, v in metodos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label class="bloco">Data <input type="date" name="data_ensaio" value="{{ hoje.isoformat() }}"></label>
+    </div>
+    <div class="grade g3">
+      <label class="bloco">Resultado <select name="resultado"><option value="aprovado">Aprovado</option><option value="reprovado">Reprovado</option></select></label>
+      <label class="bloco">Extensão <input name="extensao" value="100%" maxlength="20"></label>
+      <label class="bloco">Critério / norma <input name="criterio" maxlength="120" placeholder="ex.: AWS D1.1"></label>
+    </div>
+    <div class="grade g3">
+      <label class="bloco">Inspetor <input name="inspetor" maxlength="120" required></label>
+      <label class="bloco">Qualificação do inspetor <input name="qualificacao" maxlength="80" placeholder="ex.: SNQC N2 LP"></label>
+      <label class="bloco">Nº do laudo <input name="laudo" maxlength="40"></label>
+    </div>
+    <label class="bloco">Defeito (se reprovado) <input name="defeito" maxlength="300" placeholder="ex.: trinca de 8 mm no cordão de raiz"></label>
+    <label class="bloco">Laudo (PDF ou foto) <input type="file" name="laudo_arquivo" accept=".pdf,image/*"></label>
+    <button class="btn sec mt">Registrar ensaio</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if rncs %}
+<div class="card"><h2>Não conformidades desta OS</h2>
+  <ul class="resumo-lista">{% for x in rncs %}<li class="{{ 'alerta' if x.status not in ('fechada', 'cancelada') }}"><a href="{{ url_for('nc.ver', nid=x.id) }}">RNC {{ x.numero }}</a> · {{ x.titulo }} · {{ {'aberta': 'aberta', 'em_acao': 'em ação', 'verificacao': 'verificando', 'fechada': 'fechada', 'cancelada': 'cancelada'}[x.status] }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
 {% if g.usuario.pode("os") %}
 <details class="card"><summary>Modelo do checklist da empresa</summary>
   <form method="post" class="mt">{{ csrf() }}<input type="hidden" name="acao" value="modelo">

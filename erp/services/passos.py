@@ -190,6 +190,10 @@ AJUDA = {
             "Os RDOs entram no data book e são a prova do que aconteceu na obra."],
     "eu": ["Seus holerites, férias, agenda, exames e as ferramentas que estão com você.",
            "Gastou na obra? Tire a foto do recibo aqui para o reembolso."],
+    "nc": ["Abra uma RNC quando algo sair errado. Item reprovado no checklist e ensaio de solda reprovado abrem sozinhos.",
+           "Preencha na ordem: correção na peça, causa (pergunte por quê até a raiz), ação para não repetir, com "
+           "responsável e prazo.",
+           "Feche só depois de ver que a ação funcionou. A vencida é cobrada no celular do responsável."],
     "dono": ["O mês contra a meta, margem, resultado, caixa, quem deve e o que precisa de atenção.",
              "Cada número leva à tela com o detalhe. As metas ficam no fim da página."],
     "qualidade": ["Comece o checklist e marque cada item: conforme, não conforme (com descrição) ou não se aplica.",

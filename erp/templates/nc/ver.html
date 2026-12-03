@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}RNC {{ x.numero }}{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb"><a href="{{ url_for('nc.lista') }}">← Não conformidades</a>{% if x.os %}<a href="{{ url_for('almox.qualidade', oid=x.os.id) }}">OS {{ x.os.numero }} · qualidade</a>{% endif %}</div>
+<div class="card"><h2>RNC {{ x.numero }} · {{ x.titulo }}</h2>
+  <p><span class="tag {{ 'verde' if x.status == 'fechada' else ('verm' if x.prazo and x.prazo < hoje_ and x.status not in ('fechada', 'cancelada') else '') }}">{{ nomes[x.status] }}</span>
+    {{ origens[x.origem] }} · gravidade {{ gravidades[x.gravidade]|lower }} · aberta em {{ x.aberta_em|dt }}{% if x.aberta_por %} por {{ x.aberta_por }}{% endif %}
+    {% if x.ensaio %} · <a href="{{ url_for('almox.qualidade', oid=x.os_id) }}#ensaios">ensaio {{ x.ensaio.metodo }}</a>{% endif %}</p>
+  {% if x.status in ('fechada', 'cancelada') %}<p class="mt">Encerrada em {{ x.fechada_em|dt }} por {{ x.fechada_por }}.</p>{% endif %}
+</div>
+{% set dis = 'disabled' if not edita or x.status in ('fechada', 'cancelada') %}
+<form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="salvar"><h2>Análise e ação</h2>
+  <label class="bloco">O que aconteceu <textarea name="descricao" rows="3" maxlength="4000" {{ dis }}>{{ x.descricao }}</textarea></label>
+  <label class="bloco">1. Correção imediata (o que foi feito na peça: reparo, retrabalho, troca) <textarea name="correcao" rows="2" maxlength="4000" {{ dis }}>{{ x.correcao }}</textarea></label>
+  <label class="bloco">2. Causa (pergunte "por quê?" até chegar na raiz) <textarea name="causa" rows="3" maxlength="4000" {{ dis }}>{{ x.causa }}</textarea></label>
+  <label class="bloco">3. Ação corretiva (para não acontecer de novo) <textarea name="acao" rows="3" maxlength="4000" {{ dis }}>{{ x.acao }}</textarea></label>
+  <div class="grade g3">
+    <label class="bloco">Responsável <select name="responsavel" {{ dis }}><option value="">—</option>{% for u in usuarios %}<option value="{{ u.id }}" {{ 'selected' if x.responsavel_id == u.id }}>{{ u.nome }}</option>{% endfor %}</select></label>
+    <label class="bloco">Prazo <input type="date" name="prazo" value="{{ x.prazo.isoformat() if x.prazo else '' }}" {{ dis }}></label>
+    <label class="bloco">Custo do retrabalho (R$) <input name="custo" value="{{ x.custo or '' }}" inputmode="decimal" {{ dis }}></label>
+  </div>
+  <div class="grade g2">
+    <label class="bloco">Gravidade <select name="gravidade" {{ dis }}>{% for k, v in gravidades.items() %}<option value="{{ k }}" {{ 'selected' if x.gravidade == k }}>{{ v }}</option>{% endfor %}</select></label>
+    <label class="bloco">Situação <select name="status" {{ dis }}>{% for k in ('aberta', 'em_acao', 'verificacao') %}<option value="{{ k }}" {{ 'selected' if x.status == k }}>{{ nomes[k] }}</option>{% endfor %}</select></label>
+  </div>
+  {% if not dis %}<button class="btn mt">Salvar</button>{% endif %}
+</form>
+{% if edita and x.status not in ('fechada', 'cancelada') %}
+<form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="fechar"><h2>4. Verificar a eficácia e fechar</h2>
+  <label class="bloco">Como foi verificado que a ação funcionou <textarea name="verificacao" rows="2" maxlength="4000" placeholder="ex.: reensaio aprovado; 3 obras seguintes sem o mesmo problema">{{ x.verificacao }}</textarea></label>
+  <label class="bloco">A ação funcionou? <select name="eficaz"><option value="1">Sim: fechar a RNC</option><option value="0">Não: volta para ação, com prazo novo</option></select></label>
+  <button class="btn mt">Registrar</button>
+</form>
+<form method="post" class="card linha-form">{{ csrf() }}<input type="hidden" name="acao" value="cancelar">
+  <label>Cancelar (aberta por engano) <input name="motivo" maxlength="300" placeholder="motivo"></label><button class="btn sec peq" data-confirma="Cancelar esta RNC?">Cancelar RNC</button></form>
+{% elif x.verificacao %}
+<div class="card"><h2>Verificação</h2><p>{{ x.verificacao }}</p></div>
+{% endif %}
+{% endblock %}

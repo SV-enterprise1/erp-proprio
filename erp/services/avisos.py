@@ -37,6 +37,7 @@ TIPOS = {
                                                                                                   "financeiro")),
     "ferramentas": ("Ferramentas com devolução atrasada (segunda de manhã)", ("almoxarifado", "os")),
     "despesa": ("Despesa de campo de técnico para aprovar", ("financeiro",)),
+    "nc": ("Não conformidade aberta, e a vencida sem ação (de manhã)", ("os",)),
 }
 HORA_ROTINA = 7  # avisos do dia a partir das 7h (Brasília)
 
@@ -203,6 +204,8 @@ def rotina(agora_brasilia=None):
         n = avisar("pedido_atrasado", f"{len(atrasados)} pedido(s) de compra atrasado(s)", f"Passaram do prazo: {nomes}.",
                    "/compras/?status=atrasada", "pedidos-atrasados", chave=f"pedido_atrasado:{d.isoformat()}")
         linhas.append(f"pedidos atrasados: {len(atrasados)} ({n} aparelho(s))")
+    from erp.services import nc
+    linhas += nc.rotina(d)
     if d.weekday() == 0:
         from erp.services import sst
         titulo, texto = sst.texto_aviso(d)

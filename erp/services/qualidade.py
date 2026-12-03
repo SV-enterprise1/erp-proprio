@@ -106,6 +106,12 @@ def registrar(o, it, resultado, medida="", obs="", inspetor="", foto=None):
         if anterior == "nc" and resultado == "ok":
             texto += " · não conformidade corrigida"
         almox.registrar(o, "qualidade", texto, inspetor)
+    if resultado == "nc" and anterior != "nc":
+        from erp.models import NaoConformidade
+        from erp.services import nc
+        if not NaoConformidade.query.filter(NaoConformidade.inspecao_item_id == it.id,
+                                            NaoConformidade.status.notin_(("fechada", "cancelada"))).first():
+            nc.abrir(f"{it.etapa}: {it.item}", "inspecao", obs, os_id=o.id, autor=inspetor, inspecao_item_id=it.id)
     return it
 
 
@@ -367,6 +373,49 @@ def databook_pdf(o):
                     f" · {v}" for v in (p.norma, p.material, p.consumivel, p.posicoes, p.espessura) if v)),
                     new_x="LMARGIN", new_y="NEXT")
 
+    # ensaios não destrutivos e não conformidades
+    from erp.models import EnsaioSolda
+    from erp.services import nc as svc_nc
+    ends = (EnsaioSolda.query.filter_by(os_id=o.id).options(db.selectinload(EnsaioSolda.solda))
+            .order_by(EnsaioSolda.data, EnsaioSolda.id).all())
+    rncs = [x for x in svc_nc.da_os(o) if x.status != "cancelada"]
+    if ends or rncs:
+        pdf.add_page()
+        titulo("5.1 Ensaios não destrutivos e não conformidades")
+        if ends:
+            with pdf.table(col_widths=(20, 40, 30, 24, 64), line_height=4.6) as t:
+                pdf.set_font("Helvetica", "", 8.5)
+                cab = t.row()
+                for c in ("Data", "Junta", "Método / extensão", "Resultado", "Inspetor / laudo / critério"):
+                    cab.cell(c)
+                for e in ends:
+                    linha = t.row()
+                    linha.cell(f"{e.data:%d/%m/%Y}")
+                    linha.cell(_txt(e.solda.junta))
+                    linha.cell(_txt(f"{e.metodo} · {e.extensao}"))
+                    linha.cell(_txt(("Aprovado" if e.resultado == "aprovado" else "Reprovado")
+                                    + (" (reensaio)" if e.reensaio_de else "")))
+                    linha.cell(_txt(" · ".join(v for v in (e.inspetor + (f" ({e.qualificacao})" if e.qualificacao else ""),
+                                                           f"laudo {e.laudo}" if e.laudo else "", e.criterio) if v)
+                                    + (f"\nDefeito: {e.defeito}" if e.defeito else "")))
+            pdf.ln(3)
+        if rncs:
+            pdf.set_font("Helvetica", "B", 10)
+            pdf.cell(0, 6, _txt("Não conformidades (RNC)"), new_x="LMARGIN", new_y="NEXT")
+            with pdf.table(col_widths=(16, 52, 86, 24), line_height=4.6) as t:
+                pdf.set_font("Helvetica", "", 8.5)
+                cab = t.row()
+                for c in ("RNC", "Ocorrência", "Correção / causa / ação", "Situação"):
+                    cab.cell(c)
+                for x in rncs:
+                    linha = t.row()
+                    linha.cell(str(x.numero))
+                    linha.cell(_txt(x.titulo))
+                    linha.cell(_txt("\n".join(f"{r}: {v[:300]}" for r, v in (("Correção", x.correcao), ("Causa", x.causa),
+                                                                            ("Ação", x.acao), ("Verificação", x.verificacao))
+                                              if v) or "-"))
+                    linha.cell(_txt(svc_nc.STATUS[x.status]))
+
     # relatórios diários de obra
     from erp.services import rdo as svc_rdo
     rdos = sorted(svc_rdo.da_os(o), key=lambda r: r.data)
@@ -417,6 +466,9 @@ def databook_pdf(o):
     ja = {x["c"].id for x in certs}
     for lt in {x.lote for x in soldas if x.lote and x.lote.arquivo_nome and x.lote.id not in ja}:
         extras.append((f"Certificado do consumível {lt.produto.nome} - lote {lt.corrida}", lt.arquivo_mime, lt.arquivo))
+    for e in ends:
+        if e.arquivo_nome:
+            extras.append((f"Laudo {e.metodo} {e.laudo or ''} - junta {e.solda.junta}", e.arquivo_mime, e.arquivo))
     return _anexar_certificados(bytes(pdf.output()), certs, extras)
 
 

@@ -1620,3 +1620,61 @@ class Despesa(DaEmpresa, db.Model):
     criado_em = db.Column(db.DateTime, default=agora_utc)
     colaborador = db.relationship("Colaborador")
     os = db.relationship("OrdemServico")
+
+
+class EnsaioSolda(DaEmpresa, db.Model):
+    """Ensaio não destrutivo (END) de uma junta soldada: visual, líquido penetrante, partícula magnética, ultrassom,
+    radiografia. Reprovado = reparo e reensaio (o novo ensaio aponta para o reprovado em `reensaio_de`)."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id"), nullable=False, index=True)
+    solda_id = db.Column(db.Integer, db.ForeignKey("solda_os.id", ondelete="CASCADE"), nullable=False, index=True)
+    metodo = db.Column(db.String(4), nullable=False)  # VT | LP | PM | US | RX
+    data = db.Column(db.Date, nullable=False)
+    extensao = db.Column(db.String(20), default="100%")
+    criterio = db.Column(db.String(120), default="")  # norma / critério de aceitação
+    resultado = db.Column(db.String(10), nullable=False)  # aprovado | reprovado
+    defeito = db.Column(db.String(300), default="")
+    inspetor = db.Column(db.String(120), nullable=False)
+    qualificacao = db.Column(db.String(80), default="")  # ex.: SNQC N2 LP
+    laudo = db.Column(db.String(40), default="")
+    arquivo_nome = db.Column(db.String(160), default="")
+    arquivo_mime = db.Column(db.String(100), default="")
+    arquivo = db.deferred(db.Column(db.LargeBinary))
+    reensaio_de = db.Column(db.Integer, db.ForeignKey("ensaio_solda.id", ondelete="SET NULL"))
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc)
+    solda = db.relationship("SoldaOS")
+
+
+class NaoConformidade(DaEmpresa, db.Model):
+    """RNC: o problema, a correção imediata, a causa, a ação para não repetir (responsável e prazo), a verificação
+    de eficácia e o fechamento. Abre à mão ou sozinha (item reprovado na inspeção, ensaio reprovado)."""
+    id = db.Column(db.Integer, primary_key=True)
+    numero = db.Column(db.Integer, nullable=False)
+    origem = db.Column(db.String(12), nullable=False)  # inspecao|ensaio|garantia|recebimento|processo|cliente|fornecedor
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id", ondelete="SET NULL"), index=True)
+    fornecedor_id = db.Column(db.Integer, db.ForeignKey("fornecedor.id", ondelete="SET NULL"))
+    inspecao_item_id = db.Column(db.Integer, db.ForeignKey("inspecao_item.id", ondelete="SET NULL"))
+    ensaio_id = db.Column(db.Integer, db.ForeignKey("ensaio_solda.id", ondelete="SET NULL"))
+    chamado_id = db.Column(db.Integer, db.ForeignKey("chamado_garantia.id", ondelete="SET NULL"))
+    titulo = db.Column(db.String(160), nullable=False)
+    descricao = db.Column(db.Text, default="")
+    gravidade = db.Column(db.String(6), default="media", nullable=False)  # baixa | media | alta
+    correcao = db.Column(db.Text, default="")  # o que foi feito na hora (retrabalho, reparo, troca)
+    causa = db.Column(db.Text, default="")
+    acao = db.Column(db.Text, default="")  # ação corretiva: para não acontecer de novo
+    responsavel_id = db.Column(db.Integer, db.ForeignKey("usuario.id", ondelete="SET NULL"))
+    prazo = db.Column(db.Date)
+    custo = db.Column(db.Numeric(12, 2))  # custo do retrabalho, se souber
+    status = db.Column(db.String(12), default="aberta", nullable=False, index=True)  # aberta|em_acao|verificacao|fechada|cancelada
+    verificacao = db.Column(db.Text, default="")  # como se viu que a ação funcionou
+    eficaz = db.Column(db.Boolean)
+    aberta_por = db.Column(db.String(120), default="")
+    aberta_em = db.Column(db.DateTime, default=agora_utc, nullable=False)
+    fechada_por = db.Column(db.String(120), default="")
+    fechada_em = db.Column(db.DateTime)
+    os = db.relationship("OrdemServico")
+    fornecedor = db.relationship("Fornecedor")
+    responsavel = db.relationship("Usuario")
+    ensaio = db.relationship("EnsaioSolda")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "numero"),)
