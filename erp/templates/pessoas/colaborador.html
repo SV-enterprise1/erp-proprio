@@ -3,7 +3,7 @@
 {% block conteudo %}
 {% set sit = {'a_tirar': 'a tirar', 'vencendo': 'vence logo', 'vencida': 'vencida: pagar em dobro', 'aquisicao': 'em aquisição', 'quitado': 'tirada'} %}
 <div class="barra-acoes mb"><a href="{{ url_for('pessoas.inicio') }}">← Pessoas</a><span class="esp"></span>
-  <a class="btn sec" href="{{ url_for('sst.colaborador', cid=c.id) }}">EPI e treinamentos</a></div>
+  {% if g.usuario.pode('os') or g.usuario.pode('almoxarifado') %}<a class="btn sec" href="{{ url_for('sst.colaborador', cid=c.id) }}">EPI e treinamentos</a>{% endif %}</div>
 
 <form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="dados"><h2>{{ c.nome }}</h2>
   <div class="grade g3">
