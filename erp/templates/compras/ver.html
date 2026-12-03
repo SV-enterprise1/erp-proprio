@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Compra #{{ c.numero }}{% endblock %}
 {% block conteudo %}
+{{ ajuda('compras_ver') }}
 <div class="barra-acoes mb"><span class="tag {{ c.status }}">{{ nomes[c.status] }}</span>
   <span>Fornecedor: <a href="{{ url_for('cad.fornecedor', id_=c.fornecedor_id) }}"><b>{{ c.fornecedor.nome }}</b></a></span>
   <span class="mute">criada em {{ c.criada_em|dt }} por {{ c.autor }}</span>

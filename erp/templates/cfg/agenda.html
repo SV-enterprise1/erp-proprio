@@ -16,7 +16,7 @@
     <ol class="passos">
       <li>Na conta Google da empresa, crie uma agenda nova, por exemplo <b>Contas do ERP</b> (agenda.google.com &gt; Outras agendas &gt; +).</li>
       <li>No <b>Google Cloud Console</b> (console.cloud.google.com), crie um projeto, ative a <b>Google Calendar API</b>, crie uma <b>conta de serviço</b> e baixe a chave em <b>JSON</b>.</li>
-      <li>Envie o JSON aqui ao lado.</li>
+      <li>Envie o arquivo da chave (.json) aqui ao lado.</li>
       <li>Nas configurações da agenda <b>Contas do ERP</b>, em "Compartilhar com pessoas específicas", adicione {% if c.conta_servico %}<b>{{ c.conta_servico }}</b>{% else %}o e-mail da conta de serviço{% endif %} com a permissão <b>Fazer alterações nos eventos</b>. Adicione também o e-mail do financeiro (e de quem mais deve ser avisado).</li>
       <li>Copie o <b>ID da agenda</b> (em "Integrar agenda", parece <code>abc123@group.calendar.google.com</code>) e cole ao lado.</li>
       <li>No celular da empresa e do financeiro, abra o app Google Agenda, deixe a agenda <b>Contas do ERP</b> marcada e confira em Configurações &gt; Contas do ERP que as notificações estão ativas.</li>
@@ -27,7 +27,7 @@
     <form method="post" enctype="multipart/form-data" class="card">{{ csrf() }}<input type="hidden" name="acao" value="credencial">
       <h2>1. Chave da conta de serviço</h2>
       {% if c.conta_servico %}<p class="mb"><span class="tag verde">enviada</span> {{ c.conta_servico }}</p>{% endif %}
-      <div class="linha-form"><input type="file" name="arquivo" accept=".json,application/json" required><button class="btn sec">Enviar JSON</button></div>
+      <div class="linha-form"><input type="file" name="arquivo" accept=".json,application/json" required><button class="btn sec">Enviar a chave</button></div>
       <p class="mute mt">Fica guardada cifrada. Não é a senha de ninguém: só dá acesso às agendas compartilhadas com ela.</p>
     </form>
     <form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="salvar">

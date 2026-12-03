@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Minha agenda{% endblock %}
 {% block conteudo %}
+{{ ajuda('agenda_minha') }}
 {% if not c %}<div class="card"><p class="mute">Seu usuário ainda não está ligado a um colaborador da agenda. Peça para quem monta a escala ligar em Agenda da equipe → Avisos no celular.</p></div>
 {% else %}
 <div class="card"><h2>{{ c.nome }} · próximos 7 dias</h2>

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Estoque{% endblock %}
 {% block conteudo %}
+{{ ajuda('estoque') }}
 <div class="abas">
   <a href="?filtro=todos" class="{{ 'on' if filtro == 'todos' }}">Todos</a>
   <a href="?filtro=minimo" class="{{ 'on' if filtro == 'minimo' }}">Abaixo do mínimo</a>

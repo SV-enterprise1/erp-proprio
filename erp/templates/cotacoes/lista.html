@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Cotações de compra{% endblock %}
 {% block conteudo %}
+{{ ajuda('cotacoes') }}
 <form method="post" action="{{ url_for('cot.nova') }}" class="card" enctype="multipart/form-data">{{ csrf() }}
   <h2>Nova cotação</h2>
   <div class="campos">

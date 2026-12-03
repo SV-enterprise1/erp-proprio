@@ -14,6 +14,7 @@
     <input type="date" name="previsao" value="{{ o.previsao.isoformat() if o.previsao else '' }}" aria-label="Previsão de entrega da OS {{ o.numero }}"><button class="btn sec peq">Mudar</button></form>{% endif %}
 </div>{% endmacro %}
 {% block conteudo %}
+{{ ajuda('cronograma') }}
 <form method="get" class="card linha-form">
   <label>Semanas <input name="semanas" value="{{ semanas }}" size="3" inputmode="numeric"></label>
   <label>Capacidade (horas por semana) <input name="capacidade" value="{{ args.get('capacidade', '') }}" size="6" inputmode="decimal" placeholder="opcional"></label>

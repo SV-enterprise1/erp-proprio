@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}RDO · OS {{ o.numero }}{% endblock %}
 {% block conteudo %}
+{{ ajuda('rdo') }}
 <div class="barra-acoes mb"><a href="{{ url_for('almox.ver', oid=o.id) }}">← OS {{ o.numero }} · {{ o.descricao[:60] }}</a></div>
 <form method="get" class="card linha-form"><label>Dia <input type="date" name="dia" value="{{ dia.isoformat() }}" max="{{ hoje.isoformat() }}"></label><button class="btn sec">Abrir</button>
   <span class="mute">Relatório diário de obra: um por dia, assinado pelo cliente.</span></form>

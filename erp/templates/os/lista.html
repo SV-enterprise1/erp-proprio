@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Ordens de serviço{% endblock %}
 {% block conteudo %}
+{{ ajuda('os_lista') }}
 {% if g.usuario.pode("os") %}
 <details class="card" {{ 'open' if not lista }}><summary><b>+ Abrir nova OS</b></summary>
   <form method="post" action="{{ url_for('almox.nova') }}" class="mt">{{ csrf() }}

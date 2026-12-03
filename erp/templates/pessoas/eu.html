@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Meu espaço{% endblock %}
 {% block conteudo %}
+{{ ajuda('eu') }}
 {% if not c %}
 <div class="card"><h2>Meu espaço</h2><p>Seu usuário ainda não está ligado ao seu cadastro de colaborador. Peça para quem cuida do RH ligar (Pessoas → seu nome → Usuário).</p></div>
 {% else %}

@@ -132,12 +132,12 @@ kbd{background:#F2F4F8;border:1px solid var(--line);border-radius:4px;padding:0 
   .menu.aberto{transform:none}
   .abrir-menu{display:inline-flex}
   .conteudo{padding:16px}
-  .g2,.g3,.g4{grid-template-columns:1fr 1fr}
+  .g2,.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pdv{grid-template-columns:1fr}
   .pdv-lado{position:static}
   .campos .largo{grid-column:auto}
 }
-@media (max-width:520px){.g2,.g3,.g4{grid-template-columns:1fr}}
+@media (max-width:520px){.g2,.g3,.g4{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:1100px){.pdv{grid-template-columns:1fr}.pdv-lado{position:static}}
 .pdv-lado input{width:100%}
 .nfce-box{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:6px}
@@ -462,3 +462,17 @@ form.inline{display:inline-block;margin-left:6px}
 .assinatura-img{max-width:360px;width:100%;border:1px solid #DCE3EF;border-radius:8px;background:#fff;margin-top:6px}
 .faixa-treino{background:var(--amarelo-bg,#FFF4D6);color:#7A5200;border:1px solid #F0D58A;border-radius:8px;padding:8px 12px;margin-bottom:12px;font-weight:600;text-align:center}
 .senha-treino{font-family:ui-monospace,monospace;font-size:1.2rem;letter-spacing:.05em}
+
+/* celular: nada passa da largura da tela */
+.grade>*{min-width:0}
+select,input,textarea{max-width:100%}
+@media (max-width:700px){
+  .btn{white-space:normal;max-width:100%}
+  .conteudo table:not(.cupom table){display:block;overflow-x:auto;max-width:100%}
+  .tabela table{display:table}
+  .linha-form{flex-wrap:wrap}
+  .linha-form>label{display:flex;flex-direction:column;align-items:stretch;flex:1 1 100%;width:100%;min-width:0}
+  .linha-form>label select,.linha-form>label input:not([type=checkbox]):not([type=radio]){width:100%}
+}
+/* campos em sequência no formulário: o mesmo respiro entre um campo solto e uma grade de campos */
+label.bloco+label.bloco,label.bloco+.grade,.grade+label.bloco,.grade+.grade{margin-top:12px}
