@@ -265,7 +265,7 @@ def saude():
                                "régua de cobrança e pacote do contador já podem sair por e-mail.")
                 flash(f"E-mail de teste enviado para {g.usuario.email}. Confira a caixa de entrada (e o spam).", "ok")
             except correio.ErroCorreio as e:
-                flash(f"O e-mail não saiu: {e}. Confira as variáveis SMTP no Render.", "erro")
+                flash(f"O e-mail não saiu: {str(e).rstrip('.')}. Confira as variáveis SMTP no Render.", "erro")
         elif acao in ("resolver", "resolver_todos"):
             q = ErroSistema.query.filter(ErroSistema.empresa_id == g.usuario.empresa_id, ErroSistema.resolvido.is_(False))
             if acao == "resolver":
