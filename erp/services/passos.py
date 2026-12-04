@@ -190,6 +190,9 @@ AJUDA = {
             "Os RDOs entram no data book e são a prova do que aconteceu na obra."],
     "eu": ["Seus holerites, férias, agenda, exames e as ferramentas que estão com você.",
            "Gastou na obra? Tire a foto do recibo aqui para o reembolso."],
+    "implantacao": ["Confira no fim do dia: quem não entrou, quem só olhou e as OS sem hora apontada.",
+                    "Cobre no dia seguinte de manhã, com o nome e o dia na mão: na primeira semana é o que cria o hábito.",
+                    "Muitos ajustes de estoque no dia indicam contagem errada ou saída que não foi lançada."],
     "nc": ["Abra uma RNC quando algo sair errado. Item reprovado no checklist e ensaio de solda reprovado abrem sozinhos.",
            "Preencha na ordem: correção na peça, causa (pergunte por quê até a raiz), ação para não repetir, com "
            "responsável e prazo.",

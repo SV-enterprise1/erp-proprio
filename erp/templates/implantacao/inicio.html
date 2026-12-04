@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}Implantação: quem está usando{% endblock %}
+{% block conteudo %}
+{{ ajuda('implantacao') }}
+<form method="get" class="linha-form mb"><label>Dia <input type="date" name="dia" value="{{ p.d.isoformat() }}"></label><button class="btn sec">Ver</button></form>
+<div class="grade g3">
+  <div class="card"><h2>Usaram no dia</h2><p class="numero-grande">{{ p.usaram }} <small class="mute">de {{ p.linhas|length }}</small></p>
+    {% if p.nao_entraram %}<p class="txt-verm">Não entraram: {% for l in p.nao_entraram %}{{ l.u.nome }}{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}</div>
+  <div class="card"><h2>OS sem hora no dia</h2><p class="numero-grande {{ 'txt-verm' if p.b.sem_hora }}">{{ p.b.sem_hora|length }} <small class="mute">de {{ p.b.abertas }} abertas</small></p></div>
+  <div class="card"><h2>Contas vencidas sem baixa</h2><p class="numero-grande {{ 'txt-verm' if p.b.pagar_vencidas or p.b.receber_vencidas }}">{{ p.b.pagar_vencidas|length + p.b.receber_vencidas|length }}</p>
+    <p class="mute">{{ p.b.pagar_vencidas|length }} a pagar · {{ p.b.receber_vencidas|length }} a receber</p></div>
+</div>
+
+<div class="card"><h2>Quem lançou o quê <small class="mute">· lançamentos por dia (contas, OS, horas, compras, saídas e ajustes de estoque)</small></h2>
+  <div class="tabela"><table><thead><tr><th>Pessoa</th>{% for d in p.dias %}<th class="num">{{ d.strftime('%d/%m') }}</th>{% endfor %}<th class="num">Total</th></tr></thead><tbody>
+  {% for l in p.linhas %}<tr class="{{ 'linha-alerta' if not l.dias[-1].entrou }}"><td>{{ l.u.nome }} <small class="mute">{{ l.u.papel }}</small></td>
+    {% for c in l.dias %}<td class="num">{% if not c.entrou %}<span class="tag verm">não entrou</span>{% elif not c.lancou %}<span class="tag">só olhou</span>{% else %}{{ c.lancou }}{% endif %}</td>{% endfor %}
+    <td class="num"><b>{{ l.total }}</b></td></tr>
+  {% endfor %}</tbody></table></div>
+  <p class="mute mt">"Só olhou": entrou mas não lançou nada. Na primeira semana, cobre no dia seguinte de manhã.</p>
+</div>
+
+<div class="grade g2">
+<div class="card"><h2>OS abertas sem hora apontada em {{ p.d.strftime('%d/%m') }}</h2>
+  {% if p.d.weekday() >= 5 %}<p class="mute">Fim de semana: não conta.</p>
+  {% elif p.b.sem_hora %}<ul class="resumo-lista">{% for o in p.b.sem_hora %}<li><a href="{{ url_for('almox.ver', oid=o.id) }}">OS {{ o.numero }}</a> · {{ o.descricao[:60] }}{% if o.responsavel %} <small class="mute">· {{ o.responsavel }}</small>{% endif %}</li>{% endfor %}</ul>
+  <p class="mute mt">Se a OS está parada de verdade, tudo bem; se alguém trabalhou nela, faltou apontar.</p>
+  {% else %}<p>Todas as OS abertas têm hora no dia.</p>{% endif %}
+</div>
+<div class="card"><h2>Outros pontos do dia</h2>
+  <ul class="resumo-lista">
+    <li class="{{ 'alerta' if p.b.compras_sem_os }}">Compras sem OS: {{ p.b.compras_sem_os|length }}{% for c in p.b.compras_sem_os %} · <a href="{{ url_for('compras.ver', cid=c.id) }}">nº {{ c.numero }}</a>{% endfor %}</li>
+    <li class="{{ 'alerta' if p.b.ajustes|length > 3 }}">Ajustes de estoque: {{ p.b.ajustes|length }}{% if p.b.ajustes %} <small class="mute">(muitos ajustes = contagem ou saída errada)</small>{% endif %}
+      {% for m in p.b.ajustes[:8] %}<br><small>{{ m.produto.nome }}: {{ m.quantidade|qtd }} · {{ m.autor }}{% if m.observacao %} · {{ m.observacao[:60] }}{% endif %}</small>{% endfor %}</li>
+    <li class="{{ 'alerta' if p.b.pagar_vencidas }}">A pagar vencidas sem baixa: {{ p.b.pagar_vencidas|length }}{% if p.b.pagar_vencidas %} <a href="{{ url_for('fin.inicio', tipo='pagar') }}">ver</a>{% endif %}</li>
+    <li class="{{ 'alerta' if p.b.receber_vencidas }}">A receber vencidas sem baixa: {{ p.b.receber_vencidas|length }}{% if p.b.receber_vencidas %} <a href="{{ url_for('fin.inicio', tipo='receber') }}">ver</a>{% endif %}</li>
+  </ul>
+</div>
+</div>
+{% endblock %}

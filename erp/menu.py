@@ -136,6 +136,8 @@ SECOES = [
             lambda u: u.pode("financeiro")),
          _o("Régua de cobrança", "Lembretes antes e depois do vencimento", "fin.regua", "🔔",
             lambda u: u.pode("financeiro")),
+         _o("Implantação: quem está usando", "Por pessoa e por dia: entrou, lançou, e o que ficou para trás",
+            "implantacao.inicio", "🚦", lambda u: u.pode("config")),
          _o("Resumo da semana", "OS, margem, caixa, propostas e compras numa página", "rel.resumo_semanal", "🗞️",
             lambda u: u.pode("relatorios") or u.pode("config")),
          _o("Custo-hora da oficina", "Quanto custa cada hora trabalhada", "fin.custo_hora", "⏱️",
