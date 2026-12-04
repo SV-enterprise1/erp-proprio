@@ -78,6 +78,7 @@ textarea{min-height:70px}
 .flash{padding:10px 14px;border-radius:8px;margin-bottom:12px;font-weight:600}
 .flash.ok{background:var(--verde-bg);color:#05603A}
 .flash.erro{background:var(--verm-bg);color:#912018}
+.flash.aviso{background:var(--amarelo-bg,#FFF4D6);color:#7A5200}
 .tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:.75rem;font-weight:700;background:var(--sky);color:var(--navy)}
 .tag.verde,.tag.confirmada,.tag.recebida{background:var(--verde-bg);color:#05603A}
 .tag.verm,.tag.cancelada{background:var(--verm-bg);color:#912018}

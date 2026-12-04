@@ -92,7 +92,7 @@ def colaborador(cid):
                 _f, avisos = pessoas.registrar_ferias(c, data(f.get("periodo")), data(f.get("inicio")), f.get("dias"),
                                                       f.get("abono"), f.get("obs"), autor())
                 flash("Férias registradas e marcadas na agenda." + (" " + " ".join(avisos) if avisos else ""),
-                      "ok" if not avisos else "erro")
+                      "ok" if not avisos else "aviso")
                 ancora = "#ferias"
             elif acao == "cancelar_ferias":
                 fe = achar(Ferias, f.get("ferias", type=int) or 0)
