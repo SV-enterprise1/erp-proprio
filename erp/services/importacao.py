@@ -86,12 +86,42 @@ COLUNAS = {
         "custo_terceiros": ("Custo de terceiros", "800,00", "Opcional: galvanização, frete, guindaste..."),
         "observacoes": ("Observações", "", ""),
     },
+    "os_abertas": {
+        "numero": ("Nº da OS", "1045", "Opcional: o número que a OS já tem no papel. Vazio = o sistema numera."),
+        "descricao": ("Serviço", "Mezanino 6 x 8 m com escada", "Obrigatório: o que está sendo feito."),
+        "cliente": ("Cliente", "Construtora Exemplo Ltda", "Criado sozinho se ainda não existir."),
+        "documento": ("CPF/CNPJ do cliente", "", "Opcional: ajuda a achar o cliente certo."),
+        "abertura": ("Abertura", "10/11/2026", "Quando a OS começou. Vazio = hoje."),
+        "previsao": ("Entrega prevista", "18/12/2026", "Recomendado: entra no cronograma e na capacidade."),
+        "responsavel": ("Responsável", "Glauso", "Quem toca a OS na oficina."),
+        "valor": ("Valor fechado", "48.000,00", "Opcional: o valor vendido ao cliente."),
+        "local_obra": ("Local da obra", "Rua das Indústrias, 200 - Guarulhos", "Vazio = o endereço do cliente."),
+        "custo_material": ("Material já gasto", "12.300,00", "Opcional: o que já saiu do estoque ou foi comprado para ela."),
+        "custo_mao_obra": ("Mão de obra já gasta", "4.200,00", "Opcional."),
+        "horas": ("Horas já trabalhadas", "130", "Opcional."),
+        "custo_terceiros": ("Terceiros já gastos", "", "Opcional: galvanização, frete, guindaste..."),
+        "observacoes": ("Observações", "", ""),
+    },
+    "contas": {
+        "tipo": ("Pagar ou receber", "Pagar", "Obrigatório: Pagar ou Receber."),
+        "descricao": ("Descrição", "Chapa xadrez - NF 8812 parcela 2/3", "Obrigatório."),
+        "pessoa": ("Fornecedor / cliente", "Aços Exemplo Ltda", "Criado sozinho se ainda não existir."),
+        "documento": ("CPF/CNPJ", "", "Opcional: ajuda a achar o fornecedor ou cliente certo."),
+        "valor": ("Valor", "3.250,00", "Obrigatório."),
+        "vencimento": ("Vencimento", "15/12/2026", "Obrigatório."),
+        "categoria": ("Categoria", "Matéria-prima", "Opcional (ex.: Aluguel, Energia, Matéria-prima)."),
+        "nota": ("Nº da nota / boleto", "8812", "Opcional."),
+        "parcela": ("Parcela", "2/3", "Opcional."),
+        "os": ("Nº da OS", "", "Opcional: a OS desta conta (o faturamento ou o gasto da obra)."),
+        "observacoes": ("Observações", "", ""),
+    },
 }
 TITULOS = {"produtos": "Produtos e materiais", "saldos": "Saldos de estoque", "clientes": "Clientes",
-           "fornecedores": "Fornecedores", "os": "OS antigas (histórico)"}
+           "fornecedores": "Fornecedores", "os_abertas": "OS em andamento", "contas": "Contas a pagar e receber",
+           "os": "OS antigas (histórico)"}
 # quem pode importar cada planilha (áreas de Usuario.pode)
 AREAS = {"produtos": ("produtos",), "saldos": ("estoque",), "clientes": ("clientes",),
-         "fornecedores": ("fornecedores",), "os": ("os",)}
+         "fornecedores": ("fornecedores",), "os_abertas": ("os",), "contas": ("financeiro",), "os": ("os",)}
 APELIDOS = {
     "codigo": ["cod", "codigo_interno", "sku", "referencia", "ref"],
     "nome": ["descricao", "produto", "razao_social", "nome_razao_social", "material"],
@@ -124,7 +154,11 @@ APELIDOS = {
     "custo_material": ["material", "custo_materiais"],
     "custo_mao_obra": ["mao_de_obra", "custo_mao_de_obra", "mo"],
     "custo_terceiros": ["terceiros", "servicos_terceiros"],
-    "horas": ["horas_trabalhadas", "hh"],
+    "horas": ["horas_trabalhadas", "hh", "horas_ja_trabalhadas"],
+    "previsao": ["entrega", "data_entrega", "prazo", "previsao_de_entrega", "entrega_prevista"],
+    "pessoa": ["fornecedor", "cliente", "favorecido", "nome"],
+    "nota": ["nota", "nf", "numero_nota", "boleto", "documento_fiscal"],
+    "tipo": ["pagar_receber", "pagar_ou_receber", "natureza"],
 }
 
 
@@ -256,7 +290,8 @@ def _preenchido(dados, chave):
 def importar(tipo, linhas, autor="", gravar=False):
     """Confere (e, com gravar=True e nenhuma linha com erro, grava) a planilha. Devolve o Resultado."""
     r = Resultado(tipo=tipo, linhas=len(linhas))
-    fn = {"produtos": _produto, "saldos": _saldo, "clientes": _pessoa, "fornecedores": _pessoa, "os": _os}[tipo]
+    fn = {"produtos": _produto, "saldos": _saldo, "clientes": _pessoa, "fornecedores": _pessoa, "os": _os,
+          "os_abertas": _os_aberta, "contas": _conta}[tipo]
     vistos = {}
     cache = {"categorias": {_chave(c.nome): c for c in Categoria.query.all()}}
     try:
@@ -276,7 +311,7 @@ def importar(tipo, linhas, autor="", gravar=False):
                 else:
                     r.atualizados += 1
         if gravar and not r.erros:
-            if tipo == "os":
+            if tipo in ("os", "os_abertas"):
                 _acertar_numeracao_os()
             db.session.commit()
             r.gravado = True
@@ -562,6 +597,138 @@ def _os(tipo, dados, autor, cache, r, n):
     if peso is None:
         r.avisos.append((n, "Sem peso do aço: esta OS não entra no orçamento por kg."))
     return o, novo
+
+
+def _achar_cliente(dados, cache, r, n, modelo=None):
+    """Cliente (ou fornecedor) pelo CPF/CNPJ ou pelo nome; cria se não existir. Devolve None sem nome nem documento."""
+    modelo = modelo or Cliente
+    chave = f"pessoas_{modelo.__tablename__}"
+    nome = _texto(dados.get("pessoa") or dados.get("cliente"), 160)
+    doc = _digitos(dados.get("documento"), (11, 14)) if _preenchido(dados, "documento") else ""
+    if not nome and not doc:
+        return None
+    if chave not in cache:
+        todos = modelo.query.all()
+        cache[chave] = ({x.documento: x for x in todos if x.documento}, {_chave(x.nome): x for x in todos})
+    por_doc, por_nome = cache[chave]
+    x = (por_doc.get(doc) if doc else None) or por_nome.get(_chave(nome))
+    if x is None:
+        if not nome:
+            raise ValueError("Cadastro novo precisa do nome.")
+        x = modelo(nome=nome, documento=doc if doc and (cpf_valido(doc) or cnpj_valido(doc)) else "", ativo=True)
+        db.session.add(x)
+        db.session.flush()
+        if x.documento:
+            por_doc[x.documento] = x
+        por_nome[_chave(nome)] = x
+        r.avisos.append((n, f"{'Cliente' if modelo is Cliente else 'Fornecedor'} novo: {nome}"))
+    return x
+
+
+def _os_aberta(tipo, dados, autor, cache, r, n):
+    """OS que já está na oficina no dia da virada: entra aberta, com o que já foi gasto nela."""
+    from datetime import datetime, time
+
+    from erp.models import OrdemServico, OSCusto, proximo_numero
+    from erp.util import hoje
+    descricao = _texto(dados.get("descricao"), 300)
+    if not descricao:
+        raise ValueError("Informe o serviço (o que está sendo feito).")
+    inicio = _data_celula(dados.get("abertura"), "Abertura") or hoje()
+    if inicio > hoje():
+        raise ValueError("A abertura está no futuro.")
+    previsao = _data_celula(dados.get("previsao"), "Entrega prevista")
+    valor = _numero(dados.get("valor"), CENTAVO, "Valor fechado")
+    custos = {g: _numero(dados.get(c), CENTAVO, t) for g, c, t in (
+        ("material", "custo_material", "Material já gasto"), ("mao_de_obra", "custo_mao_obra", "Mão de obra já gasta"),
+        ("terceiros", "custo_terceiros", "Terceiros já gastos"))}
+    horas = _numero(dados.get("horas"), MILESIMO, "Horas")
+    if any(v is not None and v < 0 for v in list(custos.values()) + [horas, valor]):
+        raise ValueError("Valores e horas não podem ser negativos.")
+    cliente = _achar_cliente(dados, cache, r, n)
+    numero_os = None
+    if _preenchido(dados, "numero"):
+        try:
+            numero_os = int(Decimal(str(dados["numero"]).strip()))
+        except (ValueError, ArithmeticError):
+            raise ValueError(f"Nº da OS \"{dados['numero']}\" não é um número.")
+    o = OrdemServico.query.filter_by(numero=numero_os).first() if numero_os else None
+    novo = o is None
+    if o is not None and o.status != "aberta":
+        raise ValueError(f"A OS {numero_os} já existe e não está aberta: use outro número ou deixe vazio.")
+    if novo:
+        o = OrdemServico(numero=numero_os or proximo_numero("os"), interna=False, status="aberta")
+        db.session.add(o)
+    o.descricao, o.cliente_id = descricao, cliente.id if cliente else o.cliente_id
+    o.aberta_em = datetime.combine(inicio, time(15, 0))  # 12h em Brasília
+    if previsao:
+        o.previsao = previsao
+    elif novo:
+        r.avisos.append((n, "Sem entrega prevista: a OS não entra no cronograma nem na capacidade."))
+    if valor:
+        o.valor_venda = valor
+    for campo, limite in (("responsavel", 120), ("local_obra", 300)):
+        if _preenchido(dados, campo):
+            setattr(o, campo, _texto(dados.get(campo), limite))
+    o.observacoes = str(dados.get("observacoes") or "").strip()[:4000] or (o.observacoes or "")
+    o.autor = o.autor or (autor or "")[:120]
+    db.session.flush()
+    OSCusto.query.filter_by(os_id=o.id, descricao="Gasto antes do sistema").delete()
+    for grupo, v in custos.items():
+        if v:
+            qtd = horas if grupo == "mao_de_obra" and horas else Decimal(1)
+            db.session.add(OSCusto(os_id=o.id, grupo=grupo, data=hoje(), descricao="Gasto antes do sistema",
+                                   quantidade=qtd, valor_unitario=(v / qtd).quantize(QUATRO), autor=(autor or "")[:120]))
+    return o, novo
+
+
+def _conta(tipo, dados, autor, cache, r, n):
+    """Conta a pagar ou a receber em aberto no dia da virada (a mesma linha de novo não duplica)."""
+    from erp.models import Fornecedor, Lancamento, OrdemServico
+    from erp.util import hoje
+    natureza = _chave(str(dados.get("tipo") or ""))
+    natureza = {"pagar": "pagar", "a_pagar": "pagar", "p": "pagar", "despesa": "pagar", "receber": "receber",
+                "a_receber": "receber", "r": "receber", "receita": "receber"}.get(natureza)
+    if natureza is None:
+        raise ValueError("Pagar ou receber: escreva Pagar ou Receber.")
+    descricao = _texto(dados.get("descricao"), 160)
+    if not descricao:
+        raise ValueError("Informe a descrição.")
+    valor = _numero(dados.get("valor"), CENTAVO, "Valor")
+    if not valor or valor <= 0:
+        raise ValueError("Informe o valor.")
+    venc = _data_celula(dados.get("vencimento"), "Vencimento")
+    if venc is None:
+        raise ValueError("Informe o vencimento.")
+    pessoa = _achar_cliente(dados, cache, r, n, Fornecedor if natureza == "pagar" else Cliente)
+    o = None
+    if _preenchido(dados, "os"):
+        try:
+            o = OrdemServico.query.filter_by(numero=int(Decimal(str(dados["os"]).strip()))).first()
+        except (ValueError, ArithmeticError):
+            o = None
+        if o is None:
+            raise ValueError(f"OS {dados['os']} não encontrada (importe as OS em andamento antes).")
+    l = Lancamento.query.filter_by(tipo=natureza, valor=valor, vencimento=venc, descricao=descricao,
+                                   pago_em=None).first()
+    novo = l is None
+    if novo:
+        l = Lancamento(tipo=natureza, descricao=descricao, valor=valor, vencimento=venc)
+        db.session.add(l)
+    if pessoa is not None:
+        if natureza == "pagar":
+            l.fornecedor_id = pessoa.id
+        else:
+            l.cliente_id = pessoa.id
+    if o is not None:
+        l.os_id = o.id
+    for campo, chave, limite in (("categoria", "categoria", 40), ("documento", "nota", 60), ("parcela", "parcela", 10),
+                                 ("observacao", "observacoes", 300)):
+        if _preenchido(dados, chave):
+            setattr(l, campo, _texto(dados.get(chave), limite))
+    if venc < hoje():
+        r.avisos.append((n, f"Vencida em {venc:%d/%m/%Y}: entra como atrasada."))
+    return l, novo
 
 
 def _acertar_numeracao_os():
