@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 
 from erp.models import OrdemServico
 from erp.services import orcamento
-from erp.util import CEM, CENTAVO, ZERO
+from erp.util import CEM, CENTAVO, ZERO, desarmar_planilha
 
 SITUACOES = {"todas": "Abertas e encerradas", "aberta": "Abertas", "encerrada": "Encerradas"}
 ORDENS = {"margem": "Pior margem real primeiro", "estouro": "Maior estouro de custo primeiro",
@@ -111,7 +111,7 @@ def planilha(r, de, ate):
             celula.font = Font(bold=True)
         planilha_.column_dimensions["B"].width = 40
     saida = io.BytesIO()
-    wb.save(saida)
+    desarmar_planilha(wb).save(saida)
     return saida.getvalue()
 
 

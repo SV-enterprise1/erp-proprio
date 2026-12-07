@@ -363,7 +363,7 @@ def rdo_assinatura(oid, rid):
     r = achar(RelatorioObra, rid)
     if r.os_id != oid or not r.assinatura:
         abort(404)
-    return Response(r.assinatura, mimetype="image/png", headers={"Cache-Control": "private, max-age=3600"})
+    return Response(r.assinatura, mimetype="image/png", headers={"Cache-Control": "private, no-store"})
 
 
 # ---------- despesas de campo ----------

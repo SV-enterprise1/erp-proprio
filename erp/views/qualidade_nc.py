@@ -79,4 +79,5 @@ def laudo(eid):
     r = Response(e.arquivo, mimetype=e.arquivo_mime or "application/octet-stream")
     r.headers["Content-Disposition"] = f"inline; filename*=UTF-8''{quote(e.arquivo_nome)}"
     r.headers["X-Content-Type-Options"] = "nosniff"
+    r.headers["Cache-Control"] = "private, no-store"
     return r

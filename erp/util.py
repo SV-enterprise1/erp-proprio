@@ -132,3 +132,15 @@ def cnpj_valido(cnpj):
     pesos = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
     d1 = _digito(cnpj[:12], pesos)
     return cnpj[12:] == d1 + _digito(cnpj[:12] + d1, [6] + pesos)
+
+
+def desarmar_planilha(wb):
+    """Nenhum texto vira fórmula: o openpyxl grava como fórmula todo texto que começa com "=", e um nome de fornecedor
+    (vindo do XML da nota), uma descrição ou o estabelecimento lido de um recibo poderiam rodar no Excel de quem abre
+    (ex.: mandar dados para fora). O sistema não exporta fórmulas de propósito, então todas viram texto."""
+    for ws in wb.worksheets:
+        for linha in ws.iter_rows():
+            for c in linha:
+                if c.data_type == "f":
+                    c.data_type = "s"
+    return wb
