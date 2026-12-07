@@ -59,6 +59,8 @@ SECOES = [
          _o("Segurança do trabalho", "EPI com assinatura e treinamentos (NR) com validade", "sst.inicio", "🦺",
             lambda u: u.pode("os") or u.pode("almoxarifado"), ("sst.inicio", "sst.colaborador"),
             contador="sst_pendencias"),
+         _o("Peças na oficina", "Cada peça da OS por etapa: corte, montagem, solda, pintura, expedição",
+            "producao.oficina", "🔩", lambda u: u.pode("os_ver"), ("producao.",)),
          _o("Não conformidades", "O que deu errado, a causa e a ação para não repetir (RNC)", "nc.lista", "⚠️",
             lambda u: u.pode("os_ver"), ("nc.",), contador="nc_abertas"),
          _o("Soldagem", "EPS e qualificação dos soldadores (RQS) com validade", "solda.inicio", "🔥",

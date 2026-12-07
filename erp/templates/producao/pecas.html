@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block titulo %}Peças · OS {{ o.numero }}{% endblock %}
+{% block conteudo %}
+{{ ajuda('pecas') }}
+<div class="barra-acoes mb"><a href="{{ url_for('almox.ver', oid=o.id) }}">← OS {{ o.numero }}</a><span class="mute">{{ o.descricao }}</span><span class="esp"></span><a class="btn sec" href="{{ url_for('producao.desenhos', oid=o.id) }}">Desenhos</a><a class="btn sec" href="{{ url_for('producao.oficina') }}">Oficina</a></div>
+
+{% if s.total %}
+<div class="card"><h2>Andamento: {{ s.pct }}% <small class="mute">· {{ s.prontas }} de {{ s.total }} marca(s) prontas{% if s.por_peso %} · {{ s.peso_total|qtd }} kg, pelo peso{% else %} · pela quantidade (falta peso em alguma peça){% endif %}</small></h2>
+  {% with pct=s.pct %}{% include "producao/_barra.html" %}{% endwith %}
+  <div class="grade g3 mt">{% for e, pct in s.etapas.items() %}<div><small>{{ etapas[e] }} · {{ pct }}%</small>{% with pct=pct %}{% include "producao/_barra.html" %}{% endwith %}</div>{% endfor %}</div>
+</div>
+
+<div class="card"><h2>Peças</h2>
+  <div class="tabela"><table><thead><tr><th>Marca</th><th>Qtd.</th>{% for e, nome in etapas.items() %}<th class="num">{{ nome }}</th>{% endfor %}<th></th></tr></thead><tbody>
+  {% for l in s.linhas %}<tr id="peca-{{ l.p.id }}" class="{{ 'linha-alerta' if l.revisar or l.sem_desenho }}">
+    <td><b>{{ l.p.marca }}</b> <small class="mute">{{ l.p.descricao }}</small>
+      {% if l.p.desenho %}<br><small>{% if l.desenho %}<a href="{{ url_for('producao.baixar', did=l.desenho.id) }}" target="_blank" rel="noopener">{{ l.p.desenho }} rev. {{ l.desenho.revisao }}</a>{% else %}<span class="txt-verm">{{ l.p.desenho }}: desenho não anexado</span>{% endif %}</small>{% endif %}
+      {% if l.revisar %}<br><span class="tag verm">desenho revisado depois do corte: conferir</span>{% endif %}</td>
+    <td>{{ l.p.quantidade }}{% if l.p.peso_kg %}<br><small class="mute">{{ l.p.peso_kg|qtd }} kg/un</small>{% endif %}</td>
+    {% for e in etapas %}<td class="num">{% if e in l.etapas %}{% if l.feito[e] >= l.p.quantidade %}<span class="tag verde">✓</span>{% elif l.feito[e] %}{{ l.feito[e] }}/{{ l.p.quantidade }}{% else %}<span class="mute">0</span>{% endif %}{% else %}<span class="mute">—</span>{% endif %}</td>{% endfor %}
+    <td>{% if l.pronta %}<span class="tag verde">pronta</span>{% elif lanca %}
+      <form method="post" class="linha-form">{{ csrf() }}<input type="hidden" name="acao" value="avancar"><input type="hidden" name="peca" value="{{ l.p.id }}">
+        <select name="etapa">{% for e in l.etapas %}<option value="{{ e }}" {{ 'selected' if e == l.proxima }}>{{ etapas[e] }}</option>{% endfor %}</select>
+        <input name="quantidade" value="{{ l.p.quantidade - l.feito[l.proxima] if l.proxima else 1 }}" size="3" inputmode="numeric" aria-label="Quantidade">
+        <select name="colaborador" aria-label="Quem fez"><option value="">quem fez?</option>{% for c in colaboradores %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}</select>
+        <button class="btn peq">Lançar</button></form>{% endif %}
+      {% if edita and not l.feito.values()|sum %}<form method="post" class="inline">{{ csrf() }}<input type="hidden" name="acao" value="remover"><input type="hidden" name="peca" value="{{ l.p.id }}"><button class="btn sec peq" data-confirma="Remover a peça {{ l.p.marca }}?">Remover</button></form>{% endif %}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  <p class="mute mt">Lançou errado? Lance a mesma etapa com quantidade negativa (ex.: -1).</p>
+</div>
+{% else %}
+<div class="card"><p class="mute">Esta OS ainda não tem lista de peças.</p></div>
+{% endif %}
+
+{% if edita %}
+<form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="adicionar"><h2>Adicionar ou atualizar peças</h2>
+  <p class="mute mb">Uma peça por linha: <b>marca; descrição; quantidade; peso unitário (kg); desenho</b>. Dá para colar direto do Excel (as colunas nessa ordem). Marca que já existe é atualizada, sem perder o andamento.</p>
+  <label class="bloco">Lista <textarea name="lista" rows="6" required placeholder="V1; Viga W200x26,6 6m; 4; 160; DE-101&#10;P1; Pilar W150 3m; 6; 54; DE-102"></textarea></label>
+  <p class="mt">Etapas que estas peças passam:
+    {% for e, nome in etapas.items() %}<label class="inline"><input type="checkbox" name="etapas" value="{{ e }}" checked> {{ nome }}</label> {% endfor %}</p>
+  <button class="btn mt">Gravar peças</button>
+</form>
+{% endif %}
+{% endblock %}

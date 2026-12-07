@@ -37,6 +37,7 @@ TIPOS = {
                                                                                                   "financeiro")),
     "ferramentas": ("Ferramentas com devolução atrasada (segunda de manhã)", ("almoxarifado", "os")),
     "despesa": ("Despesa de campo de técnico para aprovar", ("financeiro",)),
+    "desenho": ("Revisão nova de desenho numa OS (com as peças já cortadas)", ("os",)),
     "nc": ("Não conformidade aberta, e a vencida sem ação (de manhã)", ("os",)),
 }
 HORA_ROTINA = 7  # avisos do dia a partir das 7h (Brasília)
