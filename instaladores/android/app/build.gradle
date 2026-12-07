@@ -1,0 +1,43 @@
+// App Android do ERP: Trusted Web Activity (abre o ERP em tela cheia pelo Chrome do aparelho).
+// A chave de assinatura NÃO fica no repositório: passe ERP_KEYSTORE, ERP_KEYSTORE_SENHA e ERP_KEY_ALIAS.
+plugins { id "com.android.application" }
+
+def URL_ERP = "https://erp-oqmb.onrender.com"
+def HOST_ERP = "erp-oqmb.onrender.com"
+
+android {
+    namespace "br.com.erpproprio.app"
+    compileSdk 35
+    defaultConfig {
+        applicationId "br.com.erpproprio.app"
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+        manifestPlaceholders = [hostName: HOST_ERP, defaultUrl: URL_ERP + "/painel", launcherName: "ERP"]
+        resValue "string", "asset_statements",
+            "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"" + URL_ERP + "\\\"}}]"
+    }
+    signingConfigs {
+        release {
+            storeFile System.getenv("ERP_KEYSTORE") ? file(System.getenv("ERP_KEYSTORE")) : null
+            storePassword System.getenv("ERP_KEYSTORE_SENHA")
+            keyAlias System.getenv("ERP_KEY_ALIAS") ?: "erp"
+            keyPassword System.getenv("ERP_KEYSTORE_SENHA")
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+}

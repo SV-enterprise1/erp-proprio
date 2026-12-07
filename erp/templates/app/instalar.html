@@ -7,7 +7,8 @@
     <p class="mt"><button type="button" class="btn" id="instalar-app" hidden>Instalar agora</button></p>
   </div>
   <div class="grade g3">
-    <div class="card"><h2>Android (Chrome)</h2><ol class="passos"><li>Abra o ERP no Chrome.</li><li>Toque em <b>Instalar agora</b> acima, ou no menu <b>⋮</b> → <b>Instalar app</b> (ou "Adicionar à tela inicial").</li><li>Confirme. O ícone <b>ERP</b> aparece na tela.</li></ol></div>
+    <div class="card"><h2>Android</h2><ol class="passos"><li><a class="btn" href="{{ url_for('static', filename='app/ERP.apk') }}" download>Baixar o app (APK)</a></li><li>Abra o arquivo baixado. Se o celular pedir, permita <b>instalar apps desta fonte</b> para o Chrome.</li><li>Toque em <b>Instalar</b>. O ícone <b>ERP</b> aparece na tela.</li></ol>
+      <p class="mute mt">Ou pelo Chrome: menu <b>⋮</b> → <b>Instalar app</b>.</p></div>
     <div class="card"><h2>iPhone (Safari)</h2><ol class="passos"><li>Abra o ERP no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b> (o quadrado com a seta ↑).</li><li>Escolha <b>Adicionar à Tela de Início</b> → <b>Adicionar</b>.</li></ol></div>
     <div class="card"><h2>Computador Windows</h2><ol class="passos"><li><a class="btn" href="{{ url_for('static', filename='app/ERP-instalador.exe') }}" download>Baixar o instalador</a></li><li>Abra o arquivo baixado. Se aparecer "O Windows protegeu o computador", clique em <b>Mais informações</b> → <b>Executar assim mesmo</b>.</li><li>Clique em <b>Instalar</b>. O ícone <b>ERP</b> aparece na área de trabalho e no menu Iniciar.</li></ol></div>
     <div class="card"><h2>Ou pelo navegador (Chrome ou Edge)</h2><ol class="passos"><li>Abra o ERP.</li><li>Clique no ícone de instalar na barra de endereço (monitor com seta) ou em <b>Instalar agora</b>.</li><li>O ERP abre em janela própria e fica no menu Iniciar.</li></ol></div>
