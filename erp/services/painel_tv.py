@@ -58,7 +58,14 @@ def dados():
         alertas.append(f"{chamados} chamado(s) de cliente em aberto")
     for e in Equipamento.query.filter_by(ativo=True, parado=True).all():
         alertas.append(f"Parado: {e.nome}" + (f" ({e.parado_motivo})" if e.parado_motivo else ""))
-    return {"agora": agora_utc() - timedelta(hours=3), "hoje": d, "equipe": equipe,
+    from erp.models import PecaOS
+    from erp.services import producao
+    com_pecas = {oid for (oid,) in db.session.query(PecaOS.os_id).distinct()}
+    oficina = [(o, producao.situacao(o)) for o in OrdemServico.query.filter(
+        OrdemServico.status == "aberta", OrdemServico.id.in_(com_pecas)).order_by(
+        OrdemServico.previsao.nullslast(), OrdemServico.numero).limit(6).all()] if com_pecas else []
+    return {"agora": agora_utc() - timedelta(hours=3), "hoje": d, "equipe": equipe, "oficina": oficina,
+            "nomes_etapas": producao.ETAPAS,
             "entregas_hoje": [o for o in abertas if o.previsao == d],
             "entregas_amanha": [o for o in abertas if o.previsao == amanha],
             "atrasadas": [o for o in abertas if o.previsao < d],

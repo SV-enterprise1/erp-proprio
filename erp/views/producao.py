@@ -92,7 +92,9 @@ def pecas(oid):
             db.session.rollback()
             flash(str(e), "erro")
         return redirect(url_for("producao.pecas", oid=o.id) + ancora)
-    return render_template("producao/pecas.html", o=o, s=svc.situacao(o), etapas=svc.ETAPAS, edita=_edita(),
+    foco = request.args.get("foco", type=int)
+    return render_template("producao/pecas.html", o=o, s=svc.situacao(o), etapas=svc.ETAPAS, edita=_edita(), foco=foco,
+                           n_romaneios=len(svc.romaneios(o)),
                            lanca=_lanca() and o.status == "aberta",
                            colaboradores=Colaborador.query.filter_by(ativo=True).order_by(Colaborador.nome).all())
 
@@ -107,3 +109,108 @@ def oficina():
              if o.id in ids]
     return render_template("producao/oficina.html", linhas=[(o, svc.situacao(o)) for o in lista],
                            etapas=svc.ETAPAS)
+
+
+# ---------- etiquetas ----------
+@bp.get("/os/<int:oid>/pecas/etiquetas.pdf")
+@login_obrigatorio("os_ver")
+def etiquetas(oid):
+    o = achar(OrdemServico, oid)
+    q = PecaOS.query.filter_by(os_id=o.id)
+    ids = [int(x) for x in request.args.getlist("peca") if x.isdigit()]
+    if ids:
+        q = q.filter(PecaOS.id.in_(ids))
+    pecas = q.order_by(PecaOS.ordem, PecaOS.id).all()
+    if not pecas:
+        flash("Sem peças para imprimir.", "erro")
+        return redirect(url_for("producao.pecas", oid=o.id))
+    try:
+        conteudo = svc.etiquetas_pdf(o, pecas, lambda p: url_for("producao.peca", pid=p.id, _external=True),
+                                     por_unidade=request.args.get("modo") != "marca")
+    except svc.ErroProducao as e:
+        flash(str(e), "erro")
+        return redirect(url_for("producao.pecas", oid=o.id))
+    r = Response(conteudo, mimetype="application/pdf")
+    r.headers["Content-Disposition"] = f"inline; filename=etiquetas_OS_{o.numero}.pdf"
+    return r
+
+
+@bp.get("/peca/<int:pid>")
+@login_obrigatorio("os_ver")
+def peca(pid):
+    """Destino do QR code da etiqueta: abre a lista de peças com esta em destaque, pronta para lançar."""
+    p = achar(PecaOS, pid)
+    return redirect(url_for("producao.pecas", oid=p.os_id, foco=p.id) + f"#peca-{p.id}")
+
+
+# ---------- romaneio ----------
+@bp.route("/os/<int:oid>/romaneios", methods=["GET", "POST"])
+@login_obrigatorio("os_ver")
+def romaneios(oid):
+    o = achar(OrdemServico, oid)
+    if request.method == "POST":
+        if not _lanca():
+            abort(403)
+        quantidades = {k[2:]: v for k, v in request.form.items() if k.startswith("q_") and k[2:].isdigit()}
+        try:
+            r = svc.criar_romaneio(o, quantidades, request.form, autor())
+            db.session.commit()
+            flash(f"Romaneio {r.numero} emitido. Imprima e mande com a carga, ou colha a assinatura no celular na entrega.",
+                  "ok")
+            return redirect(url_for("producao.romaneio", rid=r.id))
+        except svc.ErroProducao as e:
+            db.session.rollback()
+            flash(str(e), "erro")
+        return redirect(url_for("producao.romaneios", oid=o.id))
+    pecas = PecaOS.query.filter_by(os_id=o.id).order_by(PecaOS.ordem, PecaOS.id).all()
+    from erp.util import hoje
+    return render_template("producao/romaneios.html", o=o, lista=svc.romaneios(o), peso=svc.peso_romaneio,
+                           prontas=[(p, svc.disponivel(p)) for p in pecas], lanca=_lanca() and o.status == "aberta",
+                           hoje=hoje())
+
+
+@bp.route("/romaneio/<int:rid>", methods=["GET", "POST"])
+@login_obrigatorio("os_ver")
+def romaneio(rid):
+    from erp.models import Romaneio
+    r = achar(Romaneio, rid)
+    if request.method == "POST":
+        acao = request.form.get("acao")
+        try:
+            if acao == "receber":
+                if not _lanca():
+                    abort(403)
+                svc.receber_romaneio(r, request.form.get("nome"), request.form.get("assinatura"))
+                flash("Entrega confirmada com a assinatura.", "ok")
+            elif acao == "cancelar":
+                if not _edita():
+                    abort(403)
+                svc.cancelar_romaneio(r, autor())
+                flash("Romaneio cancelado: as peças voltaram para a expedição.", "ok")
+            db.session.commit()
+        except svc.ErroProducao as e:
+            db.session.rollback()
+            flash(str(e), "erro")
+        return redirect(url_for("producao.romaneio", rid=r.id))
+    return render_template("producao/romaneio.html", r=r, o=r.os, peso=svc.peso_romaneio(r), lanca=_lanca(),
+                           edita=_edita())
+
+
+@bp.get("/romaneio/<int:rid>.pdf")
+@login_obrigatorio("os_ver")
+def romaneio_pdf(rid):
+    from erp.models import Romaneio
+    r = achar(Romaneio, rid)
+    resp = Response(svc.romaneio_pdf(r), mimetype="application/pdf")
+    resp.headers["Content-Disposition"] = f"inline; filename=romaneio_{r.numero}.pdf"
+    return resp
+
+
+@bp.get("/romaneio/<int:rid>/assinatura.png")
+@login_obrigatorio("os_ver")
+def romaneio_assinatura(rid):
+    from erp.models import Romaneio
+    r = achar(Romaneio, rid)
+    if not r.assinatura:
+        abort(404)
+    return Response(r.assinatura, mimetype="image/png")

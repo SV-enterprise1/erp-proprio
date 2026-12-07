@@ -2,7 +2,24 @@
 {% block titulo %}Peças · OS {{ o.numero }}{% endblock %}
 {% block conteudo %}
 {{ ajuda('pecas') }}
-<div class="barra-acoes mb"><a href="{{ url_for('almox.ver', oid=o.id) }}">← OS {{ o.numero }}</a><span class="mute">{{ o.descricao }}</span><span class="esp"></span><a class="btn sec" href="{{ url_for('producao.desenhos', oid=o.id) }}">Desenhos</a><a class="btn sec" href="{{ url_for('producao.oficina') }}">Oficina</a></div>
+<div class="barra-acoes mb"><a href="{{ url_for('almox.ver', oid=o.id) }}">← OS {{ o.numero }}</a><span class="mute">{{ o.descricao }}</span><span class="esp"></span><a class="btn sec" href="{{ url_for('producao.desenhos', oid=o.id) }}">Desenhos</a><a class="btn sec" href="{{ url_for('producao.romaneios', oid=o.id) }}">Romaneios{% if n_romaneios %} <small>({{ n_romaneios }})</small>{% endif %}</a><a class="btn sec" href="{{ url_for('producao.oficina') }}">Oficina</a></div>
+
+{% macro lancar(l, grande=False) %}
+<form method="post" class="linha-form{{ ' mt' if grande }}">{{ csrf() }}<input type="hidden" name="acao" value="avancar"><input type="hidden" name="peca" value="{{ l.p.id }}">
+  <select name="etapa" aria-label="Etapa">{% for e in l.etapas %}<option value="{{ e }}" {{ 'selected' if e == l.proxima }}>{{ etapas[e] }}</option>{% endfor %}</select>
+  <input name="quantidade" value="{{ l.p.quantidade - l.feito[l.proxima] if l.proxima else 1 }}" size="3" inputmode="numeric" aria-label="Quantidade">
+  <select name="colaborador" aria-label="Quem fez"><option value="">quem fez?</option>{% for c in colaboradores %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}</select>
+  <button class="btn {{ '' if grande else 'peq' }}">Lançar</button></form>
+{% endmacro %}
+
+{% for l in s.linhas if foco and l.p.id == foco %}
+<div class="card destaque"><h2>Peça {{ l.p.marca }} <small class="mute">· {{ l.p.descricao }} · {{ l.p.quantidade }} un</small></h2>
+  <p>{% for e in l.etapas %}{{ etapas[e] }} <b>{{ l.feito[e] }}/{{ l.p.quantidade }}</b>{{ " · " if not loop.last }}{% endfor %}</p>
+  {% if l.desenho %}<p><a href="{{ url_for('producao.baixar', did=l.desenho.id) }}" target="_blank" rel="noopener">Desenho {{ l.p.desenho }} rev. {{ l.desenho.revisao }}</a></p>{% endif %}
+  {% if l.revisar %}<p class="txt-verm">O desenho foi revisado depois do corte desta peça: confira antes de seguir.</p>{% endif %}
+  {% if l.pronta %}<p><span class="tag verde">pronta</span></p>{% elif lanca %}{{ lancar(l, True) }}{% else %}<p class="mute">Seu usuário só consulta.</p>{% endif %}
+</div>
+{% endfor %}
 
 {% if s.total %}
 <div class="card"><h2>Andamento: {{ s.pct }}% <small class="mute">· {{ s.prontas }} de {{ s.total }} marca(s) prontas{% if s.por_peso %} · {{ s.peso_total|qtd }} kg, pelo peso{% else %} · pela quantidade (falta peso em alguma peça){% endif %}</small></h2>
@@ -18,15 +35,13 @@
       {% if l.revisar %}<br><span class="tag verm">desenho revisado depois do corte: conferir</span>{% endif %}</td>
     <td>{{ l.p.quantidade }}{% if l.p.peso_kg %}<br><small class="mute">{{ l.p.peso_kg|qtd }} kg/un</small>{% endif %}</td>
     {% for e in etapas %}<td class="num">{% if e in l.etapas %}{% if l.feito[e] >= l.p.quantidade %}<span class="tag verde">✓</span>{% elif l.feito[e] %}{{ l.feito[e] }}/{{ l.p.quantidade }}{% else %}<span class="mute">0</span>{% endif %}{% else %}<span class="mute">—</span>{% endif %}</td>{% endfor %}
-    <td>{% if l.pronta %}<span class="tag verde">pronta</span>{% elif lanca %}
-      <form method="post" class="linha-form">{{ csrf() }}<input type="hidden" name="acao" value="avancar"><input type="hidden" name="peca" value="{{ l.p.id }}">
-        <select name="etapa">{% for e in l.etapas %}<option value="{{ e }}" {{ 'selected' if e == l.proxima }}>{{ etapas[e] }}</option>{% endfor %}</select>
-        <input name="quantidade" value="{{ l.p.quantidade - l.feito[l.proxima] if l.proxima else 1 }}" size="3" inputmode="numeric" aria-label="Quantidade">
-        <select name="colaborador" aria-label="Quem fez"><option value="">quem fez?</option>{% for c in colaboradores %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}</select>
-        <button class="btn peq">Lançar</button></form>{% endif %}
+    <td>{% if l.pronta %}<span class="tag verde">pronta</span>{% elif lanca %}{{ lancar(l) }}{% endif %}
       {% if edita and not l.feito.values()|sum %}<form method="post" class="inline">{{ csrf() }}<input type="hidden" name="acao" value="remover"><input type="hidden" name="peca" value="{{ l.p.id }}"><button class="btn sec peq" data-confirma="Remover a peça {{ l.p.marca }}?">Remover</button></form>{% endif %}</td>
   </tr>{% endfor %}</tbody></table></div>
   <p class="mute mt">Lançou errado? Lance a mesma etapa com quantidade negativa (ex.: -1).</p>
+  <p class="barra-acoes mt"><a class="btn sec" href="{{ url_for('producao.etiquetas', oid=o.id) }}" target="_blank" rel="noopener">Etiquetas com QR (uma por peça)</a>
+    <a class="btn sec" href="{{ url_for('producao.etiquetas', oid=o.id, modo='marca') }}" target="_blank" rel="noopener">Etiquetas (uma por marca)</a>
+    <small class="mute">Folha A4 com 3 x 8 etiquetas. Aponte a câmera do celular para o QR: abre a peça pronta para lançar.</small></p>
 </div>
 {% else %}
 <div class="card"><p class="mute">Esta OS ainda não tem lista de peças.</p></div>

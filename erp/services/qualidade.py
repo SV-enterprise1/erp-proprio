@@ -435,6 +435,29 @@ def databook_pdf(o):
                 linha.cell(_txt((r.equipe or "")[:200] + (f"\nAssinado: {r.cliente_nome}" if r.assinado_em
                                                           else "\n(sem assinatura)")))
 
+    # expedição
+    from erp.models import Romaneio
+    from erp.services import producao as svc_prod
+    roms = [x for x in Romaneio.query.filter_by(os_id=o.id).order_by(Romaneio.numero).all() if x.status != "cancelado"]
+    if roms:
+        if pdf.get_y() > pdf.h - 80:
+            pdf.add_page()
+        titulo("6.1 Expedição (romaneios)")
+        with pdf.table(col_widths=(20, 22, 70, 30, 38), line_height=4.6) as t:
+            pdf.set_font("Helvetica", "", 8.5)
+            cab = t.row()
+            for c in ("Romaneio", "Data", "Peças", "Peso (kg)", "Recebido por"):
+                cab.cell(c)
+            for x in roms:
+                linha = t.row()
+                linha.cell(str(x.numero))
+                linha.cell(f"{x.data:%d/%m/%Y}")
+                linha.cell(_txt(", ".join(f"{i.peca.marca} ({i.quantidade})" for i in x.itens)[:300]))
+                linha.cell(f"{svc_prod.peso_romaneio(x):.0f}")
+                linha.cell(_txt(f"{x.recebido_nome} {(x.recebido_em - timedelta(hours=3)):%d/%m/%Y}" if x.recebido_em
+                                else "a confirmar"))
+        pdf.ln(3)
+
     # documentos
     docs = [a for a in OSAnexo.query.filter_by(os_id=o.id).order_by(OSAnexo.id).all() if not a.imagem]
     if docs or o.entrega_em:

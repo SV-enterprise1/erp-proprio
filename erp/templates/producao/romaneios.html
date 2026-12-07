@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titulo %}Romaneios · OS {{ o.numero }}{% endblock %}
+{% block conteudo %}
+{{ ajuda('romaneio') }}
+<div class="barra-acoes mb"><a href="{{ url_for('producao.pecas', oid=o.id) }}">← Peças da OS {{ o.numero }}</a><span class="mute">{{ o.descricao }}</span></div>
+
+{% if lista %}<div class="card"><h2>Romaneios desta OS</h2>
+  <div class="tabela"><table><thead><tr><th>Nº</th><th>Data</th><th class="num">Peças</th><th class="num">Peso (kg)</th><th>Situação</th><th></th></tr></thead><tbody>
+  {% for r in lista %}<tr><td><a href="{{ url_for('producao.romaneio', rid=r.id) }}">{{ r.numero }}</a></td><td>{{ r.data|dt }}</td>
+    <td class="num">{{ r.itens|sum(attribute='quantidade') }}</td><td class="num">{{ peso(r)|qtd }}</td>
+    <td>{% if r.status == 'entregue' %}<span class="tag verde">entregue</span> <small class="mute">{{ r.recebido_nome }}</small>{% elif r.status == 'cancelado' %}<span class="tag">cancelado</span>{% else %}<span class="tag">a caminho</span>{% endif %}</td>
+    <td><a href="{{ url_for('producao.romaneio_pdf', rid=r.id) }}" target="_blank" rel="noopener">PDF</a></td></tr>{% endfor %}
+  </tbody></table></div></div>{% endif %}
+
+{% if lanca %}
+<form method="post" class="card">{{ csrf() }}<h2>Nova carga</h2>
+  {% set tem = prontas|selectattr(1)|list %}
+  {% if tem %}
+  <div class="tabela"><table><thead><tr><th>Marca</th><th>Descrição</th><th class="num">Prontas para sair</th><th class="num">Vão nesta carga</th></tr></thead><tbody>
+  {% for p, livre in prontas if livre > 0 %}<tr><td><b>{{ p.marca }}</b></td><td>{{ p.descricao }}</td><td class="num">{{ livre }}</td>
+    <td class="num"><input name="q_{{ p.id }}" value="{{ livre }}" size="4" inputmode="numeric" aria-label="Quantidade de {{ p.marca }}"></td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="grade g3 mt">
+    <label class="bloco">Data <input type="date" name="data" value="{{ hoje.isoformat() }}"></label>
+    <label class="bloco">Motorista <input name="motorista" maxlength="120"></label>
+    <label class="bloco">Veículo / placa <input name="veiculo" maxlength="60"></label>
+  </div>
+  <label class="bloco">Observação <input name="obs" maxlength="300"></label>
+  <button class="btn mt">Emitir romaneio</button>
+  {% else %}<p class="mute">Nenhuma peça pronta para sair. Peça que passa pela etapa expedição fica pronta quando termina a etapa anterior; as outras, quando terminam a última etapa.</p>{% endif %}
+</form>
+{% endif %}
+{% endblock %}
