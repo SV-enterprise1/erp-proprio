@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Desenhos · OS {{ o.numero }}{% endblock %}
+{% block conteudo %}
+{{ ajuda('desenhos') }}
+<div class="barra-acoes mb"><a href="{{ url_for('almox.ver', oid=o.id) }}">← OS {{ o.numero }}</a><span class="mute">{{ o.descricao }}</span><span class="esp"></span><a class="btn sec" href="{{ url_for('producao.pecas', oid=o.id) }}">Peças</a></div>
+
+<div class="card"><h2>Desenhos em vigor</h2>
+  {% if grupos %}<div class="tabela"><table><thead><tr><th>Código</th><th>Título</th><th>Revisão em vigor</th><th>Revisões antigas</th></tr></thead><tbody>
+  {% for gr in grupos %}<tr>
+    <td><b>{{ gr.codigo }}</b>{% if gr.codigo in usos %} <small class="mute">· usado nas peças</small>{% endif %}</td>
+    <td>{{ (gr.vigente or gr.antigos[0]).titulo }}</td>
+    <td>{% if gr.vigente %}<a class="btn peq" href="{{ url_for('producao.baixar', did=gr.vigente.id) }}" target="_blank" rel="noopener">Rev. {{ gr.vigente.revisao }}</a>
+      <small class="mute">{{ gr.vigente.criado_em|dt }}{% if gr.vigente.motivo %} · {{ gr.vigente.motivo }}{% endif %}</small>{% else %}<span class="tag verm">sem revisão em vigor</span>{% endif %}</td>
+    <td>{% for d in gr.antigos %}<a href="{{ url_for('producao.baixar', did=d.id) }}" target="_blank" rel="noopener" class="txt-verm">rev. {{ d.revisao }} (obsoleta)</a>{{ ", " if not loop.last }}{% else %}<span class="mute">—</span>{% endfor %}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  <p class="mute mt">Revisão antiga baixa com o carimbo OBSOLETO em todas as folhas (PDF). Na oficina, use sempre a revisão em vigor.</p>
+  {% else %}<p class="mute">Nenhum desenho ainda.</p>{% endif %}
+</div>
+
+{% if edita %}
+<form method="post" enctype="multipart/form-data" class="card">{{ csrf() }}<h2>Anexar desenho ou revisão nova</h2>
+  <div class="grade g3">
+    <label class="bloco">Código <input name="codigo" required maxlength="40" placeholder="ex.: DE-101" list="codigos"></label>
+    <label class="bloco">Revisão <input name="revisao" required maxlength="8" placeholder="ex.: 0, 1, A, B"></label>
+    <label class="bloco">Título <input name="titulo" maxlength="160" placeholder="ex.: Vigas do mezanino"></label>
+  </div>
+  <datalist id="codigos">{% for gr in grupos %}<option value="{{ gr.codigo }}">{% endfor %}</datalist>
+  <label class="bloco">O que mudou (obrigatório em revisão nova) <input name="motivo" maxlength="300" placeholder="ex.: furação da base mudou de 18 para 22 mm"></label>
+  <label class="bloco">Arquivo (PDF, DWG, DXF, PNG ou JPG, até 20 MB) <input type="file" name="arquivo" required accept=".pdf,.dwg,.dxf,.png,.jpg,.jpeg"></label>
+  <button class="btn mt">Anexar</button>
+  <p class="mute mt">Mesmo código com revisão nova: a anterior vira obsoleta e quem acompanha as OS recebe o aviso, com as peças que já foram cortadas por ela.</p>
+</form>
+{% endif %}
+{% endblock %}

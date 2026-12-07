@@ -54,6 +54,11 @@ def nova():
     return redirect(url_for("almox.ver", oid=o.id))
 
 
+def _svc_producao():
+    from erp.services import producao
+    return producao
+
+
 @bp.route("/os/<int:oid>", methods=["GET", "POST"])
 @login_obrigatorio("os_ver")
 def ver(oid):
@@ -147,7 +152,9 @@ def ver(oid):
                            produtos=Produto.query.filter(Produto.ativo.is_(True)).order_by(Produto.nome).limit(2000).all()
                            if o.status == "aberta" and (g.usuario.pode("os") or g.usuario.pode("almoxarifado")) else [],
                            tem_material_orcado=any(i.grupo == "material" and i.produto_id for i in o.orcamento),
-                           acomp=_acompanhamento(o))
+                           acomp=_acompanhamento(o), pecas=_svc_producao().situacao(o),
+                           n_desenhos=__import__("erp.models", fromlist=["x"]).DesenhoOS.query.filter_by(
+                               os_id=o.id, vigente=True).count())
 
 
 def _acompanhamento(o):

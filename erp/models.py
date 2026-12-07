@@ -1688,3 +1688,49 @@ def _ao_apagar_lancamento(mapper, conn, alvo):
     t = ExtratoLinha.__table__
     conn.execute(t.update().where(t.c.lancamento_id == alvo.id).values(lancamento_id=None, status="pendente",
                                                                         automatica=False))
+
+
+class DesenhoOS(DaEmpresa, db.Model):
+    """Desenho da OS com revisão: subir uma revisão nova do mesmo código deixa a anterior obsoleta."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id", ondelete="CASCADE"), nullable=False, index=True)
+    codigo = db.Column(db.String(40), nullable=False)  # ex.: DE-101
+    titulo = db.Column(db.String(160), default="")
+    revisao = db.Column(db.String(8), nullable=False)  # ex.: 0, 1, A, B
+    motivo = db.Column(db.String(300), default="")  # o que mudou nesta revisão
+    vigente = db.Column(db.Boolean, default=True, nullable=False, server_default=db.true())
+    substituido_em = db.Column(db.DateTime)
+    arquivo_nome = db.Column(db.String(160), nullable=False)
+    arquivo_mime = db.Column(db.String(60), nullable=False)
+    arquivo = db.deferred(db.Column(db.LargeBinary, nullable=False))
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc, nullable=False)
+    __table_args__ = (db.UniqueConstraint("empresa_id", "os_id", "codigo", "revisao"),)
+
+
+class PecaOS(DaEmpresa, db.Model):
+    """Peça (marca) da OS, acompanhada etapa a etapa na oficina."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id", ondelete="CASCADE"), nullable=False, index=True)
+    marca = db.Column(db.String(40), nullable=False)  # ex.: V1, P3, ESC-01
+    descricao = db.Column(db.String(200), default="")
+    quantidade = db.Column(db.Integer, default=1, nullable=False)
+    peso_kg = db.Column(db.Numeric(12, 2))  # peso unitário
+    desenho = db.Column(db.String(40), default="")  # código do desenho (a revisão vigente é a que vale)
+    etapas = db.Column(db.String(120), nullable=False)  # as etapas que a peça passa, em ordem (corte,solda,...)
+    ordem = db.Column(db.Integer, default=0, nullable=False)
+    criado_em = db.Column(db.DateTime, default=agora_utc, nullable=False)
+    avancos = db.relationship("AvancoPeca", backref="peca", cascade="all, delete-orphan", order_by="AvancoPeca.id")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "os_id", "marca"),)
+
+
+class AvancoPeca(DaEmpresa, db.Model):
+    """Quantas peças passaram por uma etapa (lançado na oficina). Negativo = correção."""
+    id = db.Column(db.Integer, primary_key=True)
+    peca_id = db.Column(db.Integer, db.ForeignKey("peca_os.id", ondelete="CASCADE"), nullable=False, index=True)
+    etapa = db.Column(db.String(15), nullable=False)
+    quantidade = db.Column(db.Integer, nullable=False)
+    colaborador_id = db.Column(db.Integer, db.ForeignKey("colaborador.id", ondelete="SET NULL"))
+    autor = db.Column(db.String(120), default="")
+    quando = db.Column(db.DateTime, default=agora_utc, nullable=False)
+    colaborador = db.relationship("Colaborador")

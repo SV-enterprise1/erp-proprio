@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titulo %}Peças na oficina{% endblock %}
+{% block conteudo %}
+{{ ajuda('oficina') }}
+{% for o, s in linhas %}
+<a class="card bloco-link" href="{{ url_for('producao.pecas', oid=o.id) }}">
+  <h2>OS {{ o.numero }} · {{ o.descricao[:60] }} <small class="mute">· {{ s.pct }}%{% if o.previsao %} · entrega {{ o.previsao|dt('%d/%m') }}{% endif %}</small></h2>
+  {% with pct=s.pct %}{% include "producao/_barra.html" %}{% endwith %}
+  <p class="mute mt">{{ s.prontas }} de {{ s.total }} marca(s) prontas{% for e, pct in s.etapas.items() %} · {{ etapas[e] }} {{ pct }}%{% endfor %}</p>
+</a>
+{% else %}
+<div class="card"><p class="mute">Nenhuma OS aberta com lista de peças. Cadastre as peças na OS (botão "Peças").</p></div>
+{% endfor %}
+{% endblock %}
