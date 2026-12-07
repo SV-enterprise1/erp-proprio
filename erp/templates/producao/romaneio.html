@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Romaneio {{ r.numero }}{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb"><a href="{{ url_for('producao.romaneios', oid=o.id) }}">← Romaneios da OS {{ o.numero }}</a><span class="esp"></span>
+  <a class="btn" href="{{ url_for('producao.romaneio_pdf', rid=r.id) }}" target="_blank" rel="noopener">Imprimir (PDF)</a></div>
+<div class="card"><h2>Romaneio {{ r.numero }} · OS {{ o.numero }}
+  {% if r.status == 'entregue' %}<span class="tag verde">entregue</span>{% elif r.status == 'cancelado' %}<span class="tag">cancelado</span>{% else %}<span class="tag">a caminho</span>{% endif %}</h2>
+  <p>{{ r.data|dt }}{% if r.motorista %} · motorista {{ r.motorista }}{% endif %}{% if r.veiculo %} · {{ r.veiculo }}{% endif %}{% if o.cliente %} · {{ o.cliente.nome }}{% endif %}</p>
+  <div class="tabela"><table><thead><tr><th>Marca</th><th>Descrição</th><th class="num">Qtd.</th><th class="num">Peso (kg)</th></tr></thead><tbody>
+  {% for i in r.itens %}<tr><td>{{ i.peca.marca }}</td><td>{{ i.peca.descricao }}</td><td class="num">{{ i.quantidade }}</td><td class="num">{{ (i.peca.peso_kg * i.quantidade)|qtd if i.peca.peso_kg else '—' }}</td></tr>{% endfor %}
+  </tbody><tfoot><tr><td colspan="2">Total</td><td class="num">{{ r.itens|sum(attribute='quantidade') }}</td><td class="num">{{ peso|qtd }}</td></tr></tfoot></table></div>
+  {% if r.obs %}<p class="mt">{{ r.obs }}</p>{% endif %}
+</div>
+{% if r.status == 'entregue' %}
+<div class="card"><h2>Recebido</h2><p>{{ r.recebido_nome }} · {{ r.recebido_em|dt }}</p>
+  <img class="assinatura-img" src="{{ url_for('producao.romaneio_assinatura', rid=r.id) }}" alt="Assinatura de {{ r.recebido_nome }}"></div>
+{% elif r.status == 'emitido' and lanca %}
+<form method="post" class="card" data-assinatura>{{ csrf() }}<input type="hidden" name="acao" value="receber"><h2>Confirmar a entrega na obra</h2>
+  <label class="bloco">Nome de quem recebeu <input name="nome" required maxlength="120"></label>
+  <input type="hidden" name="assinatura" value="">
+  <p class="mb mt"><b>Assinatura</b> <button type="button" class="btn sec peq" data-limpar-assinatura>Limpar</button></p>
+  <canvas class="quadro-assinatura" width="900" height="300" aria-label="Quadro para assinar com o dedo"></canvas>
+  <button class="btn mt">Confirmar entrega</button>
+</form>
+<script src="{{ url_for('static', filename='assinatura.js') }}"></script>
+{% if edita %}<form method="post" class="card linha-form">{{ csrf() }}<input type="hidden" name="acao" value="cancelar"><span class="mute">Carga não saiu?</span><button class="btn sec peq" data-confirma="Cancelar o romaneio {{ r.numero }}? As peças voltam para a expedição.">Cancelar romaneio</button></form>{% endif %}
+{% endif %}
+{% endblock %}

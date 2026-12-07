@@ -268,3 +268,226 @@ def situacao(o):
     return {"linhas": linhas, "pct": pct, "etapas": etapas_pct, "por_peso": bool(usa_peso),
             "prontas": sum(1 for l in linhas if l["pronta"]), "total": len(linhas),
             "peso_total": sum(Decimal(p.peso_kg or 0) * p.quantidade for p in pecas)}
+
+
+# ---------- etiquetas com QR code ----------
+def _qr_png(texto):
+    import qrcode
+    img = qrcode.make(texto, box_size=8, border=1)
+    saida = io.BytesIO()
+    img.save(saida, format="PNG")
+    return saida.getvalue()
+
+
+def etiquetas_pdf(o, pecas, url_de, por_unidade=True):
+    """A4 com 3 x 8 etiquetas (63 x 34 mm): QR code que abre a peça no ERP, OS, marca, descrição e desenho.
+    por_unidade: uma etiqueta para cada peça física (V1 1/4, 2/4...); senão, uma por marca."""
+    from fpdf import FPDF
+    from erp.util import qtd as fmt_qtd
+    vig = {d.codigo: d.revisao for d in DesenhoOS.query.filter_by(os_id=o.id, vigente=True).all()}
+    itens = []
+    for p in pecas:
+        n = p.quantidade if por_unidade else 1
+        for i in range(1, n + 1):
+            itens.append((p, f"{i}/{p.quantidade}" if por_unidade and p.quantidade > 1 else f"{p.quantidade} un"))
+    if len(itens) > 600:
+        raise ErroProducao(f"São {len(itens)} etiquetas: imprima por marca (uma por peça) ou em partes.")
+    t = lambda s: str(s or "").encode("latin-1", "replace").decode("latin-1")
+    pdf = FPDF(format="A4")
+    pdf.set_auto_page_break(False)
+    pdf.set_margins(7, 12)
+    larg, alt, cols, linhas = 63.5, 34, 3, 8
+    qrs = {}
+    for n, (p, contagem) in enumerate(itens):
+        if n % (cols * linhas) == 0:
+            pdf.add_page()
+        pos = n % (cols * linhas)
+        x = 7 + (pos % cols) * (larg + 2.5)
+        y = 12 + (pos // cols) * alt
+        pdf.set_draw_color(200, 200, 200)
+        pdf.rect(x, y, larg, alt - 1.5)
+        if p.id not in qrs:
+            qrs[p.id] = _qr_png(url_de(p))
+        pdf.image(io.BytesIO(qrs[p.id]), x=x + 1.5, y=y + 1.5, w=28, h=28)
+        tx = x + 31
+        pdf.set_xy(tx, y + 2)
+        pdf.set_font("Helvetica", "", 7)
+        pdf.cell(larg - 32, 3.5, t(f"OS {o.numero}"))
+        pdf.set_xy(tx, y + 6)
+        pdf.set_font("Helvetica", "B", 15)
+        pdf.cell(larg - 32, 7, t(p.marca))
+        pdf.set_xy(tx, y + 13.5)
+        pdf.set_font("Helvetica", "B", 9)
+        pdf.cell(larg - 32, 4, t(contagem))
+        pdf.set_xy(tx, y + 18)
+        pdf.set_font("Helvetica", "", 6.5)
+        pdf.multi_cell(larg - 32, 2.8, t(p.descricao[:70]), max_line_height=2.8, align="L")
+        rodape = " · ".join(v for v in (f"{p.desenho} rev. {vig[p.desenho]}" if p.desenho in vig else p.desenho,
+                                         f"{fmt_qtd(p.peso_kg)} kg" if p.peso_kg else "") if v)
+        pdf.set_xy(tx, y + 27.5)
+        pdf.cell(larg - 32, 3, t(rodape[:40]))
+    return bytes(pdf.output())
+
+
+# ---------- romaneio de expedição ----------
+def enviado(p):
+    from erp.models import Romaneio, RomaneioItem
+    return int(db.session.query(db.func.coalesce(db.func.sum(RomaneioItem.quantidade), 0))
+               .join(Romaneio, Romaneio.id == RomaneioItem.romaneio_id)
+               .filter(RomaneioItem.peca_id == p.id, Romaneio.status != "cancelado").scalar())
+
+
+def disponivel(p):
+    """Quantas peças podem ir num romaneio agora."""
+    f, etapas = feito(p), p.lista()
+    if "expedicao" in etapas:
+        i = etapas.index("expedicao")
+        return (f[etapas[i - 1]] if i else p.quantidade) - f["expedicao"]
+    return (f[etapas[-1]] if etapas else 0) - enviado(p)
+
+
+def criar_romaneio(o, quantidades, f, autor=""):
+    """quantidades = {peca_id: q}. Peça que passa pela etapa expedição tem a etapa lançada junto."""
+    from erp.models import Romaneio, RomaneioItem, proximo_numero
+    from erp.services import almox
+    from erp.util import data as ler_data, hoje
+    if o.status != "aberta":
+        raise ErroProducao("A OS não está aberta.")
+    pecas = {p.id: p for p in PecaOS.query.filter_by(os_id=o.id).all()}
+    itens = []
+    for pid, q in quantidades.items():
+        p = pecas.get(int(pid))
+        if p is None:
+            raise ErroProducao("Peça não encontrada nesta OS.")
+        try:
+            q = int(str(q or "0").strip() or 0)
+        except ValueError:
+            raise ErroProducao(f"{p.marca}: quantidade inválida.")
+        if q < 0:
+            raise ErroProducao(f"{p.marca}: quantidade negativa.")
+        if q == 0:
+            continue
+        livre = disponivel(p)
+        if q > livre:
+            raise ErroProducao(f"{p.marca}: só {max(livre, 0)} pronta(s) para expedir.")
+        itens.append((p, q))
+    if not itens:
+        raise ErroProducao("Informe quantas peças vão nesta carga.")
+    try:
+        d = ler_data(f.get("data")) or hoje()
+    except ValueError:
+        raise ErroProducao("Data inválida.")
+    r = Romaneio(numero=proximo_numero("romaneio"), os_id=o.id, data=d, motorista=_txt(f.get("motorista"), 120),
+                 veiculo=_txt(f.get("veiculo"), 60), obs=_txt(f.get("obs"), 300), autor=(autor or "")[:120])
+    db.session.add(r)
+    db.session.flush()
+    for p, q in itens:
+        db.session.add(RomaneioItem(romaneio_id=r.id, peca_id=p.id, quantidade=q))
+        if "expedicao" in p.lista():
+            avancar(p, "expedicao", q, None, autor)
+    db.session.flush()
+    almox.registrar(o, "entrega", f"Romaneio {r.numero}: {sum(q for _, q in itens)} peça(s), "
+                                  f"{peso_romaneio(r):.0f} kg", autor)
+    return r
+
+
+def peso_romaneio(r):
+    return sum((Decimal(i.peca.peso_kg or 0) * i.quantidade for i in r.itens), Decimal(0))
+
+
+def cancelar_romaneio(r, autor=""):
+    from erp.services import almox
+    if r.status != "emitido":
+        raise ErroProducao("Só dá para cancelar romaneio ainda não entregue.")
+    for i in r.itens:
+        if "expedicao" in i.peca.lista():
+            avancar(i.peca, "expedicao", -i.quantidade, None, autor)
+    r.status = "cancelado"
+    almox.registrar(r.os, "entrega", f"Romaneio {r.numero} cancelado", autor)
+
+
+def receber_romaneio(r, nome, assinatura):
+    from erp.services import almox
+    from erp.services.portal import ErroPortal, _png
+    if r.status != "emitido":
+        raise ErroProducao("Este romaneio não está aguardando entrega.")
+    nome = " ".join((nome or "").split())[:120]
+    if len(nome) < 3:
+        raise ErroProducao("Escreva o nome de quem recebeu.")
+    try:
+        r.assinatura = _png(assinatura)
+    except ErroPortal:
+        raise ErroProducao("Assine no quadro antes de confirmar.")
+    r.recebido_nome, r.recebido_em, r.status = nome, agora_utc(), "entregue"
+    almox.registrar(r.os, "entrega", f"Romaneio {r.numero} recebido por {nome}", nome)
+
+
+def romaneio_pdf(r):
+    from datetime import timedelta
+
+    from fpdf import FPDF
+
+    from erp.models import Empresa
+    from erp.util import qtd as fmt_qtd
+    t = lambda s: str(s or "").encode("latin-1", "replace").decode("latin-1")
+    e = db.session.get(Empresa, r.empresa_id)
+    o = r.os
+    pdf = FPDF(format="A4")
+    pdf.set_auto_page_break(True, 20)
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 13)
+    pdf.cell(0, 7, t(e.nome), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(0, 10, t(f"ROMANEIO DE EXPEDIÇÃO Nº {r.numero}"), new_x="LMARGIN", new_y="NEXT")
+    if r.status == "cancelado":
+        pdf.set_text_color(200, 20, 20)
+        pdf.cell(0, 7, "CANCELADO", new_x="LMARGIN", new_y="NEXT")
+        pdf.set_text_color(0, 0, 0)
+    pdf.set_font("Helvetica", "", 10)
+    for rot, v in (("OS", f"{o.numero} - {o.descricao}"), ("Cliente", o.cliente.nome if o.cliente else ""),
+                   ("Local da obra", o.local_obra or ""), ("Data", f"{r.data:%d/%m/%Y}"),
+                   ("Motorista", r.motorista), ("Veículo", r.veiculo), ("Observação", r.obs)):
+        if v:
+            pdf.set_font("Helvetica", "B", 10)
+            pdf.cell(32, 6, t(rot))
+            pdf.set_font("Helvetica", "", 10)
+            pdf.multi_cell(0, 6, t(v), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(3)
+    with pdf.table(col_widths=(25, 85, 20, 25, 25), text_align=("LEFT", "LEFT", "RIGHT", "RIGHT", "RIGHT"),
+                   line_height=5.5) as tab:
+        pdf.set_font("Helvetica", "", 9)
+        cab = tab.row()
+        for c in ("Marca", "Descrição", "Qtd.", "Peso un. (kg)", "Peso (kg)"):
+            cab.cell(c)
+        for i in r.itens:
+            l = tab.row()
+            l.cell(t(i.peca.marca))
+            l.cell(t(i.peca.descricao))
+            l.cell(str(i.quantidade))
+            l.cell(t(fmt_qtd(i.peca.peso_kg)) if i.peca.peso_kg else "-")
+            l.cell(t(fmt_qtd(Decimal(i.peca.peso_kg) * i.quantidade)) if i.peca.peso_kg else "-")
+    pdf.ln(2)
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(0, 6, t(f"Total: {sum(i.quantidade for i in r.itens)} peça(s) · {fmt_qtd(peso_romaneio(r))} kg"),
+             new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(10)
+    pdf.set_font("Helvetica", "", 10)
+    if r.status == "entregue" and r.assinatura:
+        pdf.cell(0, 6, t(f"Recebido por {r.recebido_nome} em {(r.recebido_em - timedelta(hours=3)):%d/%m/%Y %H:%M}"),
+                 new_x="LMARGIN", new_y="NEXT")
+        try:
+            pdf.image(io.BytesIO(r.assinatura), w=70)
+        except Exception:
+            pass
+    else:
+        for rot in ("Recebido por (nome legível)", "Data e hora", "Assinatura"):
+            pdf.ln(8)
+            pdf.cell(110, 0, "", border="T", new_x="LMARGIN", new_y="NEXT")
+            pdf.cell(0, 5, t(rot), new_x="LMARGIN", new_y="NEXT")
+    return bytes(pdf.output())
+
+
+def romaneios(o):
+    from erp.models import Romaneio
+    return (Romaneio.query.filter_by(os_id=o.id).options(db.selectinload(Romaneio.itens))
+            .order_by(Romaneio.numero.desc()).all())

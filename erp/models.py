@@ -1734,3 +1734,31 @@ class AvancoPeca(DaEmpresa, db.Model):
     autor = db.Column(db.String(120), default="")
     quando = db.Column(db.DateTime, default=agora_utc, nullable=False)
     colaborador = db.relationship("Colaborador")
+
+
+class Romaneio(DaEmpresa, db.Model):
+    """Romaneio de expedição: as peças que saíram numa carga, com o peso, e quem recebeu na obra."""
+    id = db.Column(db.Integer, primary_key=True)
+    numero = db.Column(db.Integer, nullable=False)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id", ondelete="CASCADE"), nullable=False, index=True)
+    data = db.Column(db.Date, nullable=False)
+    motorista = db.Column(db.String(120), default="")
+    veiculo = db.Column(db.String(60), default="")  # placa ou transportadora
+    obs = db.Column(db.String(300), default="")
+    status = db.Column(db.String(10), default="emitido", nullable=False)  # emitido | entregue | cancelado
+    recebido_nome = db.Column(db.String(120), default="")
+    recebido_em = db.Column(db.DateTime)
+    assinatura = db.deferred(db.Column(db.LargeBinary))
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc, nullable=False)
+    os = db.relationship("OrdemServico")
+    itens = db.relationship("RomaneioItem", backref="romaneio", cascade="all, delete-orphan", order_by="RomaneioItem.id")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "numero"),)
+
+
+class RomaneioItem(DaEmpresa, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    romaneio_id = db.Column(db.Integer, db.ForeignKey("romaneio.id", ondelete="CASCADE"), nullable=False, index=True)
+    peca_id = db.Column(db.Integer, db.ForeignKey("peca_os.id", ondelete="CASCADE"), nullable=False, index=True)
+    quantidade = db.Column(db.Integer, nullable=False)
+    peca = db.relationship("PecaOS")
