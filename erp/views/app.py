@@ -67,3 +67,17 @@ def offline():
 @bp.get("/app")
 def instalar():
     return render_template("app/instalar.html")
+
+
+# App Android (Trusted Web Activity): o site declara que confia no app assinado com esta chave, e o app abre o
+# ERP em tela cheia, sem a barra do navegador. Trocar a chave exige publicar a nova impressão digital aqui.
+APP_ANDROID = "br.com.erpproprio.app"
+ANDROID_SHA256 = ["27:2A:91:04:A1:B6:39:FA:AD:41:A2:3B:8B:DE:CA:B5:7C:D8:26:B0:8B:82:56:9D:EC:47:4D:E8:FF:9E:2C:26"]
+
+
+@bp.get("/.well-known/assetlinks.json")
+def assetlinks():
+    from flask import jsonify
+    return jsonify([{"relation": ["delegate_permission/common.handle_all_urls"],
+                     "target": {"namespace": "android_app", "package_name": APP_ANDROID,
+                                "sha256_cert_fingerprints": ANDROID_SHA256}}])
