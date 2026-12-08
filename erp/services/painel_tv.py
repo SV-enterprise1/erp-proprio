@@ -64,7 +64,19 @@ def dados():
     oficina = [(o, producao.situacao(o)) for o in OrdemServico.query.filter(
         OrdemServico.status == "aberta", OrdemServico.id.in_(com_pecas)).order_by(
         OrdemServico.previsao.nullslast(), OrdemServico.numero).limit(6).all()] if com_pecas else []
+    # em produção: todas as OS abertas (menos as internas), da entrega mais perto para a mais longe; sem data no fim
+    andamento = dict((o.id, s) for o, s in oficina)
+    todas = (OrdemServico.query.filter(OrdemServico.status == "aberta", OrdemServico.interna.is_(False))
+             .order_by(OrdemServico.previsao.nullslast(), OrdemServico.numero).all())
+    em_producao = []
+    for o in todas[:14]:
+        s = andamento.get(o.id)
+        if s is None and o.id in com_pecas:
+            s = producao.situacao(o)
+        em_producao.append({"o": o, "s": s, "atrasada": bool(o.previsao and o.previsao < d)})
     return {"agora": agora_utc() - timedelta(hours=3), "hoje": d, "equipe": equipe, "oficina": oficina,
+            "em_producao": em_producao, "em_producao_total": len(todas),
+            "sem_data": sum(1 for o in todas if not o.previsao),
             "nomes_etapas": producao.ETAPAS,
             "entregas_hoje": [o for o in abertas if o.previsao == d],
             "entregas_amanha": [o for o in abertas if o.previsao == amanha],
