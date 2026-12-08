@@ -5,11 +5,12 @@
 <div class="card">
   <form class="linha-form mb" method="get">
     <label>Buscar <input name="q" value="{{ termo }}" placeholder="nome ou CPF/CNPJ"></label><button class="btn sec">Buscar</button>
+    {% if request.args.get('inativos') == '1' %}<a href="{{ request.path }}">Só os ativos</a>{% else %}<a href="{{ request.path }}?inativos=1">Ver também os desativados</a>{% endif %}
     <span class="esp"></span><a class="btn" href="{{ url_for('cad.' ~ tipo) }}">+ Novo {{ tipo }}</a>
   </form>
   <div class="tabela"><table>
     <thead><tr><th>Nome</th><th>CPF/CNPJ</th><th>Telefone</th><th>E-mail</th><th>UF</th></tr></thead>
-    {% for o in lista %}<tr><td><a href="{{ url_for('cad.' ~ tipo, id_=o.id) }}">{{ o.nome }}</a> {% if not o.ativo %}<span class="tag">inativo</span>{% endif %}</td>
+    {% for o in lista %}<tr><td><a href="{{ url_for('cad.' ~ tipo, id_=o.id) }}">{{ o.nome }}</a> {% if not o.ativo %}<span class="tag">desativado</span>{% endif %}</td>
       <td>{{ o.documento }}</td><td>{{ o.telefone }}</td><td>{{ o.email }}</td><td>{{ o.uf }}</td></tr>
     {% else %}<tr><td colspan="5" class="mute">Nenhum cadastro.</td></tr>{% endfor %}
   </table></div>

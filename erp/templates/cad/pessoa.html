@@ -23,9 +23,29 @@
     {% else %}<label>Frete médio (% da compra) <input name="frete_pct" value="{{ obj.frete_pct or 0 }}"></label>{% endif %}
     <label class="largo">Observações <textarea name="observacoes">{{ obj.observacoes or '' }}</textarea></label>
   </div>
-  <div class="barra-acoes">{% if obj.id %}<label class="check"><input type="checkbox" name="ativo" value="1" {{ 'checked' if obj.ativo }}> Ativo</label>{% endif %}
+  <div class="barra-acoes">{% if obj.id and not obj.ativo %}<span class="tag verm">desativado</span>{% endif %}
     <span class="esp"></span><button class="btn">Salvar</button></div>
 </form>
+{% if obj.id and g.usuario.pode('clientes' if tipo == 'cliente' else 'fornecedores') %}
+{% set nome = 'cliente' if tipo == 'cliente' else 'fornecedor' %}
+<div class="card"><h2>Situação do cadastro</h2>
+  {% if obj.ativo %}
+  <form method="post" class="linha-form">{{ csrf() }}<input type="hidden" name="acao" value="desativar">
+    <span>Não trabalha mais com este {{ nome }}? Desative: ele some das listas de escolha, e o histórico fica.</span>
+    <button class="btn sec" data-confirma="Desativar {{ obj.nome }}?">Desativar</button></form>
+  {% else %}
+  <form method="post" class="linha-form">{{ csrf() }}<input type="hidden" name="acao" value="reativar">
+    <span>Este {{ nome }} está desativado: não aparece nas listas de escolha.</span><button class="btn">Reativar</button></form>
+  {% endif %}
+  {% if usos %}
+  <p class="mute mt">Não dá para excluir: tem {% for r, n in usos %}{{ n }} {{ r }}{{ ", " if not loop.last }}{% endfor %}. Para não perder o histórico, desative.</p>
+  {% else %}
+  <form method="post" class="linha-form mt">{{ csrf() }}<input type="hidden" name="acao" value="excluir">
+    <span class="mute">Cadastrado por engano ou repetido, e sem nenhum uso no sistema?</span>
+    <button class="btn sec peq" data-confirma="Excluir {{ obj.nome }} de vez? Não dá para desfazer.">Excluir</button></form>
+  {% endif %}
+</div>
+{% endif %}
 {% if obj.id %}
 <div class="grade g2">
   <div class="card"><h2>Contas em aberto</h2>

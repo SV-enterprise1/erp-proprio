@@ -249,14 +249,67 @@ def _ler_pessoa(obj, tipo, f):
             obj.frete_pct = numero(f.get("frete_pct"), CENTAVO, Decimal(0))
     except ValueError:
         return "Confira os valores numéricos."
-    obj.ativo = bool(f.get("ativo")) if obj.id else True
+    if not obj.id:
+        obj.ativo = True  # desativar e reativar são botões próprios (não somem ao salvar o cadastro)
     return None
+
+
+ROTULOS_USO = {"ordem_servico": "OS", "venda": "venda(s)", "lancamento": "conta(s) a pagar/receber",
+               "nota_fiscal": "nota(s) fiscal(is)", "nota_servico": "nota(s) de serviço", "compra": "pedido(s) de compra",
+               "nota_entrada": "nota(s) de fornecedor", "cotacao_fornecedor": "cotação(ões)",
+               "produto_fornecedor": "produto(s) ligado(s)", "chamado_garantia": "chamado(s) de garantia",
+               "visita": "visita(s)", "avaliacao_cliente": "avaliação(ões)"}
+
+
+def usos(obj):
+    """Onde o cadastro aparece no sistema: [(rótulo, quantidade)]. Com uso, não se exclui (só desativa)."""
+    tabela = type(obj).__table__
+    achados = []
+    for t in db.metadata.sorted_tables:
+        for fk in t.foreign_keys:
+            if fk.column.table is tabela and fk.column.name == "id":
+                n = db.session.execute(db.select(db.func.count()).select_from(t)
+                                       .where(t.c[fk.parent.name] == obj.id)).scalar()
+                if n:
+                    achados.append((ROTULOS_USO.get(t.name, t.name.replace("_", " ")), n))
+    return achados
+
+
+def _situacao(obj, tipo, acao):
+    """Desativar, reativar ou excluir. Devolve o redirecionamento."""
+    nome = "Cliente" if tipo == "cliente" else "Fornecedor"
+    if acao == "desativar":
+        obj.ativo = False
+        abertos = (Lancamento.query.filter(Lancamento.pago_em.is_(None),
+                                           (Lancamento.cliente_id if tipo == "cliente" else Lancamento.fornecedor_id) == obj.id)
+                   .count())
+        db.session.commit()
+        flash(f"{nome} desativado: some das listas de escolha (OS, vendas, contas), mas o histórico fica."
+              + (f" Atenção: ainda tem {abertos} conta(s) em aberto." if abertos else ""), "ok")
+    elif acao == "reativar":
+        obj.ativo = True
+        db.session.commit()
+        flash(f"{nome} reativado.", "ok")
+    elif acao == "excluir":
+        u = usos(obj)
+        if u:
+            flash(f"Não dá para excluir: {obj.nome} tem " + ", ".join(f"{n} {r}" for r, n in u)
+                  + ". Desative em vez de excluir (o histórico fica).", "erro")
+            return redirect(url_for(f"cad.{tipo}", id_=obj.id))
+        nome_obj = obj.nome
+        db.session.delete(obj)
+        db.session.commit()
+        flash(f"{nome} {nome_obj} excluído.", "ok")
+        return redirect(url_for("cad.clientes" if tipo == "cliente" else "cad.fornecedores"))
+    return redirect(url_for(f"cad.{tipo}", id_=obj.id))
 
 
 def _lista(tipo):
     modelo = CAMPOS[tipo][0]
     termo = (request.args.get("q") or "").strip()
     q = modelo.query
+    if request.args.get("inativos") != "1" and not termo:  # buscando pelo nome, acha também os desativados
+        q = q.filter(modelo.ativo.is_(True))
     if termo:
         q = q.filter(db.or_(modelo.nome.ilike(f"%{termo}%"), modelo.documento == (so_digitos(termo) or "-")))
     return q.order_by(modelo.ativo.desc(), modelo.nome).limit(500).all(), termo
@@ -269,6 +322,8 @@ def _form(tipo, id_, area):
         if not g.usuario.pode(area):
             flash("Seu usuário só pode consultar.", "erro")
             return redirect(request.url)
+        if obj.id and request.form.get("acao") in ("desativar", "reativar", "excluir"):
+            return _situacao(obj, tipo, request.form["acao"])
         erro = _ler_pessoa(obj, tipo, request.form)
         if erro:
             db.session.rollback()
@@ -288,6 +343,8 @@ def _form(tipo, id_, area):
         extra["abertos"] = (Lancamento.query.filter_by(fornecedor_id=obj.id, tipo="pagar", pago_em=None)
                             .order_by(Lancamento.vencimento).all())
         extra["produtos"] = ProdutoFornecedor.query.filter_by(fornecedor_id=obj.id).all()
+    if obj.id:
+        extra["usos"] = usos(obj)
     return render_template("cad/pessoa.html", obj=obj, tipo=tipo, **extra)
 
 
