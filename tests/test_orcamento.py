@@ -84,8 +84,8 @@ class TestOrcamento(BaseAlmox):
                           f"taxa_nova_{n}_base": "venda"})
             orc.salvar_orcamento(o, MultiDict(f))
             db.session.commit()
-            self.assertEqual(OSCusto.query.filter_by(os_id=o.id).count(), 6)
-            self.assertEqual(OSTaxa.query.filter_by(os_id=o.id).count(), 5)
+            self.assertEqual(len(o.orcamento), 6)
+            self.assertEqual(len(o.taxas), 5)
             outra = almox.nova_os("Vazia", "Ana")
             orc.salvar_orcamento(outra, MultiDict({"novos": "abc", "taxas_novas": "999999999"}))  # sem travar
 
