@@ -11,9 +11,23 @@
     <label class="bloco">Setor <input name="setor" value="{{ c.setor or '' }}" maxlength="60"></label>
     <label class="bloco">Usuário (Meu espaço) <select name="usuario"><option value="">(nenhum)</option>{% for u in usuarios %}<option value="{{ u.id }}" {{ 'selected' if c.usuario_id == u.id }}>{{ u.nome }} · {{ u.email }}</option>{% endfor %}</select></label>
   </div>
-  <label class="mt"><input type="checkbox" name="ativo" value="1" {{ 'checked' if c.ativo }}> Ativo</label>
+  {% if not c.ativo %}<p class="mt"><span class="tag verm">desligado</span></p>{% endif %}
   <button class="btn sec mt">Salvar</button>
 </form>
+<div class="card"><h2>Situação</h2>
+  {% if c.ativo %}
+  <form method="post" class="linha-form">{{ csrf() }}<input type="hidden" name="acao" value="desligar">
+    <span>Saiu da empresa? Desligue: some da agenda, do apontamento de horas, das saídas de material e da capacidade. O histórico (horas, EPI, férias, documentos) fica.</span>
+    <button class="btn sec" data-confirma="Desligar {{ c.nome }}?">Desligar</button></form>
+  {% else %}
+  <form method="post" class="linha-form">{{ csrf() }}<input type="hidden" name="acao" value="reativar">
+    <span>{{ c.nome }} está desligado.</span><button class="btn">Reativar</button></form>
+  {% endif %}
+  {% if usos %}<p class="mute mt">Não dá para excluir: tem {% for r, n in usos %}{{ n }} {{ r }}{{ ", " if not loop.last }}{% endfor %}. Para não perder o histórico, desligue.</p>
+  {% else %}<form method="post" class="linha-form mt">{{ csrf() }}<input type="hidden" name="acao" value="excluir">
+    <span class="mute">Cadastrado por engano ou repetido, e sem nenhum registro?</span>
+    <button class="btn sec peq" data-confirma="Excluir {{ c.nome }} de vez? Não dá para desfazer.">Excluir</button></form>{% endif %}
+</div>
 
 <div class="card" id="ferias"><h2>Férias</h2>
   {% if not c.admitido_em %}<p class="mute">Informe a data de admissão para calcular os períodos.</p>{% else %}
