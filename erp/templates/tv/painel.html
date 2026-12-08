@@ -19,11 +19,16 @@
     <section class="tv-bloco {{ 'tv-ruim' if r.atrasadas }}"><h2>Atrasadas</h2>
       {% for o in r.atrasadas %}<div class="tv-linha"><b>OS {{ o.numero }}</b><span>{{ o.descricao[:60] }}</span><small>era {{ o.previsao|dt('%d/%m') }}</small></div>{% else %}<p class="tv-vazio">Nenhuma. 👏</p>{% endfor %}
     </section>
-    {% if r.oficina %}<section class="tv-bloco tv-pecas"><h2>Peças na oficina</h2>
-      {% for o, s in r.oficina %}<div class="tv-linha"><b>OS {{ o.numero }} · {{ s.pct }}%{% if o.previsao %} <small>entrega {{ o.previsao|dt('%d/%m') }}</small>{% endif %}</b>
-        <svg class="tv-barra" viewBox="0 0 100 4" preserveAspectRatio="none" role="img" aria-label="{{ s.pct }}%"><rect class="fundo" width="100" height="4" rx="2"></rect>{% if s.pct %}<rect class="feito" width="{{ [s.pct, 100]|min }}" height="4" rx="2"></rect>{% endif %}</svg>
-        <small>{% for e, pct in s.etapas.items() %}{{ r.nomes_etapas[e] }} {{ pct }}%{{ " · " if not loop.last }}{% endfor %}</small></div>{% endfor %}
-    </section>{% endif %}
+    <section class="tv-bloco tv-largo"><h2>Em produção · {{ r.em_producao_total }} OS{% if r.sem_data %} <span class="tv-tag-ruim">{{ r.sem_data }} sem data de entrega</span>{% endif %}</h2>
+      {% for x in r.em_producao %}{% set o, s = x.o, x.s %}<div class="tv-linha {{ 'tv-linha-ruim' if x.atrasada or not o.previsao }}">
+        <b>OS {{ o.numero }}{% if s and s.total %} · {{ s.pct }}%{% endif %}
+          <small>{% if not o.previsao %}SEM DATA DE ENTREGA{% elif x.atrasada %}atrasada · era {{ o.previsao|dt('%d/%m') }}{% else %}entrega {{ o.previsao|dt('%d/%m') }}{% endif %}</small></b>
+        <span>{{ o.descricao[:60] }}{% if o.cliente %} · {{ o.cliente.nome[:30] }}{% endif %}</span>
+        {% if s and s.total %}<svg class="tv-barra" viewBox="0 0 100 4" preserveAspectRatio="none" role="img" aria-label="{{ s.pct }}%"><rect class="fundo" width="100" height="4" rx="2"></rect>{% if s.pct %}<rect class="feito" width="{{ [s.pct, 100]|min }}" height="4" rx="2"></rect>{% endif %}</svg>
+        <small>{% for e, pct in s.etapas.items() %}{{ r.nomes_etapas[e] }} {{ pct }}%{{ " · " if not loop.last }}{% endfor %}</small>{% endif %}</div>
+      {% else %}<p class="tv-vazio">Nenhuma OS aberta.</p>{% endfor %}
+      {% if r.em_producao_total > r.em_producao|length %}<p class="tv-vazio">+ {{ r.em_producao_total - r.em_producao|length }} OS (veja no sistema)</p>{% endif %}
+    </section>
     <section class="tv-bloco"><h2>Resto da semana</h2>
       {% for o in r.semana %}<div class="tv-linha"><b>{{ o.previsao|dt('%d/%m') }}</b><span>OS {{ o.numero }} · {{ o.descricao[:50] }}</span></div>{% else %}<p class="tv-vazio">Nada previsto.</p>{% endfor %}
     </section>
