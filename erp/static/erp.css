@@ -482,3 +482,7 @@ a.bloco-link:hover{border-color:var(--azul,#0A2A6B)}
 .card.destaque{border:2px solid var(--azul,#0A2A6B)}
 .tv-barra{display:block;width:100%;height:10px;margin:6px 0}.tv-barra .fundo{fill:#24324d}.tv-barra .feito{fill:#32d583}
 .tv-linha-ruim b small{color:#ffb4a8}.tv-tag-ruim{background:#5c1a14;color:#ffd7d2;border-radius:6px;padding:2px 8px;font-size:.9rem;text-transform:none;letter-spacing:0;margin-left:6px}
+/* campo + botão da câmera (código de barras): o campo encolhe e o botão fica inteiro ao lado, fácil de tocar */
+.linha-form.sem-quebra{display:flex;width:100%;gap:6px;align-items:stretch}
+.linha-form.sem-quebra input{flex:1 1 auto;min-width:0;width:auto}
+.linha-form.sem-quebra .btn{flex:0 0 auto;min-width:44px;min-height:40px;padding:0 10px}
