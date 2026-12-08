@@ -1779,3 +1779,28 @@ class UsoIA(DaEmpresa, db.Model):
     usuario_id = db.Column(db.Integer, default=0, nullable=False)  # 0 = rotina, sem usuário
     chamadas = db.Column(db.Integer, default=0, nullable=False)
     __table_args__ = (db.UniqueConstraint("empresa_id", "dia", "usuario_id"),)
+
+
+class Medicao(DaEmpresa, db.Model):
+    """Boletim de medição da OS (obra paga por etapa): o % acumulado executado e o valor do período sobre o valor
+    fechado. Faturada, vira conta a receber (pelo faturamento da OS)."""
+    id = db.Column(db.Integer, primary_key=True)
+    os_id = db.Column(db.Integer, db.ForeignKey("ordem_servico.id", ondelete="CASCADE"), nullable=False, index=True)
+    numero = db.Column(db.Integer, nullable=False)  # BM 1, 2, 3... da OS
+    inicio = db.Column(db.Date, nullable=False)
+    fim = db.Column(db.Date, nullable=False)
+    base = db.Column(db.String(8), default="pecas", nullable=False)  # pecas | manual
+    pct_anterior = db.Column(db.Numeric(6, 2), nullable=False)
+    pct_acumulado = db.Column(db.Numeric(6, 2), nullable=False)
+    valor_contrato = db.Column(db.Numeric(14, 2), nullable=False)
+    valor_bruto = db.Column(db.Numeric(14, 2), nullable=False)  # do período
+    retencao_pct = db.Column(db.Numeric(5, 2), default=0, nullable=False)
+    valor = db.Column(db.Numeric(14, 2), nullable=False)  # a faturar (bruto - retenção)
+    etapas = db.Column(db.Text, default="")  # JSON: % por etapa na data (quando a base são as peças)
+    obs = db.Column(db.String(500), default="")
+    status = db.Column(db.String(10), default="rascunho", nullable=False)  # rascunho | faturada | cancelada
+    lancamentos = db.Column(db.String(200), default="")  # ids das contas a receber geradas
+    autor = db.Column(db.String(120), default="")
+    criado_em = db.Column(db.DateTime, default=agora_utc, nullable=False)
+    os = db.relationship("OrdemServico")
+    __table_args__ = (db.UniqueConstraint("empresa_id", "os_id", "numero"),)

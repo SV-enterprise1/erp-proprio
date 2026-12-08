@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Produtividade{% endblock %}
+{% block conteudo %}
+{{ ajuda('produtividade') }}
+<form method="get" class="linha-form mb"><label>De <input type="date" name="de" value="{{ r.de.isoformat() }}"></label><label>Até <input type="date" name="ate" value="{{ r.ate.isoformat() }}"></label><button class="btn sec">Ver</button></form>
+<div class="grade g3">
+  <div class="card"><h2>Equipe no período</h2><p class="numero-grande">{{ r.total|qtd }} kg</p><p class="mute">{% for e in r.etapas %}{{ r.nomes_etapas[e] }} {{ r.equipe[e]|qtd }} kg{{ " · " if not loop.last }}{% endfor %}</p></div>
+  {% if r.sem_nome %}<div class="card"><h2>Sem "quem fez"</h2><p class="numero-grande txt-verm">{{ r.sem_nome.total|qtd }} kg</p><p class="mute">Lançamentos sem o nome de quem fez: não entram em ninguém.</p></div>{% endif %}
+  {% if r.sem_peso %}<div class="card"><h2>Peças sem peso</h2><p class="numero-grande">{{ r.sem_peso }}</p><p class="mute">lançamento(s) de peça sem peso: contam 0 kg. Ponha o peso na lista de peças.</p></div>{% endif %}
+</div>
+<div class="card"><h2>Por pessoa</h2>
+  {% if r.linhas %}<div class="tabela"><table><thead><tr><th>Pessoa</th>{% for e in r.etapas %}<th class="num">{{ r.nomes_etapas[e] }} (kg)</th>{% endfor %}<th class="num">Total (kg)</th><th class="num">Horas</th><th class="num">kg/h</th></tr></thead><tbody>
+  {% for l in r.linhas %}<tr class="{{ 'linha-alerta' if not l.c }}"><td>{{ l.c.nome if l.c else '(sem nome)' }}</td>
+    {% for e in r.etapas %}<td class="num">{% if l.kg.get(e) %}{{ l.kg[e]|qtd }} <small class="mute">· {{ l.pecas[e] }} pç</small>{% else %}<span class="mute">—</span>{% endif %}</td>{% endfor %}
+    <td class="num"><b>{{ l.total|qtd }}</b></td><td class="num">{{ l.horas|qtd if l.horas else '—' }}</td><td class="num">{{ l.kg_h|qtd if l.kg_h is not none else '—' }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <p class="mute mt">kg/h = kg lançados em todas as etapas ÷ horas apontadas no período. Quem faz várias etapas na mesma peça conta o peso em cada uma.</p>
+  {% else %}<p class="mute">Nenhum avanço de peça lançado no período.</p>{% endif %}
+</div>
+{% if r.semanas|length > 1 %}<div class="card"><h2>Semana a semana (kg)</h2><div class="tabela"><table><thead><tr><th>Pessoa</th>{% for s in r.semanas %}<th class="num">{{ s.strftime('%d/%m') }}</th>{% endfor %}</tr></thead><tbody>
+{% for l in r.linhas if l.c %}<tr><td>{{ l.c.nome }}</td>{% for s in r.semanas %}<td class="num">{{ l.semanas.get(s, 0)|qtd }}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div></div>{% endif %}
+{% endblock %}
