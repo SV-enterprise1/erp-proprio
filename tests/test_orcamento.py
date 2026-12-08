@@ -72,6 +72,23 @@ class TestOrcamento(BaseAlmox):
                              ("3,8", "3.8"), ("3.8", "3.8"), ("12.50", "12.5"), ("45", "45")):
             self.assertEqual(orc._num(texto, None, "x"), Decimal(valor), texto)
 
+    def test_linhas_extras_do_botao_mais(self):
+        with usar_empresa(self.e1):
+            o = almox.nova_os("Galpão", "Ana")
+            f = {"novos": "6", "taxas_novas": "5"}
+            for n in range(6):
+                f.update({f"novo_{n}_grupo": "material", f"novo_{n}_descricao": f"Item {n}",
+                          f"novo_{n}_qtd": "1", f"novo_{n}_valor": "10"})
+            for n in range(5):
+                f.update({f"taxa_nova_{n}_nome": f"Taxa {n}", f"taxa_nova_{n}_pct": "1",
+                          f"taxa_nova_{n}_base": "venda"})
+            orc.salvar_orcamento(o, MultiDict(f))
+            db.session.commit()
+            self.assertEqual(len(o.orcamento), 6)
+            self.assertEqual(len(o.taxas), 5)
+            outra = almox.nova_os("Vazia", "Ana")
+            orc.salvar_orcamento(outra, MultiDict({"novos": "abc", "taxas_novas": "999999999"}))  # sem travar
+
     def test_erros_nao_gravam(self):
         with usar_empresa(self.e1):
             o = almox.nova_os("Portão", "Ana")

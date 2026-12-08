@@ -67,3 +67,24 @@ document.addEventListener("change", function (e) {
   var campo = e.target.closest("input[data-enviar-ao-escolher]");
   if (campo && campo.files && campo.files.length) { campo.form.submit(); }
 });
+
+// orçamento: botão que acrescenta mais uma linha em branco (itens ou taxas)
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("button[data-mais-linha]");
+  if (!b) { return; }
+  var form = b.form, grupo = b.getAttribute("data-mais-linha");
+  var linhas = form.querySelectorAll('tr.linha-nova[data-grupo="' + grupo + '"]');
+  var cont = form.querySelector('input[name="' + b.getAttribute("data-contador") + '"]');
+  if (!linhas.length || !cont) { return; }
+  var n = parseInt(cont.value, 10) || 0;
+  if (n >= 60) { return; }
+  var ult = linhas[linhas.length - 1], nova = ult.cloneNode(true);
+  nova.querySelectorAll("[name]").forEach(function (c) {
+    c.name = c.name.replace(/_(\d+)_/, "_" + n + "_");
+    if (c.tagName === "INPUT") { c.value = ""; c.removeAttribute("placeholder"); }
+  });
+  ult.parentNode.insertBefore(nova, ult.nextSibling);
+  cont.value = n + 1;
+  var primeiro = nova.querySelector("input");
+  if (primeiro) { primeiro.focus(); }
+});

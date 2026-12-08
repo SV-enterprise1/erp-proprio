@@ -43,6 +43,14 @@ def _texto(v, limite):
 
 
 # ---------- gravação ----------
+def _qtd_novas(f, campo):
+    """Quantas linhas novas vieram do formulário (o botão '+' acrescenta); com teto."""
+    try:
+        return max(0, min(int(f.get(campo) or 0), 100))
+    except (TypeError, ValueError):
+        return 0
+
+
 def salvar_orcamento(o, f):
     """Lê o formulário do orçamento: linhas, taxas, margem e valor de venda. Linha com descrição vazia é apagada.
 
@@ -51,11 +59,11 @@ def salvar_orcamento(o, f):
     erros = []
     for i in list(o.orcamento):
         _ler_item(o, i, f, f"item_{i.id}_", erros)
-    for n in range(int(f.get("novos") or 0)):
+    for n in range(_qtd_novas(f, "novos")):
         _ler_item(o, None, f, f"novo_{n}_", erros)
     for t in list(o.taxas):
         _ler_taxa(o, t, f, f"taxa_{t.id}_", erros)
-    for n in range(int(f.get("taxas_novas") or 0)):
+    for n in range(_qtd_novas(f, "taxas_novas")):
         _ler_taxa(o, None, f, f"taxa_nova_{n}_", erros)
     try:
         margem = _num(f.get("margem_desejada"), CENTAVO, "Margem desejada") if (f.get("margem_desejada") or "").strip() else None

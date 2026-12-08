@@ -54,7 +54,7 @@
       <td><input name="item_{{ i.id }}_qtd" value="{{ i.quantidade|campo }}" size="7" {{ dis }}></td>
       <td><input name="item_{{ i.id }}_valor" value="{{ i.valor_unitario|campo }}" size="9" {{ dis }}></td>
       <td class="num">{{ (i.quantidade * i.valor_unitario)|brl }}</td></tr>{% endfor %}
-    {% if edita %}{% for n in range(4) %}<tr>
+    {% if edita %}{% for n in range(4) %}<tr class="linha-nova" data-grupo="itens">
       <td><select name="novo_{{ n }}_grupo">{% for k, v in grupos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></td>
       <td><input name="novo_{{ n }}_produto" list="produtos" autocomplete="off" placeholder="digite o nome ou código"></td>
       <td><input name="novo_{{ n }}_descricao" maxlength="200" placeholder="{{ ['ex.: Chapa 3/16 e perfis', 'ex.: Soldador (horas)', 'ex.: Pintura terceirizada', 'ex.: Frete e içamento'][n] }}"></td>
@@ -63,6 +63,7 @@
       <td><input name="novo_{{ n }}_valor" size="9" placeholder="0,00"></td><td></td></tr>{% endfor %}{% endif %}
   </table></div>
   <input type="hidden" name="novos" value="{{ 4 if edita else 0 }}">
+  {% if edita %}<button type="button" class="btn sec mt" data-mais-linha="itens" data-contador="novos">+ Adicionar linha</button>{% endif %}
   <datalist id="produtos">{% for p in produtos %}<option value="{{ rotulo_produto(p) }}">{% endfor %}</datalist>
   <p class="mute mt">Com o produto escolhido, descrição, unidade e valor (o custo atual) se preenchem sozinhos se ficarem vazios.</p>
 
@@ -75,12 +76,13 @@
       <td><input name="taxa_{{ t.id }}_pct" value="{{ t.percentual|campo }}" size="6" {{ dis }}></td>
       <td><select name="taxa_{{ t.id }}_base" {{ dis }}>{% for k, v in bases.items() %}<option value="{{ k }}" {{ 'selected' if k == t.base }}>{{ v }}</option>{% endfor %}</select></td>
       <td class="num">{{ x.valor|brl }}</td></tr>{% endfor %}
-    {% if edita %}{% for n in range(3) %}<tr>
+    {% if edita %}{% for n in range(3) %}<tr class="linha-nova" data-grupo="taxas">
       <td><input name="taxa_nova_{{ n }}_nome" maxlength="80" placeholder="{{ ['ex.: Impostos (Simples)', 'ex.: Comissão', 'ex.: Despesas administrativas'][n] }}"></td>
       <td><input name="taxa_nova_{{ n }}_pct" size="6" placeholder="0"></td>
       <td><select name="taxa_nova_{{ n }}_base">{% for k, v in bases.items() %}<option value="{{ k }}" {{ 'selected' if k == ('custo' if n == 2 else 'venda') }}>{{ v }}</option>{% endfor %}</select></td><td></td></tr>{% endfor %}{% endif %}
   </table></div>
   <input type="hidden" name="taxas_novas" value="{{ 3 if edita else 0 }}">
+  {% if edita %}<button type="button" class="btn sec mt" data-mais-linha="taxas" data-contador="taxas_novas">+ Adicionar taxa</button>{% endif %}
 
   <div class="linha-form mt">
     <label>Margem desejada (% sobre a venda) <input name="margem_desejada" value="{{ o.margem_desejada|campo if o.margem_desejada is not none else '' }}" size="6" placeholder="ex.: 15" {{ dis }}></label>
