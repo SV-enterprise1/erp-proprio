@@ -15,6 +15,8 @@ ETAPAS = {"corte": "Corte", "montagem": "Montagem", "solda": "Solda", "acabament
 TIPOS_DESENHO = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
                  ".dwg": "application/acad", ".dxf": "image/vnd.dxf"}
 LIMITE = 20 * 1024 * 1024
+MAX_LINHAS = 2000  # peças por colagem
+MAX_PECAS_OS = 5000
 
 
 class ErroProducao(Exception):
@@ -141,6 +143,8 @@ def adicionar_pecas(o, texto, etapas, autor=""):
     etapas = [e for e in ETAPAS if e in (etapas or [])]
     if not etapas:
         raise ErroProducao("Escolha por quais etapas as peças passam.")
+    if sum(1 for l in (texto or "").splitlines() if l.strip()) > MAX_LINHAS:
+        raise ErroProducao(f"A lista passa de {MAX_LINHAS} linhas: cole em partes.")
     existentes = {p.marca.upper(): p for p in PecaOS.query.filter_by(os_id=o.id).all()}
     ordem = max([p.ordem for p in existentes.values()], default=0)
     novas = atualizadas = 0
@@ -168,6 +172,9 @@ def adicionar_pecas(o, texto, etapas, autor=""):
             continue
         p = existentes.get(marca)
         if p is None:
+            if len(existentes) >= MAX_PECAS_OS:
+                erros.append((n, f"A OS já tem {MAX_PECAS_OS} marcas: o limite da lista."))
+                break
             ordem += 1
             p = PecaOS(os_id=o.id, marca=marca, etapas=",".join(etapas), ordem=ordem)
             db.session.add(p)

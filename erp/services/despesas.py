@@ -18,6 +18,7 @@ CATEGORIAS = {"combustivel": "Combustível", "alimentacao": "Alimentação", "ho
 CAT_OBRA = "Despesas de obra (reembolso)"
 CAT_GERAL = "Despesas de viagem (reembolso)"
 LIMITE = 10 * 1024 * 1024
+POR_DIA = 30  # recibos por colaborador em 24 h (cada um pode chamar a IA, que custa)
 SISTEMA = """Você lê recibos e cupons fiscais de despesas de técnicos de uma metalúrgica brasileira em serviço externo \
 (posto de combustível, restaurante, hotel, pedágio, loja de material). Extraia exatamente o que está no documento, \
 sem inventar: o valor total pago (em reais, ponto decimal), a data (AAAA-MM-DD), o nome do estabelecimento e a \
@@ -79,6 +80,10 @@ def lancar(c, f, arquivo, autor=""):
     from erp.services.anexos import TIPOS, _reduzir_foto
     if not arquivo or not arquivo[1]:
         raise ErroDespesa("Tire a foto do recibo (ou mande o PDF).")
+    ontem = agora_utc() - timedelta(days=1)
+    if Despesa.query.filter(Despesa.colaborador_id == c.id, Despesa.criado_em >= ontem).count() >= POR_DIA:
+        raise ErroDespesa(f"Limite de {POR_DIA} recibos em 24 horas para {c.nome}. Se for mesmo preciso, fale com o "
+                          "financeiro.")
     nome = arquivo[0].rsplit("/", 1)[-1][:160]
     ext = ("." + nome.rsplit(".", 1)[-1].lower()) if "." in nome else ""
     if ext not in (".jpg", ".jpeg", ".png", ".webp", ".pdf"):

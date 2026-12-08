@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from erp.models import Categoria, Cliente, Fornecedor, Produto, db
 from erp.services import almox, estoque
-from erp.util import CENTAVO, MILESIMO, QUATRO, cnpj_valido, cpf_valido, numero, so_digitos
+from erp.util import CENTAVO, MILESIMO, QUATRO, cnpj_valido, cpf_valido, numero, so_digitos, desarmar_planilha
 
 LIMITE_LINHAS = 5000
 UNIDADES = ["UN", "KG", "G", "L", "ML", "M", "M2", "CX", "PC", "PAR", "KIT", "JG", "RL"]
@@ -768,5 +768,5 @@ def modelo(tipo):
     for col, largura in (("A", 22), ("B", 36), ("C", 90)):
         ajuda.column_dimensions[col].width = largura
     saida = io.BytesIO()
-    wb.save(saida)
+    desarmar_planilha(wb).save(saida)
     return saida.getvalue()

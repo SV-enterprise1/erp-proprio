@@ -11,6 +11,15 @@ from erp.views import achar, autor
 bp = Blueprint("producao", __name__)
 
 
+def _privado(r, nome=None):
+    """Documento da empresa: o navegador não guarda cópia (computador compartilhado) nem tenta adivinhar o tipo."""
+    if nome:
+        r.headers["Content-Disposition"] = f"inline; filename*=UTF-8''{quote(nome)}"
+    r.headers["Cache-Control"] = "private, no-store"
+    r.headers["X-Content-Type-Options"] = "nosniff"
+    return r
+
+
 def _edita():
     return g.usuario.pode("os")
 
@@ -46,9 +55,7 @@ def desenhos(oid):
 def baixar(did):
     d = achar(DesenhoOS, did)
     conteudo, mime, nome = svc.arquivo_para_baixar(d)
-    r = Response(conteudo, mimetype=mime)
-    r.headers["Content-Disposition"] = f"inline; filename*=UTF-8''{quote(nome)}"
-    return r
+    return _privado(Response(conteudo, mimetype=mime), nome)
 
 
 @bp.route("/os/<int:oid>/pecas", methods=["GET", "POST"])
@@ -130,9 +137,7 @@ def etiquetas(oid):
     except svc.ErroProducao as e:
         flash(str(e), "erro")
         return redirect(url_for("producao.pecas", oid=o.id))
-    r = Response(conteudo, mimetype="application/pdf")
-    r.headers["Content-Disposition"] = f"inline; filename=etiquetas_OS_{o.numero}.pdf"
-    return r
+    return _privado(Response(conteudo, mimetype="application/pdf"), f"etiquetas_OS_{o.numero}.pdf")
 
 
 @bp.get("/peca/<int:pid>")
@@ -201,9 +206,7 @@ def romaneio(rid):
 def romaneio_pdf(rid):
     from erp.models import Romaneio
     r = achar(Romaneio, rid)
-    resp = Response(svc.romaneio_pdf(r), mimetype="application/pdf")
-    resp.headers["Content-Disposition"] = f"inline; filename=romaneio_{r.numero}.pdf"
-    return resp
+    return _privado(Response(svc.romaneio_pdf(r), mimetype="application/pdf"), f"romaneio_{r.numero}.pdf")
 
 
 @bp.get("/romaneio/<int:rid>/assinatura.png")
@@ -213,4 +216,4 @@ def romaneio_assinatura(rid):
     r = achar(Romaneio, rid)
     if not r.assinatura:
         abort(404)
-    return Response(r.assinatura, mimetype="image/png")
+    return _privado(Response(r.assinatura, mimetype="image/png"))

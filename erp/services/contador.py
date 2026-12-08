@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from erp.models import (AvisoEnviado, Colaborador, Empresa, ExtratoLinha, Ferias, Lancamento, NotaEntrada, NotaFiscal,
                         NotaServico, OSCusto, OrdemServico, agora_utc, db)
-from erp.util import hoje
+from erp.util import hoje, desarmar_planilha
 
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
          "novembro", "dezembro"]
@@ -100,7 +100,7 @@ def gerar(empresa_id, ano, mes):
                 [(c.nome, c.setor, c.admitido_em) for c in Colaborador.query.filter(
                     Colaborador.admitido_em >= ini, Colaborador.admitido_em < fim).all()])
             b = io.BytesIO()
-            wb.save(b)
+            desarmar_planilha(wb).save(b)
             z.writestr(f"movimento_{ano}-{mes:02d}.xlsx", b.getvalue())
             z.writestr("LEIAME.txt", f"{e.nome} - movimento de {MESES[mes - 1]}/{ano}\n\n"
                        + "\n".join(f"{k}: {v}" for k, v in resumo.items())

@@ -13,6 +13,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from erp.models import Empresa, agora_utc, db
+from erp.util import desarmar_planilha
 
 # colunas que nunca saem do sistema
 SEGREDOS = {"senha_hash", "certificado", "certificado_senha", "csc_1", "csc_2", "asaas_chave", "client_secret",
@@ -117,7 +118,7 @@ def _planilha(dados):
         for l in dados.get(tabela, []):
             ws.append([l.get(c) for c in cols])
     b = io.BytesIO()
-    wb.save(b)
+    desarmar_planilha(wb).save(b)
     return b.getvalue()
 
 

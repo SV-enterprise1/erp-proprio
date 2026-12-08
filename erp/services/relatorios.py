@@ -3,7 +3,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from erp.models import Empresa, Venda, db
-from erp.util import CEM, CENTAVO, ZERO, data_br, hoje
+from erp.util import CEM, CENTAVO, ZERO, data_br, hoje, desarmar_planilha
 
 
 def vendas_do_periodo(de, ate):
@@ -104,5 +104,5 @@ def planilha(r, de, ate):
             c.font = Font(bold=True)
         aba.column_dimensions["A"].width = 40
     saida = io.BytesIO()
-    wb.save(saida)
+    desarmar_planilha(wb).save(saida)
     return saida.getvalue()
