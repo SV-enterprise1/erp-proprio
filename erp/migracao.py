@@ -175,8 +175,36 @@ def completar_restricoes():
     return [nome for nome, _ in criar]
 
 
+def desarmar_colunas_estranhas():
+    """Coluna obrigatória (NOT NULL, sem valor padrão) que o sistema não conhece trava toda gravação na tabela (ex.:
+    uma coluna antiga, ou criada por fora no banco). Ela vira opcional: nenhum dado é apagado. Roda a cada publicação.
+    Devolve ["tabela.coluna", ...] desarmadas."""
+    if db.engine.dialect.name != "postgresql":
+        return []
+    insp = inspect(db.engine)
+    existentes = set(insp.get_table_names())
+    feitas = []
+    for t in db.metadata.sorted_tables:
+        if t.name not in existentes:
+            continue
+        conhecidas = set(t.c.keys())
+        for col in insp.get_columns(t.name):
+            if col["name"] in conhecidas or col.get("nullable", True) or col.get("default") is not None:
+                continue
+            with db.engine.begin() as con:
+                con.exec_driver_sql(f'ALTER TABLE "{t.name}" ALTER COLUMN "{col["name"]}" DROP NOT NULL')
+            feitas.append(f"{t.name}.{col['name']}")
+    return feitas
+
+
 def preparar_banco():
     """Deixa o banco na última migração. Devolve uma frase para o terminal."""
+    frase = _preparar_banco()
+    desarmadas = desarmar_colunas_estranhas()
+    return frase + (f" Colunas desconhecidas tornadas opcionais: {', '.join(desarmadas)}." if desarmadas else "")
+
+
+def _preparar_banco():
     from flask_migrate import stamp, upgrade
     tabelas = set(inspect(db.engine).get_table_names())
     ultima = _alembic().get_current_head()
