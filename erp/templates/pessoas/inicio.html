@@ -33,4 +33,7 @@
     <label>Nome <input name="nome" required maxlength="120"></label><label>Setor <input name="setor" maxlength="60"></label>
     <label>Admissão <input type="date" name="admitido_em"></label><button class="btn sec">Cadastrar</button></form>
 </div>
+{% if desligados %}<details class="card"><summary>Desligados ({{ desligados|length }})</summary>
+  <ul class="resumo-lista mt">{% for c in desligados %}<li><a href="{{ url_for('pessoas.colaborador', cid=c.id) }}">{{ c.nome }}</a> <small class="mute">{{ c.setor }}</small></li>{% endfor %}</ul>
+</details>{% endif %}
 {% endblock %}

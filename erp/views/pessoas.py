@@ -6,7 +6,7 @@ from urllib.parse import quote
 from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, url_for
 
 from erp.models import (AlocacaoEquipe, CautelaFerramenta, Colaborador, DocumentoColaborador, DocumentoEmpresa, Empresa,
-                        ExameOcupacional, Ferias, Ferramenta, OrdemServico, RelatorioObra, Usuario, db)
+                        ExameOcupacional, Ferias, Ferramenta, OrdemServico, OSCusto, RelatorioObra, Usuario, db)
 from erp.seguranca import login_obrigatorio
 from erp.services import contador, documentos, pessoas, rdo
 from erp.util import data, hoje
@@ -66,7 +66,18 @@ def inicio():
             flash(str(ex) if isinstance(ex, pessoas.ErroPessoas) else "Data inválida.", "erro")
         return redirect(url_for("pessoas.inicio"))
     return render_template("pessoas/inicio.html", p=pessoas.painel(), tipos_doc=pessoas.TIPOS_DOC,
+                           desligados=Colaborador.query.filter_by(ativo=False).order_by(Colaborador.nome).all(),
                            mes=f"{contador.mes_anterior()[0]}-{contador.mes_anterior()[1]:02d}")
+
+
+def _usos_colaborador(c):
+    """Onde a pessoa aparece: as ligações do banco e as horas apontadas (gravadas pelo nome)."""
+    from erp.views.cadastros import usos
+    lista = usos(c)
+    horas = OSCusto.query.filter(OSCusto.grupo == "mao_de_obra", db.func.lower(OSCusto.colaborador) == c.nome.lower()).count()
+    if horas:
+        lista.append(("apontamento(s) de horas", horas))
+    return lista
 
 
 @bp.route("/pessoas/<int:cid>", methods=["GET", "POST"])
@@ -86,8 +97,32 @@ def colaborador(cid):
                     if outro:
                         raise pessoas.ErroPessoas(f"Esse usuário já está ligado a {outro.nome}.")
                 c.usuario_id = uid or None
-                c.ativo = bool(f.get("ativo"))
                 flash("Dados salvos.", "ok")
+            elif acao == "desligar":
+                c.ativo = False
+                avisos = []
+                ferr = documentos.em_uso(c.id)
+                if ferr:
+                    avisos.append(f"ainda está com {len(ferr)} ferramenta(s) emprestada(s): registre a devolução")
+                if c.usuario_id:
+                    u = db.session.get(Usuario, c.usuario_id)
+                    if u and u.ativo:
+                        avisos.append(f"o login {u.email} continua ativo: desative em Configurações → Usuários")
+                flash(f"{c.nome} desligado: sai da agenda, do apontamento, das saídas e da capacidade; o histórico fica."
+                      + (" Atenção: " + "; ".join(avisos) + "." if avisos else ""), "aviso" if avisos else "ok")
+            elif acao == "reativar":
+                c.ativo = True
+                flash(f"{c.nome} reativado.", "ok")
+            elif acao == "excluir":
+                u = _usos_colaborador(c)
+                if u:
+                    raise pessoas.ErroPessoas(f"Não dá para excluir: {c.nome} tem " + ", ".join(f"{n} {r}" for r, n in u)
+                                              + ". Desligue em vez de excluir (o histórico fica).")
+                nome = c.nome
+                db.session.delete(c)
+                db.session.commit()
+                flash(f"{nome} excluído.", "ok")
+                return redirect(url_for("pessoas.inicio"))
             elif acao == "ferias":
                 _f, avisos = pessoas.registrar_ferias(c, data(f.get("periodo")), data(f.get("inicio")), f.get("dias"),
                                                       f.get("abono"), f.get("obs"), autor())
@@ -122,7 +157,7 @@ def colaborador(cid):
             flash(str(ex) if isinstance(ex, pessoas.ErroPessoas) else "Data ou número inválido.", "erro")
         return redirect(url_for("pessoas.colaborador", cid=c.id) + ancora)
     ps = pessoas.periodos(c)
-    return render_template("pessoas/colaborador.html", c=c, periodos=ps, aso=pessoas.situacao_aso(c),
+    return render_template("pessoas/colaborador.html", c=c, usos=_usos_colaborador(c), periodos=ps, aso=pessoas.situacao_aso(c),
                            exames=ExameOcupacional.query.filter_by(colaborador_id=c.id)
                            .order_by(ExameOcupacional.data.desc()).all(),
                            docs=DocumentoColaborador.query.filter_by(colaborador_id=c.id)
