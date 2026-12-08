@@ -47,15 +47,41 @@ def usuarios(t):
 
 def criar(origem):
     """Cria a empresa de treino de `origem`. Devolve (empresa de treino, senha, [(função, e-mail)])."""
-    from erp.demo import povoar
-    from erp.tenant import usar_empresa
-    from erp.views.auth import nova_empresa
     if origem.treino_de:
         raise ErroTreino("Esta já é uma empresa de treino.")
     if da_empresa(origem.id):
         raise ErroTreino("Já existe uma empresa de treino. Apague a antiga para criar outra do zero.")
+    _limpar_sobras(origem)
     marca, senha = secrets.token_hex(3), _senha()
-    dono, erro = nova_empresa(f"TREINO · {origem.nome}"[:160], FUNCOES[0][1], f"dono.{marca}@{DOMINIO}", senha)
+    try:
+        return _criar(origem, marca, senha)
+    except Exception:
+        db.session.rollback()  # tudo ou nada: nada de empresa de treino pela metade
+        raise
+
+
+def _nome(origem):
+    return f"TREINO · {origem.nome}"[:160]
+
+
+def _limpar_sobras(origem):
+    """Empresas de treino que ficaram pela metade (criação que falhou antes de ser tudo-ou-nada): com o nome do treino
+    desta empresa, sem a ligação e só com usuários do domínio do treino."""
+    sobras = db.session.execute(db.select(Empresa).where(Empresa.nome == _nome(origem), Empresa.treino_de.is_(None)),
+                                execution_options={"todas_empresas": True}).scalars().all()
+    for t in sobras:
+        us = usuarios(t)
+        if us and all(u.email.endswith("@" + DOMINIO) for u in us):
+            _apagar_empresa(t.id)
+    if sobras:
+        db.session.commit()
+
+
+def _criar(origem, marca, senha):
+    from erp.demo import povoar
+    from erp.tenant import usar_empresa
+    from erp.views.auth import nova_empresa
+    dono, erro = nova_empresa(_nome(origem), FUNCOES[0][1], f"dono.{marca}@{DOMINIO}", senha, confirmar=False)
     if erro:
         raise ErroTreino(erro)
     t = db.session.get(Empresa, dono.empresa_id)
@@ -101,11 +127,14 @@ def apagar(origem):
         raise ErroTreino("Não há empresa de treino.")
     if not t.treino_de or t.treino_de != origem.id or t.id == origem.id:
         raise ErroTreino("Empresa errada.")
-    tid = t.id
+    _apagar_empresa(t.id)
+    db.session.commit()
+
+
+def _apagar_empresa(tid):
     for tabela in reversed(db.metadata.sorted_tables):
         if tabela.name != "empresa" and "empresa_id" in tabela.c:
             db.session.execute(tabela.delete().where(tabela.c.empresa_id == tid),
                                execution_options={"todas_empresas": True})
     db.session.execute(Empresa.__table__.delete().where(Empresa.__table__.c.id == tid),
                        execution_options={"todas_empresas": True})
-    db.session.commit()

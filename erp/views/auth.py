@@ -10,8 +10,9 @@ from erp.tenant import usar_empresa
 bp = Blueprint("auth", __name__)
 
 
-def nova_empresa(nome_empresa, nome, email, senha):
-    """Cria a empresa e o usuário dono. Devolve (usuario, erro)."""
+def nova_empresa(nome_empresa, nome, email, senha, confirmar=True):
+    """Cria a empresa e o usuário dono. Devolve (usuario, erro). confirmar=False só grava junto com o resto (quem
+    chama confirma ou desfaz tudo)."""
     nome_empresa, nome, email = (nome_empresa or "").strip(), (nome or "").strip(), (email or "").strip().lower()
     if not nome_empresa or not nome:
         return None, "Informe o nome da empresa e o seu."
@@ -30,7 +31,10 @@ def nova_empresa(nome_empresa, nome, email, senha):
         u = Usuario(nome=nome[:120], email=email, papel="dono", empresa_id=emp.id)
         u.definir_senha(senha)
         db.session.add(u)
-        db.session.commit()
+        if confirmar:
+            db.session.commit()
+        else:
+            db.session.flush()
     return u, None
 
 
