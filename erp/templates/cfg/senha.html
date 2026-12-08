@@ -20,6 +20,30 @@
       {% if g.usuario.pin_hash %}<button class="btn sec" name="tirar" value="1" data-confirma="Tirar o código e esquecer todos os aparelhos?">Tirar o código</button>{% endif %}</div>
   </form>
 </div>
+<div class="card" id="duas-etapas"><h2>Verificação em duas etapas {% if g.usuario.totp_ativo %}<span class="tag verde">ligada</span>{% else %}<span class="tag">desligada</span>{% endif %}</h2>
+  <p class="mute mb">Depois da senha, o sistema pede o código de 6 números de um aplicativo no seu celular (Google Authenticator, Microsoft Authenticator ou Authy). Mesmo que alguém descubra a sua senha, não entra. Recomendado para o dono e o financeiro.</p>
+  {% if g.usuario.totp_ativo %}
+  <form method="post" class="linha-form">{{ csrf() }}<input type="hidden" name="acao" value="duas_desligar">
+    <label>Senha atual <input type="password" name="atual" required autocomplete="current-password"></label>
+    <label>Código do aplicativo <input name="codigo" inputmode="numeric" maxlength="7" required autocomplete="one-time-code"></label>
+    <button class="btn sec" data-confirma="Desligar a verificação em duas etapas?">Desligar</button></form>
+  {% elif totp_qr %}
+  <ol class="passos"><li>No aplicativo, toque em <b>+</b> e leia o QR code (ou digite a chave).</li><li>Digite abaixo o código que aparecer.</li></ol>
+  <img src="{{ totp_qr }}" alt="QR code para o aplicativo autenticador" width="180" height="180" class="mt">
+  <p class="mute">Chave: <code>{{ totp_novo }}</code></p>
+  <form method="post" class="linha-form mt">{{ csrf() }}<input type="hidden" name="acao" value="duas_ativar">
+    <label>Código <input name="codigo" inputmode="numeric" maxlength="7" required autocomplete="one-time-code"></label>
+    <button class="btn">Ligar</button></form>
+  {% else %}
+  <form method="post" class="linha-form">{{ csrf() }}<input type="hidden" name="acao" value="duas_iniciar">
+    <label>Senha atual <input type="password" name="atual" required autocomplete="current-password"></label>
+    <button class="btn">Ligar a verificação</button></form>
+  {% endif %}
+</div>
+<form method="post" class="card linha-form">{{ csrf() }}<input type="hidden" name="acao" value="sair_outros">
+  <span>Perdeu um celular ou usou um computador de outra pessoa?</span>
+  <label>Senha atual <input type="password" name="atual" required autocomplete="current-password"></label>
+  <button class="btn sec">Sair de todos os outros aparelhos</button></form>
 <div class="card"><h2>Aparelhos lembrados</h2>
   {% if g.usuario.pin_hash and not atual %}
   <form method="post" class="barra-acoes mb">{{ csrf() }}<input type="hidden" name="acao" value="lembrar">

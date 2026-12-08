@@ -13,6 +13,9 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+
 jobs:
   copia:
     runs-on: ubuntu-latest
@@ -22,11 +25,16 @@ jobs:
         env:
           ERP_URL: ${{ secrets.ERP_URL || vars.ERP_URL || 'https://erp-oqmb.onrender.com' }}
           ROTINAS_TOKEN: ${{ secrets.ROTINAS_TOKEN }}
+          BACKUP_SENHA: ${{ secrets.BACKUP_SENHA }}
           ARQUIVOS: ${{ inputs.arquivos && '1' || '0' }}
         run: |
           mkdir -p copias
           if [ -z "$ERP_URL" ] || [ -z "$ROTINAS_TOKEN" ]; then
             echo "Configure os secrets ERP_URL e ROTINAS_TOKEN para ligar a cópia automática."; exit 0
+          fi
+          # a cópia só é guardada cifrada: sem a senha, falha (vermelho) em vez de guardar os dados abertos
+          if [ ${#BACKUP_SENHA} -lt 16 ]; then
+            echo "::error::Cadastre o secret BACKUP_SENHA (16 caracteres ou mais) para guardar a cópia cifrada."; exit 1
           fi
           ids=$(curl -fsS --retry 3 --retry-delay 30 --max-time 120 -X POST -H "X-Rotinas-Token: $ROTINAS_TOKEN" \
             "$ERP_URL/rotinas/backup/empresas" | python3 -c "import json,sys; print(' '.join(map(str, json.load(sys.stdin)['empresas'])))")
@@ -34,6 +42,10 @@ jobs:
             curl -fsS --retry 3 --retry-delay 30 --max-time 900 -X POST -H "X-Rotinas-Token: $ROTINAS_TOKEN" \
               -o "copias/empresa_${id}.zip" "$ERP_URL/rotinas/backup/${id}?arquivos=${ARQUIVOS}"
             unzip -tq "copias/empresa_${id}.zip"
+            # AES-256 com a senha do secret; para abrir: veja "Cópia de segurança" no README
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:BACKUP_SENHA \
+              -in "copias/empresa_${id}.zip" -out "copias/empresa_${id}.zip.cifrado"
+            shred -u "copias/empresa_${id}.zip" 2>/dev/null || rm -f "copias/empresa_${id}.zip"
           done
           ls -la copias
       - name: Guardar por 30 dias

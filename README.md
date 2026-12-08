@@ -350,6 +350,12 @@ tabelas em JSON) ou a cópia completa com anexos, fotos e certificados. Toda mad
 Artifacts), com os mesmos secrets das rotinas. Senhas, chaves de API, certificado digital e códigos dos links não vão
 na cópia.
 
+A cópia automática é guardada **cifrada** (AES-256) com a senha do secret `BACKUP_SENHA` (Settings → Secrets and
+variables → Actions; 16 caracteres ou mais). Sem esse secret a cópia falha de propósito, para nunca ficar guardada
+aberta. Guarde a senha também fora do GitHub (sem ela a cópia não abre). Para abrir uma cópia baixada:
+
+    openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in empresa_1.zip.cifrado -out empresa_1.zip
+
 ### Previsão de caixa (13 semanas)
 
 Em **Financeiro → Previsão de caixa**: saldo de hoje (das contas bancárias pelo último extrato, ou informado à mão)

@@ -10,6 +10,7 @@
     <label>Papel <select name="papel">{% for k, n in papeis.items() %}<option value="{{ k }}" {{ 'selected' if u.papel == k }}>{{ n }}</option>{% endfor %}</select></label>
     <label class="check"><input type="checkbox" name="ativo" value="1" {{ 'checked' if u.ativo }}> ativo</label>
     <label>Nova senha <input type="password" name="senha" placeholder="manter" autocomplete="new-password" size="10"></label>
+    {% if u.totp_ativo %}<label class="inline"><input type="checkbox" name="desligar_duas" value="1"> desligar a verificação em duas etapas (perdeu o celular)</label>{% endif %}
     <button class="btn sec">Salvar</button>
   </div>
   {% if u.papel != 'dono' %}

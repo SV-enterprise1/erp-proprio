@@ -9,6 +9,7 @@
     <label>Telefone <input name="telefone" value="{{ e.telefone }}"></label>
     <label class="largo">Endereço <input name="endereco" value="{{ e.endereco }}"></label>
     <label>Markup padrão (% sobre o custo) <input name="markup_padrao" value="{{ e.markup_padrao|campo }}"></label>
+    <label>Desconto máximo do vendedor (%) <input name="desconto_max" value="{{ e.desconto_max|campo }}" inputmode="decimal"></label>
     <label>Impostos sobre a venda (% estimado) <input name="imposto_venda" value="{{ e.imposto_venda|campo }}"></label>
   </div>
   <p class="mute mb">O markup calcula o preço dos produtos marcados como "preço pelo custo". O % de impostos é usado no lucro e na DRE (ex.: alíquota do Simples Nacional).</p>

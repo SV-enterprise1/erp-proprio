@@ -9,6 +9,9 @@ on:
     - cron: "17 * * * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   rotinas:
     runs-on: ubuntu-latest

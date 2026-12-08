@@ -55,6 +55,7 @@ def destino_seguro(proximo, padrao):
 def entrar(u):
     session.clear()
     session["uid"] = u.id
+    session["sv"] = u.sessao_versao or 0
     session["csrf"] = secrets.token_urlsafe(24)
     session.permanent = True
 
@@ -80,7 +81,7 @@ def ligar(app):
         if uid:
             u = db.session.execute(db.select(Usuario).filter_by(id=uid),
                                    execution_options={"todas_empresas": True}).scalar_one_or_none()
-            if u and u.ativo and u.empresa.ativa:
+            if u and u.ativo and u.empresa.ativa and session.get("sv", 0) == (u.sessao_versao or 0):
                 g.usuario = u
                 definir_empresa(u.empresa_id)
             else:

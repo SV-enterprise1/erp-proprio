@@ -225,12 +225,46 @@ def _cliente(timeout=90.0):
     return anthropic.Anthropic(max_retries=2, timeout=timeout)
 
 
+def cota():
+    """Limite diário de chamadas à IA (custo): por empresa e por usuário. Conta numa conexão própria, para valer mesmo
+    se a tela der erro depois. Levanta ErroIA ao passar do limite."""
+    from flask import g, has_request_context
+    from sqlalchemy.exc import IntegrityError
+    from erp.models import UsoIA, db
+    from erp.tenant import empresa_atual_id
+    from erp.util import hoje
+    eid = empresa_atual_id()
+    if not eid:
+        return
+    uid = g.usuario.id if has_request_context() and g.get("usuario") else 0
+    lim_emp = int(current_app.config.get("IA_LIMITE_EMPRESA") or 300)
+    lim_usu = int(current_app.config.get("IA_LIMITE_USUARIO") or 80)
+    t, d = UsoIA.__table__, hoje()
+    with db.engine.begin() as con:
+        total = con.execute(db.select(db.func.coalesce(db.func.sum(t.c.chamadas), 0))
+                            .where(t.c.empresa_id == eid, t.c.dia == d)).scalar()
+        meu = con.execute(db.select(t.c.chamadas).where(t.c.empresa_id == eid, t.c.dia == d,
+                                                         t.c.usuario_id == uid)).scalar() or 0
+        if total >= lim_emp:
+            raise ErroIA(f"Limite diário de uso da IA da empresa atingido ({lim_emp} pedidos). Volta amanhã.")
+        if uid and meu >= lim_usu:
+            raise ErroIA(f"Seu limite diário de uso da IA foi atingido ({lim_usu} pedidos). Volta amanhã.")
+        filtro = (t.c.empresa_id == eid) & (t.c.dia == d) & (t.c.usuario_id == uid)
+        if not con.execute(t.update().where(filtro).values(chamadas=t.c.chamadas + 1)).rowcount:
+            try:
+                with con.begin_nested():
+                    con.execute(t.insert().values(empresa_id=eid, dia=d, usuario_id=uid, chamadas=1))
+            except IntegrityError:
+                con.execute(t.update().where(filtro).values(chamadas=t.c.chamadas + 1))
+
+
 def chamar(sistema, mensagens, max_tokens=16000, timeout=90.0, transmitir=False, **extra):
     """Uma chamada ao Claude com o conteúdo que for (texto, PDF, imagem, ferramentas). Devolve a resposta inteira.
     Levanta ErroIA com uma mensagem para o usuário."""
     import anthropic
     if not ia_ligada():
         raise ErroIA("IA desligada: configure ANTHROPIC_API_KEY no .env.")
+    cota()
     pedido = {"model": current_app.config["IA_MODELO"], "max_tokens": max_tokens, "system": sistema,
               "messages": mensagens,
               # se o modelo principal recusar, a própria API tenta outro modelo na mesma chamada
@@ -261,6 +295,7 @@ def _pedir(sistema, texto, formato=None, max_tokens=16000):
     import anthropic
     if not ia_ligada():
         raise ErroIA("IA desligada: configure ANTHROPIC_API_KEY no .env.")
+    cota()
     pedido = {"model": current_app.config["IA_MODELO"], "max_tokens": max_tokens, "system": sistema,
               "messages": [{"role": "user", "content": texto}],
               # se o modelo principal recusar, a própria API tenta outro modelo na mesma chamada
