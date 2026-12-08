@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titulo %}Verificação em duas etapas{% endblock %}
+{% block corpo %}
+<div class="tela-login"><form method="post" class="card">{{ csrf() }}
+  <h1>Código do aplicativo</h1>
+  <p class="mute mb">Abra o aplicativo autenticador no celular e digite o código de 6 números do ERP.</p>
+  <label class="bloco">Código <input name="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required autofocus></label>
+  <button class="btn mt">Entrar</button>
+  <p class="mute mt"><a href="{{ url_for('auth.entrar') }}">Voltar</a> · Perdeu o celular? Peça a quem cuida das Configurações para desligar a verificação no seu usuário.</p>
+</form></div>
+{% endblock %}

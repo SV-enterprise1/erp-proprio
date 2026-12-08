@@ -1,6 +1,9 @@
+import time
+from datetime import timedelta
+
 from flask import Blueprint, current_app, flash, g, redirect, render_template, request, session, url_for
 
-from erp.models import Empresa, Usuario, db
+from erp.models import Empresa, Usuario, agora_utc, db
 from erp.seguranca import bloqueado, destino_seguro, entrar as fazer_login, limpar_falhas, registrar_falha
 from erp.tenant import usar_empresa
 
@@ -43,14 +46,24 @@ def entrar():
             return render_template("auth/entrar.html", email=email), 429
         u = db.session.execute(db.select(Usuario).filter_by(email=email),
                                execution_options={"todas_empresas": True}).scalar_one_or_none()
+        if u and conta_bloqueada(u):
+            flash("Muitas tentativas. Espere 15 minutos.", "erro")
+            return render_template("auth/entrar.html", email=email), 429
         if u and u.ativo and u.confere(request.form.get("senha") or ""):
             limpar_falhas(chave)
+            proximo = destino_seguro(request.args.get("proximo"), url_for("painel.inicio"))
+            if u.totp_ativo:  # falta o código do aplicativo
+                session.clear()
+                session.update(pre_uid=u.id, pre_em=int(time.time()), pre_prox=proximo)
+                return redirect(url_for("auth.verificar"))
+            _zerar(u)
             fazer_login(u)
             from erp.services import auditoria
             auditoria.evento("entrou", u, "Entrou com e-mail e senha")
-            return redirect(destino_seguro(request.args.get("proximo"), url_for("painel.inicio")))
+            return redirect(proximo)
         registrar_falha(chave)
         if u:
+            falha_da_conta(u)
             from erp.services import auditoria
             auditoria.evento("falhou", u, "Senha errada")
         flash("E-mail ou senha incorretos.", "erro")
@@ -58,6 +71,60 @@ def entrar():
     from erp.services import codigo
     a = codigo.aparelho_do_cookie(request.cookies.get(codigo.COOKIE))
     return render_template("auth/entrar.html", aparelho=a, nome_aparelho=_nome_usuario(a))
+
+
+# ---------- bloqueio da conta (vale para tentativas de qualquer IP e sobrevive a reinícios) ----------
+MAX_ERROS_CONTA, BLOQUEIO_CONTA = 10, timedelta(minutes=15)
+
+
+def conta_bloqueada(u):
+    return bool(u.senha_bloqueado_ate and u.senha_bloqueado_ate > agora_utc())
+
+
+def falha_da_conta(u):
+    u.senha_erros = (u.senha_erros or 0) + 1
+    if u.senha_erros >= MAX_ERROS_CONTA:
+        u.senha_bloqueado_ate, u.senha_erros = agora_utc() + BLOQUEIO_CONTA, 0
+    with usar_empresa(u.empresa_id):
+        db.session.commit()
+
+
+def _zerar(u):
+    if u.senha_erros or u.senha_bloqueado_ate:
+        u.senha_erros, u.senha_bloqueado_ate = 0, None
+        with usar_empresa(u.empresa_id):
+            db.session.commit()
+
+
+# ---------- segunda etapa ----------
+@bp.route("/entrar/verificar", methods=["GET", "POST"])
+def verificar():
+    from erp.services import auditoria, duas_etapas
+    uid, em = session.get("pre_uid"), session.get("pre_em") or 0
+    if not uid or time.time() - em > 300:
+        session.clear()
+        flash("Entre de novo com e-mail e senha.", "erro")
+        return redirect(url_for("auth.entrar"))
+    u = db.session.execute(db.select(Usuario).filter_by(id=uid), execution_options={"todas_empresas": True}
+                           ).scalar_one_or_none()
+    if u is None or not u.ativo or conta_bloqueada(u):
+        session.clear()
+        flash("Muitas tentativas. Espere 15 minutos." if u and conta_bloqueada(u) else "Entre de novo.", "erro")
+        return redirect(url_for("auth.entrar"))
+    if request.method == "POST":
+        if duas_etapas.conferir(u, request.form.get("codigo")):
+            proximo = session.get("pre_prox") or url_for("painel.inicio")
+            _zerar(u)
+            with usar_empresa(u.empresa_id):
+                db.session.commit()
+            fazer_login(u)
+            auditoria.evento("entrou", u, "Entrou com e-mail, senha e código do aplicativo")
+            return redirect(destino_seguro(proximo, url_for("painel.inicio")))
+        falha_da_conta(u)
+        auditoria.evento("falhou", u, "Código do aplicativo errado")
+        flash("Código errado. Use o código que está aparecendo agora no aplicativo.", "erro")
+        return render_template("auth/verificar.html"), 401
+    return render_template("auth/verificar.html")
 
 
 def _nome_usuario(a):

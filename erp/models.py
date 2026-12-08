@@ -43,6 +43,7 @@ class Empresa(db.Model):
     endereco = db.Column(db.String(300), default="")
     markup_padrao = db.Column(db.Numeric(6, 2), default=60, nullable=False)  # % sobre o custo
     imposto_venda = db.Column(db.Numeric(5, 2), default=6, nullable=False)  # % estimado sobre a venda (lucro)
+    desconto_max = db.Column(db.Numeric(5, 2), default=10, nullable=False, server_default="10")  # % sem gerente
     ativa = db.Column(db.Boolean, default=True, nullable=False)
     # módulos opcionais ligados (o resto, OS/almoxarifado, estoque, compras e financeiro, está sempre ligado)
     modulos = db.Column(db.String(200), default="", nullable=False)
@@ -137,12 +138,19 @@ class Usuario(DaEmpresa, db.Model):
     pin_hash = db.Column(db.String(255), default="")  # código rápido (4 a 6 números) para entrar num aparelho lembrado
     pin_erros = db.Column(db.Integer, default=0, nullable=False, server_default="0")
     pin_bloqueado_ate = db.Column(db.DateTime)
+    senha_erros = db.Column(db.Integer, default=0, nullable=False, server_default="0")  # seguidos, de qualquer IP
+    senha_bloqueado_ate = db.Column(db.DateTime)
+    sessao_versao = db.Column(db.Integer, default=0, nullable=False, server_default="0")  # muda: derruba as sessões
+    totp_segredo = db.Column(db.String(200), default="")  # verificação em duas etapas (cifrado com a SECRET_KEY)
+    totp_ativo = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
+    totp_ultimo = db.Column(db.Integer, default=0, nullable=False, server_default="0")  # último passo usado
     ativo = db.Column(db.Boolean, default=True, nullable=False)
     criado_em = db.Column(db.DateTime, default=agora_utc)
     empresa = db.relationship("Empresa")
 
     def definir_senha(self, senha):
         self.senha_hash = generate_password_hash(senha)
+        self.sessao_versao = (self.sessao_versao or 0) + 1  # as sessões abertas em outros aparelhos caem
 
     def confere(self, senha):
         return check_password_hash(self.senha_hash, senha)
@@ -1762,3 +1770,12 @@ class RomaneioItem(DaEmpresa, db.Model):
     peca_id = db.Column(db.Integer, db.ForeignKey("peca_os.id", ondelete="CASCADE"), nullable=False, index=True)
     quantidade = db.Column(db.Integer, nullable=False)
     peca = db.relationship("PecaOS")
+
+
+class UsoIA(DaEmpresa, db.Model):
+    """Chamadas à IA por dia e por usuário: limite diário (custo)."""
+    id = db.Column(db.Integer, primary_key=True)
+    dia = db.Column(db.Date, nullable=False)
+    usuario_id = db.Column(db.Integer, default=0, nullable=False)  # 0 = rotina, sem usuário
+    chamadas = db.Column(db.Integer, default=0, nullable=False)
+    __table_args__ = (db.UniqueConstraint("empresa_id", "dia", "usuario_id"),)

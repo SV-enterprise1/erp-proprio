@@ -1,7 +1,7 @@
 """Dados da empresa e usuários."""
 from decimal import Decimal
 
-from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for, session
 
 from erp.models import ACESSOS, AREA_MODULO, AREAS, MODULOS, PAPEIS, Empresa, Usuario, db
 from erp.seguranca import login_obrigatorio
@@ -29,6 +29,11 @@ def empresa():
         e.telefone = (f.get("telefone") or "").strip()[:30]
         e.endereco = (f.get("endereco") or "").strip()[:300]
         e.markup_padrao, e.imposto_venda = markup, imposto
+        try:
+            dmax = numero(f.get("desconto_max"), CENTAVO, Decimal(e.desconto_max or 10))
+        except (ValueError, ArithmeticError):
+            dmax = Decimal(e.desconto_max or 10)
+        e.desconto_max = min(max(dmax, Decimal(0)), Decimal(100))
         if f.get("modulos_no_form"):
             for m in MODULOS:
                 e.ligar(m, bool(f.get(f"modulo_{m}")))
@@ -44,8 +49,19 @@ def usuarios():
     if request.method == "POST":
         f = request.form
         papel = f.get("papel") if f.get("papel") in PAPEIS else "vendedor"
+        # só o dono cria dono, promove a dono ou mexe num dono (senha, 2 etapas): quem recebeu o acesso a
+        # Configurações não vira dono nem toma a conta do dono
+        if g.usuario.papel != "dono" and papel == "dono":
+            flash("Só o dono pode dar o papel de dono.", "erro")
+            return redirect(request.url)
         if f.get("id"):
             u = achar(Usuario, int(f["id"]))
+            if u.papel == "dono" and g.usuario.papel != "dono":
+                flash("Só o dono altera um usuário dono.", "erro")
+                return redirect(request.url)
+            if u.id == g.usuario.id and g.usuario.papel != "dono":
+                flash("O seu próprio papel e as suas permissões só o dono muda.", "erro")
+                return redirect(request.url)
             if u.id == g.usuario.id and (papel != "dono" or not f.get("ativo")):
                 flash("Você não pode tirar o seu próprio acesso de dono.", "erro")
                 return redirect(request.url)
@@ -63,6 +79,10 @@ def usuarios():
                     flash("A senha precisa de pelo menos 8 caracteres.", "erro")
                     return redirect(request.url)
                 u.definir_senha(f["senha"])
+            if f.get("desligar_duas") and u.totp_ativo:
+                from erp.services import duas_etapas
+                duas_etapas.desligar(u)
+                u.sessao_versao = (u.sessao_versao or 0) + 1
             db.session.commit()
             flash("Usuário atualizado.", "ok")
             return redirect(request.url)
@@ -116,8 +136,46 @@ def minha_senha():
             db.session.commit()
             flash("Aparelho esquecido: nele, só com e-mail e senha.", "ok")
             return redirect(url_for("cfg.minha_senha"))
+        if acao == "duas_ativar":
+            from erp.services import duas_etapas
+            segredo = session.get("totp_novo")
+            if not segredo:
+                flash("Comece de novo a ativação.", "erro")
+                return redirect(url_for("cfg.minha_senha"))
+            try:
+                duas_etapas.ativar(u, segredo, f.get("codigo"))
+                session.pop("totp_novo", None)
+                db.session.commit()
+                flash("Verificação em duas etapas ligada: a partir de agora, depois da senha, o código do aplicativo.",
+                      "ok")
+            except duas_etapas.ErroDuasEtapas as e:
+                flash(str(e), "erro")
+            return redirect(url_for("cfg.minha_senha"))
         if not u.confere(f.get("atual") or ""):
             flash("Senha atual incorreta.", "erro")
+        elif acao == "duas_iniciar":
+            from erp.services import duas_etapas
+            session["totp_novo"] = duas_etapas.novo_segredo()
+            return redirect(url_for("cfg.minha_senha") + "#duas-etapas")
+        elif acao == "duas_desligar":
+            from erp.services import duas_etapas
+            if not duas_etapas.conferir(u, f.get("codigo")):
+                flash("Código do aplicativo errado.", "erro")
+            else:
+                duas_etapas.desligar(u)
+                db.session.commit()
+                flash("Verificação em duas etapas desligada.", "ok")
+            return redirect(url_for("cfg.minha_senha"))
+        elif acao == "sair_outros":
+            u.sessao_versao = (u.sessao_versao or 0) + 1
+            session["sv"] = u.sessao_versao
+            atual = codigo.aparelho_do_cookie(request.cookies.get(codigo.COOKIE))
+            for a in AparelhoConfiavel.query.filter_by(usuario_id=u.id, ativo=True).all():
+                if not atual or a.id != atual.id:
+                    a.ativo = False  # o código rápido também deixa de valer nos outros aparelhos
+            db.session.commit()
+            flash("Pronto: todos os outros aparelhos e navegadores saíram do sistema.", "ok")
+            return redirect(url_for("cfg.minha_senha"))
         elif acao == "codigo":
             try:
                 if f.get("tirar"):
@@ -139,12 +197,18 @@ def minha_senha():
             flash("A nova senha precisa de pelo menos 8 caracteres.", "erro")
         else:
             u.definir_senha(f["nova"])
+            session["sv"] = u.sessao_versao  # este navegador continua; os outros saem
             db.session.commit()
-            flash("Senha trocada.", "ok")
+            flash("Senha trocada. Os outros aparelhos com o seu login saíram do sistema.", "ok")
             return redirect(url_for("painel.inicio"))
     aparelhos = AparelhoConfiavel.query.filter_by(usuario_id=u.id, ativo=True).order_by(AparelhoConfiavel.id.desc()).all()
     atual = codigo.aparelho_do_cookie(request.cookies.get(codigo.COOKIE))
-    return render_template("cfg/senha.html", aparelhos=aparelhos, atual=atual if atual and atual.usuario_id == u.id else None)
+    novo, qr = session.get("totp_novo"), None
+    if novo and not u.totp_ativo:
+        from erp.services import duas_etapas
+        qr = duas_etapas.qr_png_dataurl(duas_etapas.uri(u, novo, f"ERP {u.empresa.nome}"[:40]))
+    return render_template("cfg/senha.html", aparelhos=aparelhos, atual=atual if atual and atual.usuario_id == u.id else None,
+                           totp_novo=novo if qr else None, totp_qr=qr)
 
 
 @bp.route("/agenda", methods=["GET", "POST"])

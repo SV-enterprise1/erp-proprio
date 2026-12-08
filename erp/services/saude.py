@@ -146,13 +146,17 @@ def checar(app=None, empresa_id=None):
             paginas = _paginas_da_empresa()
         cliente = app.test_client()
         with cliente.session_transaction() as s:
-            s["uid"] = u.id
+            s["uid"], s["sv"] = u.id, u.sessao_versao or 0
         for url in paginas:
             total += 1
             try:
                 r = cliente.get(url)
                 if r.status_code >= 500:
                     falhas.append({"empresa_id": u.empresa_id, "url": url, "status": r.status_code})
+                elif r.status_code in (301, 302) and "/entrar" in (r.headers.get("Location") or ""):
+                    # a checagem caiu para o login: não está conferindo nada (não pode passar como "ok")
+                    falhas.append({"empresa_id": u.empresa_id, "url": url, "status": r.status_code,
+                                   "erro": "checagem sem login"})
             except Exception as ex:  # em teste o erro sobe; no servidor vira 500
                 falhas.append({"empresa_id": u.empresa_id, "url": url, "status": 500, "erro": type(ex).__name__})
     r = {"ok": not falhas, "total": total, "falhas": falhas, "commit": commit_publicado()}

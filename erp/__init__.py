@@ -1,4 +1,5 @@
 import os
+import sys
 from datetime import timedelta
 
 import click
@@ -40,7 +41,9 @@ def create_app(config=None):
         NFE_PROVEDOR=os.getenv("NFE_PROVEDOR", "sefaz"),  # sefaz (direto, com o certificado de cada empresa) | api
         NFE_API_URL=os.getenv("NFE_API_URL", ""),
         NFE_API_TOKEN=os.getenv("NFE_API_TOKEN", ""),
-        IA_MODELO=os.getenv("IA_MODELO", "claude-opus-5-5"),  # IA: correspondência de nomes e análise de cotações
+        IA_MODELO=os.getenv("IA_MODELO", "claude-opus-5-5"),
+        IA_LIMITE_EMPRESA=int(os.getenv("IA_LIMITE_EMPRESA") or 300),  # pedidos à IA por dia (custo)
+        IA_LIMITE_USUARIO=int(os.getenv("IA_LIMITE_USUARIO") or 80),  # IA: correspondência de nomes e análise de cotações
         IA_LIGADA=bool(os.getenv("ANTHROPIC_API_KEY")) and os.getenv("IA_LIGADA", "1") == "1",
         IA_SINCRONO=False,  # testes: a leitura da lista e a pesquisa de preços rodam na hora (sem thread)
         # opcional: lojas perto pelo Google Places; sem ela, o mapa usa o OpenStreetMap (grátis, sem chave)
@@ -181,6 +184,24 @@ def create_app(config=None):
                 click.echo(f"  resultado registrado no sistema ({resp.status})")
         if not r["ok"]:
             sys.exit(1)
+
+    @app.cli.command("desligar-duas-etapas")
+    @click.argument("email")
+    def desligar_duas_etapas(email):
+        """Desliga a verificação em duas etapas de um usuário (perdeu o celular e é o único dono)."""
+        from erp.models import Usuario
+        from erp.services import duas_etapas
+        from erp.tenant import usar_empresa
+        u = db.session.execute(db.select(Usuario).filter_by(email=email.strip().lower()),
+                               execution_options={"todas_empresas": True}).scalar_one_or_none()
+        if u is None:
+            click.echo("Usuário não encontrado.")
+            sys.exit(1)
+        with usar_empresa(u.empresa_id):
+            duas_etapas.desligar(u)
+            u.sessao_versao = (u.sessao_versao or 0) + 1
+            db.session.commit()
+        click.echo(f"Verificação em duas etapas desligada para {u.email}.")
 
     @app.cli.command("criar-empresa")
     @click.option("--nome", prompt="Nome da empresa")

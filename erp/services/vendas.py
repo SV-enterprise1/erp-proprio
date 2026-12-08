@@ -47,6 +47,22 @@ def incluir(v, p, quantidade, preco=None):
     return item
 
 
+def validar_desconto(v, u):
+    """Vendedor e caixa dão até o desconto máximo da empresa (em Configurações) sobre o preço de tabela, somando o
+    desconto em R$ e preço de item baixado à mão. Acima disso, só gerente ou dono."""
+    from erp.models import Empresa
+    if u is None or u.papel in ("dono", "gerente"):
+        return
+    tabela = sum((Decimal(i.produto.preco or 0) * Decimal(i.quantidade) for i in v.itens if i.produto), Decimal(0))
+    if tabela <= 0:
+        return
+    e = db.session.get(Empresa, v.empresa_id)
+    maximo = Decimal(e.desconto_max if e and e.desconto_max is not None else 10)
+    pago = Decimal(v.subtotal or 0) - Decimal(v.desconto or 0)
+    if pago < (tabela * (1 - maximo / 100)).quantize(CENTAVO):
+        raise ErroVenda(f"Desconto passa de {maximo:.0f}% do preço de tabela: só gerente ou dono aprova.")
+
+
 def recalcular(v):
     v.total = max(v.subtotal - Decimal(v.desconto or 0) + Decimal(v.acrescimo or 0), ZERO).quantize(CENTAVO)
 

@@ -86,6 +86,7 @@ def ver(vid):
                 v.forma = f.get("forma") if f.get("forma") in svc.FORMAS else ""
                 v.prazo = (f.get("prazo") or "").strip()[:60]
                 svc.recalcular(v)
+                svc.validar_desconto(v, g.usuario)
                 if acao == "confirmar":
                     svc.confirmar(v, f.get("forma"), f.get("prazo"), autor())
                     flash(f"Venda #{v.numero} confirmada.", "ok")
@@ -174,6 +175,7 @@ def pdv_finalizar():
         if v.desconto < 0 or v.desconto > v.subtotal:
             raise svc.ErroVenda("Desconto inválido.")
         svc.recalcular(v)
+        svc.validar_desconto(v, g.usuario)
         if d.get("forma") == "dinheiro":
             v.recebido = numero(str(d.get("recebido") or v.total), CENTAVO)
             if v.recebido < v.total:
