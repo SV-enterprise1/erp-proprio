@@ -86,7 +86,8 @@ class TestOrcamento(BaseAlmox):
             db.session.commit()
             self.assertEqual(OSCusto.query.filter_by(os_id=o.id).count(), 6)
             self.assertEqual(OSTaxa.query.filter_by(os_id=o.id).count(), 5)
-            orc.salvar_orcamento(o, MultiDict({"novos": "abc", "taxas_novas": "999999999"}))  # sem travar
+            outra = almox.nova_os("Vazia", "Ana")
+            orc.salvar_orcamento(outra, MultiDict({"novos": "abc", "taxas_novas": "999999999"}))  # sem travar
 
     def test_erros_nao_gravam(self):
         with usar_empresa(self.e1):
