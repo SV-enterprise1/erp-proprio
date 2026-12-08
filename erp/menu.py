@@ -61,6 +61,8 @@ SECOES = [
             contador="sst_pendencias"),
          _o("Peças na oficina", "Cada peça da OS por etapa: corte, montagem, solda, pintura, expedição",
             "producao.oficina", "🔩", lambda u: u.pode("os_ver"), ("producao.",)),
+         _o("Produtividade", "kg por pessoa e por etapa, e kg por hora", "producao.produtividade", "📈",
+            lambda u: u.pode("os") or u.pode("rh")),
          _o("Não conformidades", "O que deu errado, a causa e a ação para não repetir (RNC)", "nc.lista", "⚠️",
             lambda u: u.pode("os_ver"), ("nc.",), contador="nc_abertas"),
          _o("Soldagem", "EPS e qualificação dos soldadores (RQS) com validade", "solda.inicio", "🔥",

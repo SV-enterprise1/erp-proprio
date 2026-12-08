@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titulo %}BM {{ m.numero }} · OS {{ o.numero }}{% endblock %}
+{% block conteudo %}
+<div class="barra-acoes mb"><a href="{{ url_for('producao.medicoes', oid=o.id) }}">← Medições da OS {{ o.numero }}</a><span class="esp"></span>
+  <a class="btn" href="{{ url_for('producao.medicao_pdf', mid=m.id) }}" target="_blank" rel="noopener">Boletim (PDF)</a></div>
+<div class="card"><h2>Boletim de medição BM {{ m.numero }}
+  {% if m.status == 'faturada' %}<span class="tag verde">faturada</span>{% elif m.status == 'cancelada' %}<span class="tag">cancelada</span>{% else %}<span class="tag">rascunho</span>{% endif %}</h2>
+  <p>{{ m.inicio|dt }} a {{ m.fim|dt }} · {{ 'pelo andamento das peças' if m.base == 'pecas' else 'avaliação no período' }}{% if o.cliente %} · {{ o.cliente.nome }}{% endif %}</p>
+  {% if etapas_bm %}<p class="mute">{% for e, v in etapas_bm.items() %}{{ nomes_etapas[e] }} {{ v }}%{{ " · " if not loop.last }}{% endfor %}</p>{% endif %}
+  <div class="tabela mt"><table><tbody>
+    <tr><td>Contrato</td><td class="num">{{ m.valor_contrato|brl }}</td></tr>
+    <tr><td>Acumulado anterior</td><td class="num">{{ m.pct_anterior }}%</td></tr>
+    <tr><td>Acumulado até este boletim</td><td class="num"><b>{{ m.pct_acumulado }}%</b></td></tr>
+    <tr><td>Valor do período</td><td class="num">{{ m.valor_bruto|brl }}</td></tr>
+    {% if m.retencao_pct %}<tr><td>Retenção ({{ m.retencao_pct }}%)</td><td class="num">-{{ (m.valor_bruto - m.valor)|brl }}</td></tr>{% endif %}
+    <tr><td><b>A faturar</b></td><td class="num"><b>{{ m.valor|brl }}</b></td></tr>
+  </tbody></table></div>
+  {% if m.obs %}<p class="mt">{{ m.obs }}</p>{% endif %}
+</div>
+{% if m.status == 'rascunho' and mede %}
+<form method="post" class="card">{{ csrf() }}<input type="hidden" name="acao" value="faturar"><h2>Faturar</h2>
+  <div class="grade g3">
+    <label class="bloco">Prazos (dias) <input name="prazos" value="30" placeholder="ex.: 30 ou 30/60"></label>
+    <label class="bloco">A partir de <input type="date" name="data" value="{{ hoje.isoformat() }}"></label>
+    <label class="bloco">Forma <select name="forma">{% for k, v in formas.items() %}<option value="{{ k }}" {{ 'selected' if k == 'boleto' }}>{{ v }}</option>{% endfor %}</select></label>
+  </div>
+  <label class="bloco">Nº da nota (se já emitida) <input name="documento" maxlength="60"></label>
+  <button class="btn mt">Faturar {{ m.valor|brl }}</button>
+</form>
+{% endif %}
+{% if m.status != 'cancelada' and mede %}
+<form method="post" class="card linha-form">{{ csrf() }}<input type="hidden" name="acao" value="cancelar"><span class="mute">Boletim errado?</span>
+  <button class="btn sec peq" data-confirma="Cancelar o BM {{ m.numero }}? As parcelas não recebidas também são canceladas.">Cancelar boletim</button></form>
+{% endif %}
+{% endblock %}

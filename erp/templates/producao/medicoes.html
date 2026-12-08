@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titulo %}Medições · OS {{ o.numero }}{% endblock %}
+{% block conteudo %}
+{{ ajuda('medicao') }}
+<div class="barra-acoes mb"><a href="{{ url_for('almox.ver', oid=o.id) }}">← OS {{ o.numero }}</a><span class="mute">{{ o.descricao }}</span><span class="esp"></span><a class="btn sec" href="{{ url_for('producao.pecas', oid=o.id) }}">Peças</a></div>
+<div class="grade g3">
+  <div class="card"><h2>Contrato</h2><p class="numero-grande">{{ p.contrato|brl if p.contrato is not none else '—' }}</p>{% if p.contrato is none %}<p class="txt-verm">Defina o valor fechado no orçamento da OS.</p>{% endif %}</div>
+  <div class="card"><h2>Medido</h2><p class="numero-grande">{{ p.pct_anterior }}%</p><p class="mute">{{ p.medido|brl }} bruto</p></div>
+  <div class="card"><h2>Faturado</h2><p class="numero-grande">{{ fat.faturado|brl }}</p><p class="mute">recebido {{ fat.recebido|brl }}</p></div>
+</div>
+{% if lista %}<div class="card"><h2>Boletins</h2><div class="tabela"><table><thead><tr><th>BM</th><th>Período</th><th class="num">Acumulado</th><th class="num">A faturar</th><th>Situação</th></tr></thead><tbody>
+{% for m in lista %}<tr><td><a href="{{ url_for('producao.medicao', mid=m.id) }}">BM {{ m.numero }}</a></td><td>{{ m.inicio|dt('%d/%m') }} a {{ m.fim|dt('%d/%m/%Y') }}</td><td class="num">{{ m.pct_acumulado }}%</td><td class="num">{{ m.valor|brl }}</td>
+  <td>{% if m.status == 'faturada' %}<span class="tag verde">faturada</span>{% elif m.status == 'cancelada' %}<span class="tag">cancelada</span>{% else %}<span class="tag">rascunho</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></div>{% endif %}
+{% if mede and p.contrato is not none and not p.rascunho and o.status != 'cancelada' %}
+<form method="post" class="card">{{ csrf() }}<h2>Novo boletim: BM {{ p.numero }}</h2>
+  <div class="grade g2">
+    <label class="bloco">De <input type="date" name="inicio" value="{{ p.inicio.isoformat() }}"></label>
+    <label class="bloco">Até <input type="date" name="fim" value="{{ p.fim.isoformat() }}"></label>
+  </div>
+  {% if p.pct_pecas is not none %}
+  <p class="mt"><label class="inline"><input type="radio" name="base" value="pecas" checked> Pelo andamento das peças: <b>{{ p.pct_pecas }}%</b> acumulado</label>
+    <small class="mute">({% for e, v in p.etapas.items() %}{{ etapas[e] }} {{ v }}%{{ " · " if not loop.last }}{% endfor %})</small></p>
+  <p><label class="inline"><input type="radio" name="base" value="manual"> Digitar o % acumulado</label></p>
+  {% else %}<input type="hidden" name="base" value="manual"><p class="mute mt">A OS não tem lista de peças: digite o % acumulado avaliado na obra.</p>{% endif %}
+  <div class="grade g2">
+    <label class="bloco">% acumulado (se digitar) <input name="pct_acumulado" inputmode="decimal" placeholder="ex.: 45"></label>
+    <label class="bloco">Retenção contratual (%) <input name="retencao" value="0" inputmode="decimal"></label>
+  </div>
+  <label class="bloco">Observação <input name="obs" maxlength="500" placeholder="ex.: estrutura do bloco A montada"></label>
+  <button class="btn mt">Calcular o boletim</button>
+  <p class="mute mt">Já medido: {{ p.pct_anterior }}%. O valor do período é o contrato × (acumulado − já medido), menos a retenção.</p>
+</form>
+{% elif p.rascunho %}<div class="card"><p>O <a href="{{ url_for('producao.medicao', mid=p.rascunho.id) }}">BM {{ p.rascunho.numero }}</a> está em rascunho: fature ou cancele antes de abrir o próximo.</p></div>{% endif %}
+{% endblock %}

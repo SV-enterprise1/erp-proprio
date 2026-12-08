@@ -217,3 +217,90 @@ def romaneio_assinatura(rid):
     if not r.assinatura:
         abort(404)
     return _privado(Response(r.assinatura, mimetype="image/png"))
+
+
+# ---------- medição de obra ----------
+def _mede():
+    return g.usuario.pode("os") or g.usuario.pode("financeiro")
+
+
+@bp.route("/os/<int:oid>/medicoes", methods=["GET", "POST"])
+@login_obrigatorio("os_ver")
+def medicoes(oid):
+    from erp.services import medicao as svc_med
+    o = achar(OrdemServico, oid)
+    if request.method == "POST":
+        if not _mede():
+            abort(403)
+        try:
+            m = svc_med.criar(o, request.form, autor())
+            db.session.commit()
+            flash(f"Boletim BM {m.numero} criado. Confira, imprima para o cliente e fature.", "ok")
+            return redirect(url_for("producao.medicao", mid=m.id))
+        except svc_med.ErroMedicao as e:
+            db.session.rollback()
+            flash(str(e), "erro")
+        return redirect(url_for("producao.medicoes", oid=o.id))
+    from erp.services import faturamento
+    return render_template("producao/medicoes.html", o=o, lista=svc_med.lista(o), p=svc_med.proxima(o),
+                           fat=faturamento.resumo(o), mede=_mede(), etapas=svc.ETAPAS)
+
+
+@bp.route("/medicao/<int:mid>", methods=["GET", "POST"])
+@login_obrigatorio("os_ver")
+def medicao(mid):
+    from erp.models import Medicao
+    from erp.services import medicao as svc_med
+    from erp.services.financeiro import FORMAS
+    m = achar(Medicao, mid)
+    if request.method == "POST":
+        acao = request.form.get("acao")
+        try:
+            if acao == "faturar":
+                if not g.usuario.pode("financeiro") and not g.usuario.pode("os"):
+                    abort(403)
+                n = len(svc_med.faturar(m, request.form, autor()))
+                flash(f"Faturado: {n} parcela(s) no contas a receber.", "ok")
+            elif acao == "cancelar":
+                if not _mede():
+                    abort(403)
+                svc_med.cancelar(m, autor())
+                flash("Boletim cancelado (e as parcelas, se não recebidas).", "ok")
+            db.session.commit()
+        except svc_med.ErroMedicao as e:
+            db.session.rollback()
+            flash(str(e), "erro")
+        return redirect(url_for("producao.medicao", mid=m.id))
+    import json
+    from erp.util import hoje
+    return render_template("producao/medicao.html", m=m, o=m.os, mede=_mede(), formas=FORMAS, hoje=hoje(),
+                           etapas_bm=json.loads(m.etapas) if m.etapas else {}, nomes_etapas=svc.ETAPAS)
+
+
+@bp.get("/medicao/<int:mid>.pdf")
+@login_obrigatorio("os_ver")
+def medicao_pdf(mid):
+    from erp.models import Medicao
+    from erp.services import medicao as svc_med
+    m = achar(Medicao, mid)
+    return _privado(Response(svc_med.pdf(m), mimetype="application/pdf"), f"BM_{m.numero}_OS_{m.os.numero}.pdf")
+
+
+# ---------- produtividade ----------
+@bp.get("/producao/produtividade")
+@login_obrigatorio()
+def produtividade():
+    if not (g.usuario.pode("os") or g.usuario.pode("rh")):
+        abort(403)
+    from datetime import timedelta
+    from erp.services import produtividade as svc_prod
+    from erp.util import data, hoje
+    try:
+        ate = data(request.args.get("ate")) or hoje()
+        de = data(request.args.get("de")) or (ate - timedelta(days=ate.weekday()))
+    except ValueError:
+        ate = hoje()
+        de = ate - timedelta(days=ate.weekday())
+    if de > ate or (ate - de).days > 366:
+        de = ate - timedelta(days=ate.weekday())
+    return render_template("producao/produtividade.html", r=svc_prod.relatorio(de, ate))
