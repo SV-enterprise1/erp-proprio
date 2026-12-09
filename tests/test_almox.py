@@ -185,6 +185,11 @@ class TestComprasPorOS(BaseAlmox):
             self.assertEqual(cot.status, "fechada")
             pedido_f1 = next(p for p in pedidos if p.fornecedor_id == f1.id)
             self.assertEqual((pedido_f1.itens[0].preco, pedido_f1.frete), (Decimal("6.5"), 50))
+            db.session.commit()
+            ids = [p.id for p in pedidos]
+        http = self.cliente_http("um@x.com")
+        for pid in ids:  # a tela do pedido gerado pela cotação abre
+            self.assertEqual(http.get(f"/compras/{pid}").status_code, 200)
 
 
 class TestNotaDeFornecedor(BaseAlmox):
