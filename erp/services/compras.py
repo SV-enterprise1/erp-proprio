@@ -125,7 +125,7 @@ def texto_para_fornecedor(c):
     linhas = [f"Pedido de compra #{c.numero}", ""]
     for i in c.itens:
         cod = next((x.codigo for x in i.produto.custos if x.fornecedor_id == c.fornecedor_id and x.codigo), "")
-        linhas.append(f"- {i.quantidade.normalize():f} {i.produto.unidade} · {i.produto.nome}"
+        linhas.append(f"- {Decimal(i.quantidade).normalize():f} {i.produto.unidade} · {i.produto.nome}"
                       + (f" (cód. {cod})" if cod else "") + f" · R$ {Decimal(i.preco):.2f}".replace(".", ","))
     t = totais(c)
     linhas += ["", f"Total dos produtos: R$ {t['produtos']:.2f}".replace(".", ",")]
