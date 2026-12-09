@@ -101,12 +101,15 @@ def create_app(config=None):
 
     @app.get("/ping")
     def ping():
-        """Para o UptimeRobot manter o servidor acordado: não toca no banco (assim a Neon pode dormir e não gasta
-        as horas do plano gratuito)."""
+        """Para o UptimeRobot manter o servidor acordado. Não toca no banco, exceto para disparar as rotinas
+        (em segundo plano) quando a última passou de 1 hora."""
         import time
+
+        from flask import current_app, request
 
         from erp.services import passos
         passos.ULTIMO_PING["em"] = time.time()
+        rotinas.talvez_rodar(current_app._get_current_object(), request.host_url)
         return "ok", 200, {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store"}
 
     @app.get("/saude")

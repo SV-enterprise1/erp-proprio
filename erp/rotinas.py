@@ -2,6 +2,8 @@
 empresas. Rodam pelo comando `flask --app wsgi rotinas` ou, no servidor publicado, pelo endereço
 POST /rotinas/executar com o cabeçalho X-Rotinas-Token (chamado pelo GitHub Actions)."""
 import secrets
+import threading
+import time
 
 from flask import Blueprint, abort, current_app, jsonify, request
 
@@ -160,6 +162,12 @@ def executar():
     enviado = request.headers.get("X-Rotinas-Token") or ""
     if len(esperado) < 24 or not secrets.compare_digest(enviado, esperado):
         abort(404)  # sem a senha, o endereço nem parece existir
+    ok, linhas = rodar_todas()
+    return jsonify(ok=ok, resultado=linhas)
+
+
+def rodar_todas():
+    """Roda as rotinas de todas as empresas e guarda o resultado na Saúde do sistema."""
     linhas = banco() + agenda() + cobrancas() + regua() + notificacoes()
     ok = not any("ERRO" in l for l in linhas)
     from erp.services import saude
@@ -171,7 +179,35 @@ def executar():
             saude.registrar_erro(RuntimeError(l), "rotinas de hora em hora", "POST", empresa_id=eid)
     saude.guardar_estado("rotinas", {"ok": ok, "resultado": linhas})
     db.session.commit()
-    return jsonify(ok=ok, resultado=linhas)
+    _ULTIMA["em"] = time.time()
+    return ok, linhas
+
+
+# O agendador do GitHub atrasa ou pula o "de hora em hora". Como o UptimeRobot chama /ping a cada 5 minutos,
+# o próprio servidor dispara as rotinas se a última passou de 1 hora (em segundo plano, sem atrasar o /ping).
+_ULTIMA = {"em": time.time()}  # a primeira só 1 hora depois de o servidor subir
+_TRAVA = threading.Lock()
+INTERVALO = 3600
+
+
+def talvez_rodar(app, host_url):
+    if app.config.get("TESTING") or time.time() - _ULTIMA["em"] < INTERVALO or not _TRAVA.acquire(blocking=False):
+        return False
+    _ULTIMA["em"] = time.time()  # marca já: outro /ping não dispara de novo enquanto esta roda
+
+    def trabalho():
+        try:
+            with app.test_request_context("/", base_url=host_url):
+                rodar_todas()
+        except Exception:
+            app.logger.exception("rotinas disparadas pelo /ping")
+            db.session.rollback()
+        finally:
+            db.session.remove()
+            _TRAVA.release()
+
+    threading.Thread(target=trabalho, daemon=True).start()
+    return True
 
 
 @bp.post("/rotinas/versao")

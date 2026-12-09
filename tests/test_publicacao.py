@@ -1,5 +1,6 @@
 """Preparação para a internet: configuração de produção, primeiro acesso, rotinas por endereço protegido, colunas
 novas sem perder dados e textos longos (o PostgreSQL recusaria)."""
+import time
 import os
 from decimal import Decimal
 from unittest import mock
@@ -54,6 +55,28 @@ class TestRotinas(Base):
                                                      "Nenhuma cobrança paga agora.",
                                                      "Nenhum lembrete de cobrança agora.",
                                                      "Nenhum aviso de rotina agora."])
+
+    def test_ping_dispara_rotinas_atrasadas(self):
+        from erp import rotinas
+        from erp.services import saude
+        self.app.config["TESTING"] = False
+        try:
+            rotinas._ULTIMA["em"] = time.time()
+            self.assertFalse(rotinas.talvez_rodar(self.app, "http://x/"))  # rodou há pouco: não repete
+            rotinas._ULTIMA["em"] = time.time() - rotinas.INTERVALO - 1
+            ctx = self.app.app_context()
+            ctx.push()  # o trabalho em segundo plano usa a mesma sessão de teste; aqui roda e espera
+            orig = rotinas.threading.Thread
+            rotinas.threading.Thread = lambda target, daemon: type("T", (), {"start": lambda s: target()})()
+            try:
+                self.assertTrue(rotinas.talvez_rodar(self.app, "http://x/"))
+            finally:
+                rotinas.threading.Thread = orig
+                ctx.pop()
+            self.assertTrue(saude.estado("rotinas")["ok"])
+            self.assertFalse(rotinas.talvez_rodar(self.app, "http://x/"))
+        finally:
+            self.app.config["TESTING"] = True
 
     def test_comando(self):
         r = self.app.test_cli_runner().invoke(args=["rotinas"])
